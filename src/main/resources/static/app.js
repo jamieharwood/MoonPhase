@@ -394,6 +394,35 @@
     });
   }
 
+  // ── Admin key (refresh / populate / delete can be locked with ADMIN_API_KEY) ──
+  var ADMIN_KEY_STORE = 'orbitly.adminKey';
+
+  function readAdminKey() {
+    try { return localStorage.getItem(ADMIN_KEY_STORE) || ''; } catch (e) { return ''; }
+  }
+
+  function saveAdminKey(key) {
+    try {
+      if (key) localStorage.setItem(ADMIN_KEY_STORE, key);
+      else localStorage.removeItem(ADMIN_KEY_STORE);
+    } catch (e) { /* storage blocked: the key is asked for each time */ }
+  }
+
+  // fetch() that sends the saved admin key, and asks for it once if the server says 401.
+  function adminFetch(url, options, retried) {
+    var key = readAdminKey();
+    var opts = Object.assign({}, options);
+    if (key) opts.headers = Object.assign({}, opts.headers, { Authorization: 'Bearer ' + key });
+    return fetch(url, opts).then(function (res) {
+      if (res.status !== 401) return res;
+      if (retried) { saveAdminKey(''); return res; }
+      var entered = prompt(t(key ? 'w_admin_key_wrong' : 'w_admin_key_prompt'));
+      if (!entered || !entered.trim()) return res;
+      saveAdminKey(entered.trim());
+      return adminFetch(url, options, true);
+    });
+  }
+
   // ── Refresh button ────────────────────────────────────────────────────────
   var refreshBtn = document.getElementById('refresh-btn');
   var refreshPending = false;
@@ -413,10 +442,13 @@
     refreshBtn.addEventListener('click', function () {
       if (refreshPending) return;
       setRefreshPending(true);
-      fetch('/api/refresh', { method: 'POST' })
+      adminFetch('/api/refresh', { method: 'POST' })
         .then(function (res) {
           if (res.status === 429) {
             showToast('⏳ ' + t('w_toast_running'));
+            setRefreshPending(false);
+          } else if (res.status === 401) {
+            showToast('🔒 ' + t('w_admin_denied'));
             setRefreshPending(false);
           } else if (!res.ok) {
             console.warn('[Refresh] Server returned', res.status);
@@ -437,10 +469,10 @@
     resetBtn.addEventListener('click', function () {
       if (!confirm(t('w_reset_confirm'))) return;
       resetBtn.disabled = true;
-      fetch('/api/history', { method: 'DELETE' })
+      adminFetch('/api/history', { method: 'DELETE' })
         .then(function (r) {
           if (r.ok) { window.location.reload(); }
-          else { alert(t('w_reset_failed', r.status)); resetBtn.disabled = false; }
+          else { alert(r.status === 401 ? t('w_admin_denied') : t('w_reset_failed', r.status)); resetBtn.disabled = false; }
         })
         .catch(function () { alert(t('w_unreachable')); resetBtn.disabled = false; });
     });
@@ -460,10 +492,14 @@
       populateBtn.disabled = true;
       var populateLabel = document.getElementById('populate-label');
       if (populateLabel) populateLabel.textContent = t('w_populating');
-      fetch('/api/history/populate?days=' + days, { method: 'POST' })
+      adminFetch('/api/history/populate?days=' + days, { method: 'POST' })
         .then(function (r) {
           if (r.ok) { window.location.reload(); }
-          else { alert(r.status === 429 ? t('w_populate_running') : t('w_populate_failed', r.status)); populateDone(); }
+          else {
+            alert(r.status === 429 ? t('w_populate_running')
+              : r.status === 401 ? t('w_admin_denied') : t('w_populate_failed', r.status));
+            populateDone();
+          }
         })
         .catch(function () { alert(t('w_unreachable')); populateDone(); });
     });
