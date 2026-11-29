@@ -1,6 +1,21 @@
 (function () {
   'use strict';
 
+  // ── Translations (i18n.js) ─────────────────────────────────────────────────
+  var I18n = window.I18n;
+  var t = I18n.t;
+  var plural = I18n.plural;
+  var PHASE_KEYS = {
+    'full moon': 'phase_full_moon', 'waning gibbous': 'phase_waning_gibbous', 'last quarter': 'phase_last_quarter',
+    'waning crescent': 'phase_waning_crescent', 'new moon': 'phase_new_moon', 'waxing crescent': 'phase_waxing_crescent',
+    'first quarter': 'phase_first_quarter', 'waxing gibbous': 'phase_waxing_gibbous'
+  };
+  /** The server's English phase name in the current language. */
+  function phaseLabel(name) {
+    var key = PHASE_KEYS[String(name || '').toLowerCase()];
+    return key ? t(key) : (name || '—');
+  }
+
   // ── DOM helpers ──────────────────────────────────────────────────────────
   function setText(id, value) {
     var el = document.getElementById(id);
@@ -16,20 +31,24 @@
   }
 
   // ── Number formatters ─────────────────────────────────────────────────────
+  /** A number with exactly `digits` decimals, using the current language's separators. */
+  function fixed(v, digits) {
+    return v.toLocaleString(I18n.lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  }
   var KM_PER_AU     = 149597870.7;
   var MILES_PER_AU  = 92955807.273;
   var MILES_PER_KM  = 0.621371;
 
   function fmtAu(val) {
-    return (typeof val === 'number') ? val.toFixed(6) + ' AU' : '—';
+    return (typeof val === 'number') ? fixed(val, 6) + ' AU' : '—';
   }
 
   function fmtKm(val) {
-    return (typeof val === 'number') ? val.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' km' : '—';
+    return (typeof val === 'number') ? val.toLocaleString(I18n.lang, { maximumFractionDigits: 0 }) + ' km' : '—';
   }
 
   function fmtMi(val) {
-    return (typeof val === 'number') ? val.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' mi' : '—';
+    return (typeof val === 'number') ? val.toLocaleString(I18n.lang, { maximumFractionDigits: 0 }) + ' mi' : '—';
   }
 
   /**
@@ -40,7 +59,7 @@
     if (typeof au !== 'number') return '—';
     if (currentUnit === 'km') return fmtKm(au * KM_PER_AU);
     if (currentUnit === 'mi') return fmtMi(au * MILES_PER_AU);
-    return au.toFixed(decimals == null ? 3 : decimals) + ' AU';
+    return fixed(au, decimals == null ? 3 : decimals) + ' AU';
   }
 
   /**
@@ -59,11 +78,11 @@
   }
 
   function fmtKmPerSec(val) {
-    return (typeof val === 'number') ? val.toFixed(2) + ' km/s' : '—';
+    return (typeof val === 'number') ? fixed(val, 2) + ' km/s' : '—';
   }
 
   function fmtKmPerHour(val) {
-    return (typeof val === 'number') ? val.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' km/h' : '—';
+    return (typeof val === 'number') ? val.toLocaleString(I18n.lang, { maximumFractionDigits: 0 }) + ' km/h' : '—';
   }
 
   /**
@@ -72,8 +91,8 @@
    */
   function fmtSpeedPerSec(kmPerSec) {
     if (typeof kmPerSec !== 'number') return '—';
-    if (currentUnit === 'mi') return (kmPerSec * MILES_PER_KM).toFixed(2) + ' mi/s';
-    return kmPerSec.toFixed(2) + ' km/s';
+    if (currentUnit === 'mi') return fixed(kmPerSec * MILES_PER_KM, 2) + ' mi/s';
+    return fixed(kmPerSec, 2) + ' km/s';
   }
 
   /**
@@ -81,22 +100,23 @@
    */
   function fmtSpeedPerHour(kmPerHour) {
     if (typeof kmPerHour !== 'number') return '—';
-    if (currentUnit === 'mi') return (kmPerHour * MILES_PER_KM).toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' mi/h';
-    return kmPerHour.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' km/h';
+    if (currentUnit === 'mi') return (kmPerHour * MILES_PER_KM).toLocaleString(I18n.lang, { maximumFractionDigits: 0 }) + ' mi/h';
+    return kmPerHour.toLocaleString(I18n.lang, { maximumFractionDigits: 0 }) + ' km/h';
   }
 
   function fmtHours(val) {
-    return (typeof val === 'number') ? val.toFixed(1) + ' hrs' : '—';
+    return (typeof val === 'number') ? t('w_hours', val.toLocaleString(I18n.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })) : '—';
   }
 
   function fmtDays(val) {
-    return (val !== null && val !== undefined) ? val + ' days' : '—';
+    if (val === null || val === undefined) return '—';
+    return val === 0 ? t('days_today') : plural('days_count', val);
   }
 
   function fmtKp(val) {
     if (typeof val !== 'number' || val < 0) return '—';
-    var label = val < 2 ? 'Quiet' : val < 4 ? 'Unsettled' : val < 5 ? 'Active' : 'Storm ⚡';
-    return val.toFixed(1) + ' (' + label + ')';
+    var label = t(val < 2 ? 'kp_quiet' : val < 4 ? 'kp_unsettled' : val < 5 ? 'kp_active' : 'kp_storm');
+    return val.toLocaleString(I18n.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' (' + label + ')';
   }
 
   // ── Toast notification ────────────────────────────────────────────────────
@@ -116,16 +136,16 @@
   // ── Look and feel ─────────────────────────────────────────────────────────
   var THEME_KEY = 'moonphase-theme';
   var THEMES = {
-    dark:   { label: 'Classic', color: '#030a1a' },
-    light:  { label: 'Light',   color: '#f0f4f8' },
-    spacex: { label: 'SpaceX',  color: '#000000' },
-    nasa:   { label: 'NASA',    color: '#0B3D91' },
-    blueorigin:  { label: 'Blue Origin', color: '#00205B' },
-    rocketlab:   { label: 'Rocket Lab',  color: '#000000' },
-    ula:         { label: 'ULA',         color: '#004B87' },
-    arianespace: { label: 'Arianespace', color: '#001E60' },
-    relativity:  { label: 'Relativity',  color: '#1A1410' },
-    firefly:     { label: 'Firefly',     color: '#070B16' }
+    dark:   { label: 'theme_classic', color: '#030a1a' },
+    light:  { label: 'theme_light',   color: '#f0f4f8' },
+    monochrome: { label: 'theme_monochrome', color: '#000000' },
+    mission:    { label: 'theme_mission',    color: '#0B3D91' },
+    sky:        { label: 'theme_sky',        color: '#00205B' },
+    neon:       { label: 'theme_neon',       color: '#000000' },
+    daylight:   { label: 'theme_daylight',   color: '#004B87' },
+    indigo:     { label: 'theme_indigo',     color: '#001E60' },
+    copper:     { label: 'theme_copper',     color: '#1A1410' },
+    gold:       { label: 'theme_gold',       color: '#070B16' }
   };
   var themeBtn = document.getElementById('theme-toggle-btn');
   var themeMenu = document.getElementById('theme-menu');
@@ -158,8 +178,8 @@
     if (!THEMES[theme]) theme = 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     document.body.classList.toggle('light-theme', theme === 'light');
-    if (themeCurrent) themeCurrent.textContent = THEMES[theme].label;
-    if (themeBtn) themeBtn.title = 'Look and feel: ' + THEMES[theme].label;
+    if (themeCurrent) themeCurrent.textContent = t(THEMES[theme].label);
+    if (themeBtn) themeBtn.title = t('w_theme_button') + ': ' + t(THEMES[theme].label);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', THEMES[theme].color);
     if (themeMenu) {
@@ -231,9 +251,11 @@
     lastSnapshot = data;
 
     // Moon
-    setText('moon-phase-name',  data.moonPhaseName || '—');
+    setText('moon-phase-name',  phaseLabel(data.moonPhaseName));
     setText('moon-illumination', data.moonIlluminationPercent != null ? data.moonIlluminationPercent + '%' : '—');
     setText('moon-distance',    fmtNearKm(data.moonDistanceKm));
+    setText('moon-rise',        fmtMoonEvent(data.nextMoonrise));
+    setText('moon-set',         fmtMoonEvent(data.nextMoonset));
 
     var asciiEl = document.getElementById('moon-ascii');
     if (asciiEl && Array.isArray(data.moonAsciiArt)) {
@@ -263,13 +285,11 @@
 
     // Earth
     setText('earth-speed-s',       fmtSpeedPerSec(data.earthSpeedKmPerSec));
-    setText('earth-speed-s-label', currentUnit === 'mi' ? 'Orbital Speed (mi/s)' : 'Orbital Speed (km/s)');
     setText('earth-speed-h',       fmtSpeedPerHour(data.earthSpeedKmPerHour));
-    setText('earth-speed-h-label', currentUnit === 'mi' ? 'Speed (mi/h)' : 'Speed (km/h)');
     setText('earth-daylight', fmtHours(data.daylightHours));
     setText('earth-sunrise',  data.sunriseTime  || '—');
     setText('earth-sunset',   data.sunsetTime   || '—');
-    setText('earth-tilt',     typeof data.earthAxialTiltDegrees === 'number' ? data.earthAxialTiltDegrees.toFixed(3) + '°' : '—');
+    setText('earth-tilt',     typeof data.earthAxialTiltDegrees === 'number' ? fixed(data.earthAxialTiltDegrees, 3) + '°' : '—');
     setText('earth-aurora',   fmtKp(data.auroraKpIndex));
 
     // Light travel times
@@ -287,15 +307,15 @@
     setText('leo-iss',      fmtNearKm(data.issAltitudeKm));
     setText('leo-tiangong', fmtNearKm(data.tiangongAltitudeKm));
     setText('leo-hubble',   fmtNearKm(data.hubbleAltitudeKm));
-    setText('leo-starlink', data.starlinkSatelliteCount > 0 ? data.starlinkSatelliteCount.toLocaleString() : '—');
-    setText('leo-kuiper',   data.kuiperSatelliteCount   > 0 ? data.kuiperSatelliteCount.toLocaleString()   : '—');
+    setText('leo-starlink', data.starlinkSatelliteCount > 0 ? data.starlinkSatelliteCount.toLocaleString(I18n.lang) : '—');
+    setText('leo-kuiper',   data.kuiperSatelliteCount   > 0 ? data.kuiperSatelliteCount.toLocaleString(I18n.lang)   : '—');
     var totalRow = document.getElementById('leo-total-row');
     if (totalRow) totalRow.hidden = !(data.totalSatellitesInOrbit > 0);
-    setText('leo-total',    data.totalSatellitesInOrbit > 0 ? data.totalSatellitesInOrbit.toLocaleString() : '—');
+    setText('leo-total',    data.totalSatellitesInOrbit > 0 ? data.totalSatellitesInOrbit.toLocaleString(I18n.lang) : '—');
     var crewNote = document.getElementById('iss-crew-note');
     if (crewNote) {
       crewNote.hidden = !(data.issCrew > 0);
-      crewNote.textContent = data.issCrew > 0 ? '★ aboard the ISS · ' + data.issCrew + ' crew' : '';
+      crewNote.textContent = data.issCrew > 0 ? plural('near_iss_note', data.issCrew) : '';
     }
 
     // People in space
@@ -325,10 +345,10 @@
 
     // Events — sorted chronologically by days remaining
     var events = [
-      { label: 'Summer Solstice', days: data.daysUntilSummerSolstice },
-      { label: 'Winter Solstice', days: data.daysUntilWinterSolstice },
-      { label: 'Perihelion',      days: data.daysUntilPerihelion },
-      { label: 'Aphelion',        days: data.daysUntilAphelion }
+      { label: t('ev_summer_solstice'), days: data.daysUntilSummerSolstice },
+      { label: t('ev_winter_solstice'), days: data.daysUntilWinterSolstice },
+      { label: t('ev_perihelion'),      days: data.daysUntilPerihelion },
+      { label: t('ev_aphelion'),        days: data.daysUntilAphelion }
     ];
     events.sort(function (a, b) { return a.days - b.days; });
     var eventsTbody = document.getElementById('events-tbody');
@@ -339,7 +359,7 @@
     }
 
     // Last updated
-    setText('last-updated', data.lastUpdated ? 'Updated ' + data.lastUpdated + ' UTC' : '');
+    setText('last-updated', data.lastUpdated ? t('w_updated', data.lastUpdated) : '');
 
     // Flash all cards
     ['card-moon', 'card-solar', 'card-earth', 'card-near', 'card-deep', 'card-events']
@@ -396,7 +416,7 @@
       fetch('/api/refresh', { method: 'POST' })
         .then(function (res) {
           if (res.status === 429) {
-            showToast('⏳ Refresh already in progress…');
+            showToast('⏳ ' + t('w_toast_running'));
             setRefreshPending(false);
           } else if (!res.ok) {
             console.warn('[Refresh] Server returned', res.status);
@@ -415,14 +435,14 @@
   var resetBtn = document.getElementById('reset-btn');
   if (resetBtn) {
     resetBtn.addEventListener('click', function () {
-      if (!confirm('Delete all historical snapshots? This cannot be undone.')) return;
+      if (!confirm(t('w_reset_confirm'))) return;
       resetBtn.disabled = true;
       fetch('/api/history', { method: 'DELETE' })
         .then(function (r) {
           if (r.ok) { window.location.reload(); }
-          else { alert('Reset failed (status ' + r.status + ')'); resetBtn.disabled = false; }
+          else { alert(t('w_reset_failed', r.status)); resetBtn.disabled = false; }
         })
-        .catch(function () { alert('Reset failed — server unreachable.'); resetBtn.disabled = false; });
+        .catch(function () { alert(t('w_unreachable')); resetBtn.disabled = false; });
     });
   }
 
@@ -430,22 +450,30 @@
   var populateBtn = document.getElementById('populate-btn');
   if (populateBtn) {
     populateBtn.addEventListener('click', function () {
-      var input = prompt('Populate how many past days? (1 or more, back to 1900)', '30');
+      var input = prompt(t('w_populate_prompt'), '30');
       if (input === null) return;
       var days = parseInt(input, 10);
       if (isNaN(days) || days < 1) {
-        alert('Please enter a whole number of days (1 or more).');
+        alert(t('w_populate_invalid'));
         return;
       }
       populateBtn.disabled = true;
-      populateBtn.textContent = '\u23f3 Populating\u2026';
+      var populateLabel = document.getElementById('populate-label');
+      if (populateLabel) populateLabel.textContent = t('w_populating');
       fetch('/api/history/populate?days=' + days, { method: 'POST' })
         .then(function (r) {
           if (r.ok) { window.location.reload(); }
-          else { alert(r.status === 429 ? 'A populate is already running \u2014 try again when it finishes.' : 'Populate failed (status ' + r.status + ')'); populateBtn.disabled = false; populateBtn.textContent = '\ud83d\udcc5 Populate Past'; }
+          else { alert(r.status === 429 ? t('w_populate_running') : t('w_populate_failed', r.status)); populateDone(); }
         })
-        .catch(function () { alert('Populate failed \u2014 server unreachable.'); populateBtn.disabled = false; populateBtn.textContent = '\ud83d\udcc5 Populate Past'; });
+        .catch(function () { alert(t('w_unreachable')); populateDone(); });
     });
+  }
+
+  function populateDone() {
+    if (!populateBtn) return;
+    populateBtn.disabled = false;
+    var populateLabel = document.getElementById('populate-label');
+    if (populateLabel) populateLabel.textContent = t('w_populate');
   }
 
   // ── SSE dot helpers ───────────────────────────────────────────────────────
@@ -453,8 +481,9 @@
     var dot = document.getElementById('sse-dot');
     if (!dot) return;
     dot.className = 'sse-dot ' + state;
-    var labels = { connected: 'Live — connected', disconnected: 'Disconnected', connecting: 'Connecting…' };
-    dot.title = labels[state] || state;
+    var labels = { connected: 'w_sse_connected', disconnected: 'w_sse_disconnected', connecting: 'w_sse_connecting' };
+    dot.setAttribute('data-state', state);
+    dot.title = labels[state] ? t(labels[state]) : state;
   }
 
   // ── Load initial data (HTTP GET) ──────────────────────────────────────────
@@ -494,7 +523,8 @@
         setRefreshPending(false);
         // Refresh chart with the latest persisted data point
         if (metricSelect) loadHistory(metricSelect.value);
-        showToast('✓ Data updated');
+        showToast('✓ ' + t('w_toast_updated'));
+        loadSkyEvents();
         // Browser notifications for notable events
         maybeNotify(data);
         console.log('[SSE] Snapshot received.');
@@ -556,7 +586,12 @@
   var monthlyCache = null; // { metric, data } — lets a theme change redraw without refetching
   var historyRequest = 0;  // ignore responses that arrive after the user switched view
   var MONTHLY_MAX_YEARS = 8;
-  var MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  /** Short month names in the current language. */
+  function monthNames() {
+    var out = [];
+    for (var m = 0; m < 12; m++) out.push(new Date(Date.UTC(2001, m, 15)).toLocaleDateString(I18n.lang, { month: 'short', timeZone: 'UTC' }));
+    return out;
+  }
   var YEAR_COLORS = ['#3987e5', '#d95926', '#199e70', '#c98500', '#d55181', '#0ca30c', '#9085e9', '#e66767'];
   // Mirrors HistoryService.SUMMED_METRICS: months are totals for these, averages otherwise.
   var SUMMED_METRICS = ['daylightHours'];
@@ -575,7 +610,7 @@
     if (monthlyWrap) monthlyWrap.hidden = type !== 'monthly';
     if (range) {
       range.disabled = type === 'monthly';
-      range.title = type === 'monthly' ? 'Monthly by year uses all stored history' : 'Date range';
+      range.title = type === 'monthly' ? t('w_monthly_range') : t('w_date_range');
     }
   }
 
@@ -591,7 +626,7 @@
 
   function formatValue(v, metric) {
     var digits = Math.abs(v) >= 1000 ? 0 : 1;
-    return v.toLocaleString(undefined, { maximumFractionDigits: digits }) + (METRIC_UNITS[metric] || '');
+    return v.toLocaleString(I18n.lang, { maximumFractionDigits: digits }) + (METRIC_UNITS[metric] || '');
   }
 
   function loadMonthly(metric, token) {
@@ -599,7 +634,7 @@
     fetch('/api/history/monthly?metric=' + encodeURIComponent(metric))
       .then(function (res) {
         if (res.status === 503) {
-          if (msg) msg.textContent = 'Historical data unavailable — MongoDB not configured.';
+          if (msg) msg.textContent = t('w_history_unavailable');
           return null;
         }
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -611,7 +646,7 @@
         renderMonthly(metric, data);
       })
       .catch(function (err) {
-        if (token === historyRequest && msg) msg.textContent = 'Could not load history: ' + err.message;
+        if (token === historyRequest && msg) msg.textContent = t('w_history_error', err.message);
       });
   }
 
@@ -621,7 +656,7 @@
     if (!ctx || typeof Chart === 'undefined') return;
     if (monthlyChart) { monthlyChart.destroy(); monthlyChart = null; }
     if (data.length === 0) {
-      if (msg) msg.textContent = 'No data yet — use Populate Past to backfill earlier years.';
+      if (msg) msg.textContent = t('w_monthly_empty');
       return;
     }
 
@@ -639,7 +674,7 @@
 
     // Dashed line: per-month average over every year with a complete month (partial months
     // would drag summed metrics down); falls back to whatever exists for that month.
-    var avg = MONTH_NAMES.map(function (_, i) {
+    var avg = monthNames().map(function (_, i) {
       var vals = complete[i].length ? complete[i] : allYears.map(function (y) { return byYear[y][i]; }).filter(function (v) { return v !== null; });
       return vals.length ? vals.reduce(function (a, b) { return a + b; }, 0) / vals.length : null;
     });
@@ -649,13 +684,13 @@
     var avgColor = cssVar('--text-primary', '#ffffff');
 
     var datasets = [{
-      type: 'line', label: 'Monthly average', data: avg, order: 0,
+      type: 'line', label: t('w_monthly_average'), data: avg, order: 0,
       borderColor: avgColor, backgroundColor: avgColor, borderWidth: 2, borderDash: [6, 4],
       pointRadius: 4, pointStyle: 'circle', pointBackgroundColor: avgColor, tension: 0.35, spanGaps: true
     }];
     years.forEach(function (y) {
       datasets.push({
-        type: 'bar', label: y + (isLeapYear(y) ? ' (leap)' : ''), data: byYear[y], order: 1,
+        type: 'bar', label: y + (isLeapYear(y) ? ' (' + t('w_leap') + ')' : ''), data: byYear[y], order: 1,
         backgroundColor: YEAR_COLORS[y % YEAR_COLORS.length], // keyed on the year so colours don't shift
         pointStyle: 'rect', borderRadius: { topLeft: 2, topRight: 2 }, borderSkipped: 'bottom',
         categoryPercentage: 0.82, barPercentage: 0.92
@@ -663,7 +698,7 @@
     });
 
     monthlyChart = new Chart(ctx, {
-      data: { labels: MONTH_NAMES, datasets: datasets },
+      data: { labels: monthNames(), datasets: datasets },
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -683,11 +718,11 @@
     });
 
     if (msg) {
-      var how = SUMMED_METRICS.indexOf(metric) >= 0 ? 'Monthly totals' : 'Monthly averages';
+      var how = t(SUMMED_METRICS.indexOf(metric) >= 0 ? 'w_monthly_totals' : 'w_monthly_averages');
       var span = years.length === allYears.length
         ? years[0] + '–' + years[years.length - 1]
-        : 'latest ' + years.length + ' of ' + allYears.length + ' years';
-      msg.textContent = how + ', ' + span + (partial ? ' · ' + partial + ' partial month' + (partial !== 1 ? 's' : '') + ' (not in the average)' : '');
+        : t('w_latest_years', years.length, allYears.length);
+      msg.textContent = how + ', ' + span + (partial ? ' · ' + plural('w_partial_months', partial) : '');
     }
   }
 
@@ -698,7 +733,7 @@
     fetch('/api/history?metric=' + encodeURIComponent(metric) + '&limit=' + limit)
       .then(function (res) {
         if (res.status === 503) {
-          if (msg) msg.textContent = 'Historical data unavailable — MongoDB not configured.';
+          if (msg) msg.textContent = t('w_history_unavailable');
           return null;
         }
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -708,13 +743,13 @@
         if (!data || token !== historyRequest) return;
         if (!historyChart) return;
         if (data.length === 0) {
-          if (msg) msg.textContent = 'No data yet — history will appear after the next scheduled update.';
+          if (msg) msg.textContent = t('w_history_empty');
           historyChart.data.labels = [];
           historyChart.data.datasets[0].data = [];
           historyChart.update();
           return;
         }
-        if (msg) msg.textContent = data.length + ' data point' + (data.length !== 1 ? 's' : '');
+        if (msg) msg.textContent = plural('w_data_points', data.length);
         // Thousands of points: drop markers and smoothing, skip the animation so it stays responsive.
         var dense = data.length > 500;
         historyChart.data.labels = data.map(function (d) { return d.timestamp; });
@@ -725,7 +760,7 @@
         historyChart.update();
       })
       .catch(function (err) {
-        if (msg) msg.textContent = 'Could not load history: ' + err.message;
+        if (msg) msg.textContent = t('w_history_error', err.message);
       });
   }
 
@@ -765,7 +800,96 @@
     deferredInstallPrompt = null;
   });
 
+  // ── Meteor showers and eclipses ───────────────────────────────────────────
+  var SKY_ICONS = { meteor_shower: '🌠', solar_eclipse: '🌑', lunar_eclipse: '🌕' };
+  var skyEvents = null;
+
+  function escapeHtml(v) {
+    return String(v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function skyName(e) {
+    var key = (e.kind === 'meteor_shower' ? 'shower_' : 'ecl_') + e.key;
+    var v = t(key);
+    return v === key ? e.name : v;
+  }
+
+  function skyDetail(e) {
+    if (e.kind !== 'meteor_shower') {
+      var key = 'ecl_' + String(e.date).replace(/-/g, '_');
+      var v = t(key);
+      return v === key ? e.detail : v;
+    }
+    var sky = t(e.moonLitPercent <= 25 ? 'sky_dark' : e.moonLitPercent <= 60 ? 'sky_some_moon' : 'sky_bright_moon');
+    return t('shower_detail', e.zhr, e.moonLitPercent, sky);
+  }
+
+  function skyDays(days) {
+    return days === 0 ? t('days_today') : days === 1 ? t('days_tomorrow') : t('days_in', days);
+  }
+
+  function renderSkyEvents() {
+    var list = document.getElementById('sky-list');
+    if (!list || !skyEvents) return;
+    list.innerHTML = skyEvents.map(function (e) {
+      var date = new Date(e.date + 'T00:00:00Z').toLocaleDateString(I18n.lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+      return '<li class="sky-item"><div class="sky-row"><span class="sky-name">' + (SKY_ICONS[e.kind] || '') + ' ' + escapeHtml(skyName(e))
+        + '</span><span class="val">' + escapeHtml(date + ' · ' + skyDays(e.daysFromToday)) + '</span></div>'
+        + '<div class="sky-detail">' + escapeHtml(skyDetail(e)) + '</div></li>';
+    }).join('');
+  }
+
+  function loadSkyEvents() {
+    fetch('/api/sky-events?count=8')
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (data) { skyEvents = data; renderSkyEvents(); flashCard('card-sky'); })
+      .catch(function (err) { console.warn('[Sky] Could not load events:', err.message); });
+  }
+
+  // ── Language ──────────────────────────────────────────────────────────────
+  function translateRanges() {
+    document.querySelectorAll('#range-select option[data-days]').forEach(function (o) {
+      o.textContent = t('range_days', parseInt(o.getAttribute('data-days'), 10));
+    });
+    document.querySelectorAll('#range-select option[data-years]').forEach(function (o) {
+      o.textContent = t('w_range_years', parseInt(o.getAttribute('data-years'), 10));
+    });
+  }
+
+  function retranslate() {
+    I18n.apply(document);
+    translateRanges();
+    var theme = document.documentElement.getAttribute('data-theme') || 'dark';
+    if (THEMES[theme]) {
+      if (themeCurrent) themeCurrent.textContent = t(THEMES[theme].label);
+      if (themeBtn) themeBtn.title = t('w_theme_button') + ': ' + t(THEMES[theme].label);
+    }
+    var dot = document.getElementById('sse-dot');
+    if (dot && dot.getAttribute('data-state')) setDot(dot.getAttribute('data-state'));
+    if (lastSnapshot) applySnapshot(lastSnapshot);
+    renderSkyEvents();
+    if (typeof loadHistory === 'function' && metricSelect) loadHistory(metricSelect.value);
+  }
+
+  var langSelect = document.getElementById('lang-select');
+  if (langSelect) {
+    langSelect.innerHTML = I18n.languages.map(function (l) {
+      return '<option value="' + l.code + '">' + l.code.toUpperCase() + ' · ' + l.name + '</option>';
+    }).join('');
+    langSelect.value = I18n.lang;
+    langSelect.addEventListener('change', function () {
+      I18n.setLang(langSelect.value);
+      retranslate();
+    });
+  }
+  I18n.apply(document);
+  translateRanges();
+
   // ── Init ──────────────────────────────────────────────────────────────────
+  loadSkyEvents();
+  setInterval(loadSkyEvents, 6 * 60 * 60 * 1000);
   loadInitialData();
   connectSSE();
   initChart();
@@ -827,15 +951,15 @@
     notifyBtn.hidden = false;
     if (Notification.permission === 'granted') {
       notificationsEnabled = true;
-      notifyBtn.title = 'Notifications enabled';
+      notifyBtn.title = t('w_notify_on');
       notifyBtn.style.opacity = '1';
     }
     notifyBtn.addEventListener('click', function () {
       Notification.requestPermission().then(function (perm) {
         notificationsEnabled = perm === 'granted';
-        notifyBtn.title = notificationsEnabled ? 'Notifications enabled' : 'Notifications blocked';
+        notifyBtn.title = t(notificationsEnabled ? 'w_notify_on' : 'w_notify_off');
         notifyBtn.style.opacity = notificationsEnabled ? '1' : '0.4';
-        if (notificationsEnabled) showToast('🔔 Notifications enabled');
+        if (notificationsEnabled) showToast('🔔 ' + t('w_notify_on'));
       });
     });
   }
@@ -855,8 +979,8 @@
       var kpKey = 'kp-storm';
       if (!lastNotified[kpKey] || (now - lastNotified[kpKey]) > SIX_HOURS) {
         lastNotified[kpKey] = now;
-        new Notification('🌌 Aurora Alert — Geomagnetic Storm!', {
-          body: 'Kp index is ' + data.auroraKpIndex.toFixed(1) + ' — aurora may be visible at mid-latitudes.',
+        new Notification(t('notif_aurora_title'), {
+          body: t('notif_aurora_body', data.auroraKpIndex),
           icon: '/icon-192.png',
           tag: kpKey
         });
@@ -867,8 +991,8 @@
       var fullKey = 'full-moon-tonight';
       if (!lastNotified[fullKey] || (now - lastNotified[fullKey]) > SIX_HOURS) {
         lastNotified[fullKey] = now;
-        new Notification('🌕 Full Moon Tonight!', {
-          body: 'Tonight\'s moon is full — ' + (data.moonIlluminationPercent || '?') + '% illuminated.',
+        new Notification(t('notif_full_tonight_title'), {
+          body: t('notif_full_tonight_body', data.moonIlluminationPercent || 0),
           icon: '/icon-192.png',
           tag: fullKey
         });
@@ -877,8 +1001,8 @@
       var tomorrowKey = 'full-moon-tomorrow';
       if (!lastNotified[tomorrowKey] || (now - lastNotified[tomorrowKey]) > SIX_HOURS) {
         lastNotified[tomorrowKey] = now;
-        new Notification('🌔 Full Moon Tomorrow', {
-          body: 'The full moon is tomorrow — ' + (data.moonIlluminationPercent || '?') + '% illuminated tonight.',
+        new Notification(t('notif_full_tomorrow_title'), {
+          body: t('notif_full_tomorrow_body', data.moonIlluminationPercent || 0),
           icon: '/icon-192.png',
           tag: tomorrowKey
         });
@@ -1015,7 +1139,7 @@
     var server = phaseFromSnapshot(data);
     if (server != null) phaseOffset = wrapPhase(server - epochPhase(new Date()));
     if (moonCanvas) {
-      moonCanvas.setAttribute('aria-label', (moonPhaseLabel || 'Moon') + ' — animated phase, moon base, and Starship landing');
+      moonCanvas.setAttribute('aria-label', t('w_moon_canvas', moonPhaseLabel ? phaseLabel(moonPhaseLabel) : t('w_moon')));
     }
   }
 
@@ -1068,15 +1192,27 @@
     }
     if (!at) return '—';
     var days = Math.round((at.getTime() - Date.now()) / 86400000);
-    var date = at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-    if (days <= 0) return (approx ? '≈ ' : '') + 'Tonight';
-    if (days === 1) return (approx ? '≈ ' : '') + 'Tomorrow · ' + date;
-    return (approx ? '≈ ' : '') + date + ' · ' + days + ' days';
+    var date = at.toLocaleDateString(I18n.lang, { day: 'numeric', month: 'short' });
+    if (days <= 0) return (approx ? '≈ ' : '') + t('stat_tonight');
+    if (days === 1) return (approx ? '≈ ' : '') + t('w_tomorrow_date', date);
+    return (approx ? '≈ ' : '') + date + ' · ' + t('days_in', days);
+  }
+
+  /** Moonrise / moonset as local "HH:mm", with "+1" when it falls on a later local day. */
+  function fmtMoonEvent(when) {
+    if (typeof when !== 'string' || !when) return t('w_moon_no_event');
+    var at = new Date(when);
+    if (isNaN(at.getTime())) return '—';
+    var time = at.toLocaleTimeString(I18n.lang, { hour: '2-digit', minute: '2-digit', hour12: false });
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var day = new Date(at.getTime()); day.setHours(0, 0, 0, 0);
+    var plus = Math.round((day - today) / 86400000);
+    return plus > 0 ? time + ' +' + plus : time;
   }
 
   function renderMoonCycle(data) {
     var age = typeof data.moonAgeDays === 'number' ? data.moonAgeDays : null;
-    setText('moon-cycle-day', age != null ? 'Day ' + age + ' of ' + SYNODIC_DAYS.toFixed(1) : '—');
+    setText('moon-cycle-day', age != null ? t('moon_cycle_day', age, SYNODIC_DAYS.toLocaleString(I18n.lang, { maximumFractionDigits: 1 })) : '—');
     var pct = age != null ? Math.max(0, Math.min(100, age / SYNODIC_DAYS * 100)) : 0;
     var fill = document.getElementById('moon-cycle-fill');
     if (fill) fill.style.width = pct.toFixed(1) + '%';
@@ -1243,7 +1379,7 @@
     }
     ctx.restore();
   }
-  function drawStarship(ctx, x, y, height, angle, thrust, now) {
+  function drawRocket(ctx, x, y, height, angle, thrust, now) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
@@ -1327,7 +1463,7 @@
     ctx.clearRect(0, 0, cssW, cssH);
 
     var theme = document.documentElement.getAttribute('data-theme') || 'dark';
-    var lightTheme = theme === 'light' || theme === 'nasa' || theme === 'ula';
+    var lightTheme = theme === 'light' || theme === 'mission' || theme === 'daylight';
     var starColor = lightTheme ? 'rgba(40, 60, 90, 0.55)' : 'rgba(255, 255, 255, 0.9)';
     var starIndex;
     for (starIndex = 0; starIndex < moonStars.length; starIndex++) {
@@ -1433,7 +1569,7 @@
     ctx.restore();
 
     drawLandingDust(ctx, base.x, base.y, baseScale, pose.thrust * closeness, now);
-    drawStarship(ctx, pose.x, pose.y, shipH, pose.angle, pose.thrust, now);
+    drawRocket(ctx, pose.x, pose.y, shipH, pose.angle, pose.thrust, now);
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);

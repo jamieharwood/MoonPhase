@@ -48,7 +48,8 @@ public class AstronomyMcpTools {
     @McpTool(name = "get_current_astronomical_data",
             title = "Current astronomical data",
             description = """
-                    Returns the latest live snapshot: moon phase/illumination/age/distance, Sun and planet \
+                    Returns the latest live snapshot: moon phase/illumination/age/distance, next new/full moon, \
+                    next moonrise/moonset, Sun and planet \
                     distances (AU), deep-space probe distances (Voyager 1/2, New Horizons, JWST), light travel \
                     times, Earth orbital speed and axial tilt, daylight hours, sunrise/sunset (UTC), days until \
                     solstices/perihelion/aphelion, LEO data (ISS/Tiangong/Hubble altitude, Starlink/Kuiper counts), \
@@ -100,6 +101,21 @@ public class AstronomyMcpTools {
         }
         ZonedDateTime target = ZonedDateTime.of(day, LocalTime.NOON, ZoneOffset.UTC);
         return toToolView(main.calculateSnapshotForDate(target));
+    }
+
+    @McpTool(name = "get_sky_events",
+            title = "Meteor showers and eclipses",
+            description = "Lists the next meteor shower peaks (with peak hourly rate and how much of the Moon is lit "
+                    + "that night) and solar/lunar eclipses up to 2030, soonest first. Dates are UTC.",
+            annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
+                    idempotentHint = true, openWorldHint = false))
+    public List<Map<String, Object>> getSkyEvents(
+            @McpToolParam(description = "How many events to return (1-40, default 8)", required = false) Integer count) {
+        int n = count == null ? 8 : Math.min(Math.max(count, 1), 40);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        return org.iHarwood.MoonPhaseModule.SkyEvents.upcoming(today, n).stream()
+                .map(e -> org.iHarwood.MoonPhaseModule.SkyEvents.view(e, today))
+                .toList();
     }
 
     @McpTool(name = "list_history_metrics",

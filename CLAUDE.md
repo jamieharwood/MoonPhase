@@ -31,7 +31,7 @@ Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`,
 
 ## Architecture
 
-**MoonPhase** is a Spring Boot 4.1 / Java 25 application that computes astronomical data on a cron schedule, pushes it to an [Awtrix](https://awtrixdocs.blueforcer.de/) LED matrix device, and serves it through a web dashboard with SSE-based live updates.
+**Orbitly** (repo and Docker image: MoonPhase / `jamieharwood/moonphase`) is a Spring Boot 4.1 / Java 25 application that computes astronomical data on a cron schedule, pushes it to an [Awtrix](https://awtrixdocs.blueforcer.de/) LED matrix device, and serves it through a web dashboard with SSE-based live updates.
 
 ### Core data flow
 
@@ -43,7 +43,7 @@ Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`,
 
 4. `AstronomicalDataService` — holds the latest snapshot in memory, manages a `CopyOnWriteArrayList<SseEmitter>` of live subscribers, and optionally persists to `HistoryService`. Only instantiated when running as a servlet (`@ConditionalOnWebApplication`).
 
-5. `DashboardController` — REST + SSE endpoints: `GET /api/data`, `GET /api/events` (SSE), `GET /api/health`, `POST /api/refresh` (runs `Main.update()` on the shared executor; returns 202, or 429 if a refresh is already running), `GET /api/history` (`limit=0` = all points; no upper cap), `GET /api/history/monthly` (per-month aggregate for the "Monthly by year" chart; sums `HistoryService.SUMMED_METRICS`, averages the rest), `GET /api/history/export` (defaults to all), `POST /api/history/populate` (async, no upper limit on `days`, trimmed to 1900-01-01, saved in 1000-doc batches; 429 if one is already running), `DELETE /api/history`. `health/SnapshotHealthIndicator` reports `STARTING` to Actuator until the first snapshot exists.
+5. `DashboardController` — REST + SSE endpoints: `GET /api/data`, `GET /api/events` (SSE), `GET /api/health`, `POST /api/refresh` (runs `Main.update()` on the shared executor; returns 202, or 429 if a refresh is already running), `GET /api/history` (`limit=0` = all points; no upper cap), `GET /api/history/monthly` (per-month aggregate for the "Monthly by year" chart; sums `HistoryService.SUMMED_METRICS`, averages the rest), `GET /api/history/export` (defaults to all), `GET /api/sky-events` (meteor showers and eclipses, from `SkyEvents`), `POST /api/history/populate` (async, no upper limit on `days`, trimmed to 1900-01-01, saved in 1000-doc batches; 429 if one is already running), `DELETE /api/history`. `health/SnapshotHealthIndicator` reports `STARTING` to Actuator until the first snapshot exists.
 
 6. `AwtrixPusher` (`integration/awtrix/`) — dedicated component for all Awtrix HTTP communication. `pushAll()` sends apps in small parallel batches (to avoid overwhelming the ESP32) with a per-cycle circuit breaker that skips remaining pushes once the device is unreachable, plus retries (3 attempts, 2s delay), success/failure counters, and startup connectivity check. Delegates each push to `APIPost`, which holds the `IconType` enum, serialises the payload to JSON via Jackson, and executes the HTTP POST.
 
@@ -57,7 +57,7 @@ Each module is a pure-static utility class with two method styles:
 - `*Now()` — reads current `ZonedDateTime` internally (used by the live compute path)
 - `*(ZonedDateTime)` or `*(LocalDate)` — accepts a specific time (used by `computeForDate()` for historical backfill)
 
-Key modules: `MoonPhase`, `MoonEphemeris`, `MoonDistance`, `SunDistance`, `SunriseSunset`, `PlanetDistance` (interface), `Planets` (enum), `VoyagerDistance`, `NewHorizonsDistance` (via `SpacecraftTrajectory`), `JamesWebbDistance` (live, JPL Horizons), `LeoDataFetcher` (live TLE data from `tle.ivanstanojevic.me`, people-in-space from corquaid's ISS API), `AuroraKpFetcher` (live Kp index from NOAA), `LightTravelTime`, `DayLight`, `EarthSpeed`, `EarthAxialTilt`, `EquinoxCalculator`, `PerihelionAphelion`, `DateUtils`.
+Key modules: `MoonPhase`, `MoonEphemeris`, `MoonDistance`, `SunDistance`, `SunriseSunset`, `PlanetDistance` (interface), `Planets` (enum), `VoyagerDistance`, `NewHorizonsDistance` (via `SpacecraftTrajectory`), `JamesWebbDistance` (live, JPL Horizons), `LeoDataFetcher` (live TLE data from `tle.ivanstanojevic.me`, people-in-space from corquaid's ISS API), `AuroraKpFetcher` (live Kp index from NOAA), `LightTravelTime`, `DayLight`, `EarthSpeed`, `EarthAxialTilt`, `EquinoxCalculator`, `PerihelionAphelion`, `MoonRiseSet` (next moonrise/moonset), `SkyEvents` (meteor showers and eclipses to 2030), `DateUtils`.
 
 ### Important design constraints
 
@@ -85,6 +85,8 @@ All config can be set via environment variables. Key ones:
 ### Frontend
 
 Static files in `src/main/resources/static/`. The dashboard (`index.html` + `app.js`) is a PWA with a service worker. It connects to `/api/events` (SSE) for real-time updates and uses Chart.js for the historical graph. The `↻ Refresh` button calls `POST /api/refresh`.
+
+The dashboard is translated (English, German, Spanish, French, Portuguese) by `i18n.js`: static text uses `data-i18n` / `data-i18n-title` / `data-i18n-aria` / `data-i18n-label` attributes and `app.js` calls `I18n.t()` / `I18n.plural()`; never hard-code user-visible English in `app.js`. Most strings are shared with the Orbitly Android app's resources. Theme keys are neutral names (`monochrome`, `mission`, …); `index.html` migrates choices saved under the old organisation-named keys.
 
 ### Spring Boot 4.1 notes
 - Starter: `spring-boot-starter-webmvc` (preferred over deprecated `spring-boot-starter-web`)

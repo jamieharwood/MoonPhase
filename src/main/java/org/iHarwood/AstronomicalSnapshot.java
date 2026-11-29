@@ -102,6 +102,11 @@ public record AstronomicalSnapshot(
         String nextNewMoon,
         String nextFullMoon,
 
+        // Next moonrise / moonset at the configured location (ISO-8601 UTC instants);
+        // null when there is none in the next 30 hours (e.g. near the poles)
+        String nextMoonrise,
+        String nextMoonset,
+
         // Metadata
         String lastUpdated
 ) {
@@ -171,6 +176,8 @@ public record AstronomicalSnapshot(
         private double saturnHelioDistanceAu;
         private String nextNewMoon;
         private String nextFullMoon;
+        private String nextMoonrise;
+        private String nextMoonset;
         private String lastUpdated;
 
         private Builder() {}
@@ -233,6 +240,8 @@ public record AstronomicalSnapshot(
         public Builder saturnHelioDistanceAu(double v)  { this.saturnHelioDistanceAu = v; return this; }
         public Builder nextNewMoon(String v)            { this.nextNewMoon = v; return this; }
         public Builder nextFullMoon(String v)           { this.nextFullMoon = v; return this; }
+        public Builder nextMoonrise(String v)           { this.nextMoonrise = v; return this; }
+        public Builder nextMoonset(String v)            { this.nextMoonset = v; return this; }
         public Builder lastUpdated(String v)             { this.lastUpdated = v; return this; }
 
         public AstronomicalSnapshot build() {
@@ -259,6 +268,7 @@ public record AstronomicalSnapshot(
                      totalPeopleInSpace, craftOccupancy,
                      marsHelioDistanceAu, jupiterHelioDistanceAu, saturnHelioDistanceAu,
                      nextNewMoon, nextFullMoon,
+                     nextMoonrise, nextMoonset,
                      lastUpdated
              );
         }

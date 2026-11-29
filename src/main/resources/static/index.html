@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MoonPhase — Live Dashboard</title>
+  <title>Orbitly — Live Dashboard</title>
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="/icon-32.png">
@@ -16,7 +16,11 @@
     (function () {
       try {
         var t = localStorage.getItem('moonphase-theme') || 'dark';
-        if (['dark', 'light', 'spacex', 'nasa', 'blueorigin', 'rocketlab', 'ula', 'arianespace', 'relativity', 'firefly'].indexOf(t) === -1) t = 'dark';
+        // Themes were renamed to neutral names; keep a saved choice under its new key.
+        var renamed = { spacex: 'monochrome', nasa: 'mission', blueorigin: 'sky', rocketlab: 'neon', ula: 'daylight',
+                        arianespace: 'indigo', relativity: 'copper', firefly: 'gold' };
+        if (renamed[t]) { t = renamed[t]; localStorage.setItem('moonphase-theme', t); }
+        if (['dark', 'light', 'monochrome', 'mission', 'sky', 'neon', 'daylight', 'indigo', 'copper', 'gold'].indexOf(t) === -1) t = 'dark';
         document.documentElement.setAttribute('data-theme', t);
         var g = localStorage.getItem('moonphase-graphic') || 'ascii';
         if (g !== 'animated') g = 'ascii';
@@ -24,18 +28,19 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
   <header>
     <div class="header-left">
-      <span class="header-title">&#9790; MoonPhase</span>
-      <span class="header-subtitle">Almost Live Astronomical Dashboard</span>
+      <span class="header-title">&#9790; Orbitly</span>
+      <span class="header-subtitle" data-i18n="w_subtitle">Almost Live Astronomical Dashboard</span>
     </div>
     <div class="header-right">
-      <button id="install-btn" class="install-btn" hidden>&#11015; Install App</button>
-      <button id="notify-btn" class="notify-btn" hidden title="Enable event notifications">&#128276;</button>
-      <div class="unit-selector" id="unit-selector" title="Units for Solar System and Deep Space distances (near-Earth values use km or mi)">
+      <button id="install-btn" class="install-btn" hidden>&#11015; <span data-i18n="w_install">Install App</span></button>
+      <button id="notify-btn" class="notify-btn" hidden data-i18n-title="w_notify_enable" title="Enable event notifications">&#128276;</button>
+      <select id="lang-select" class="lang-select" data-i18n-title="w_language" data-i18n-aria="w_language" title="Language" aria-label="Language"></select>
+      <div class="unit-selector" id="unit-selector" data-i18n-title="w_units_title" title="Units for Solar System and Deep Space distances (near-Earth values use km or mi)">
         <button class="unit-btn" data-unit="au">AU</button>
         <button class="unit-btn" data-unit="km">km</button>
         <button class="unit-btn" data-unit="mi">mi</button>
@@ -43,30 +48,30 @@
       <div class="theme-switcher">
         <button id="theme-toggle-btn" class="theme-toggle-btn" type="button"
                 aria-haspopup="true" aria-expanded="false" aria-controls="theme-menu"
-                title="Switch look and feel">
-          <span class="theme-switcher-kicker">Theme</span>
+                data-i18n-title="w_theme_button" title="Switch look and feel">
+          <span class="theme-switcher-kicker" data-i18n="w_theme_kicker">Theme</span>
           <span id="theme-current" class="theme-current">Classic</span>
         </button>
         <div id="theme-menu" class="theme-menu" role="menu" hidden>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="dark" aria-checked="true">Classic</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="light" aria-checked="false">Light</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="spacex" aria-checked="false">SpaceX</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="nasa" aria-checked="false">NASA</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="blueorigin" aria-checked="false">Blue Origin</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="rocketlab" aria-checked="false">Rocket Lab</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="ula" aria-checked="false">ULA</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="arianespace" aria-checked="false">Arianespace</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="relativity" aria-checked="false">Relativity</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="firefly" aria-checked="false">Firefly</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="dark" aria-checked="true" data-i18n="theme_classic">Classic</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="light" aria-checked="false" data-i18n="theme_light">Light</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="monochrome" aria-checked="false" data-i18n="theme_monochrome">Monochrome</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="mission" aria-checked="false" data-i18n="theme_mission">Mission Blue</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="sky" aria-checked="false" data-i18n="theme_sky">Sky</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="neon" aria-checked="false" data-i18n="theme_neon">Neon</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="daylight" aria-checked="false" data-i18n="theme_daylight">Daylight</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="indigo" aria-checked="false" data-i18n="theme_indigo">Indigo</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="copper" aria-checked="false" data-i18n="theme_copper">Copper</button>
+          <button type="button" class="theme-option" role="menuitemradio" data-theme="gold" aria-checked="false" data-i18n="theme_gold">Gold</button>
         </div>
       </div>
       <span id="sse-dot" class="sse-dot connecting" title="SSE connection status"></span>
       <div class="hamburger-menu">
-        <button id="menu-btn" class="menu-btn" aria-label="Menu" aria-expanded="false">&#9776;</button>
+        <button id="menu-btn" class="menu-btn" data-i18n-aria="cd_menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
         <div id="menu-dropdown" class="menu-dropdown" hidden>
-          <button id="refresh-btn" class="menu-item refresh-item"><span class="refresh-icon">&#8635;</span> Refresh</button>
-          <button id="reset-btn" class="menu-item reset-item">&#128465; Reset Data</button>
-          <button id="populate-btn" class="menu-item populate-item">&#128197; Populate Past</button>
+          <button id="refresh-btn" class="menu-item refresh-item"><span class="refresh-icon">&#8635;</span> <span data-i18n="cd_refresh">Refresh</span></button>
+          <button id="reset-btn" class="menu-item reset-item">&#128465; <span data-i18n="w_reset">Reset Data</span></button>
+          <button id="populate-btn" class="menu-item populate-item">&#128197; <span id="populate-label" data-i18n="w_populate">Populate Past</span></button>
         </div>
       </div>
     </div>
@@ -77,10 +82,10 @@
     <!-- Moon Phase (hero) -->
     <section class="card moon-card" id="card-moon">
       <div class="moon-card-head">
-        <h2>&#127769; Moon Phase</h2>
-        <div class="moon-graphic-switch" role="group" aria-label="Moon graphic">
+        <h2 data-i18n="card_moon">&#127769; Moon Phase</h2>
+        <div class="moon-graphic-switch" role="group" data-i18n-aria="w_moon_graphic" aria-label="Moon graphic">
           <button type="button" class="graphic-btn" data-graphic="ascii" aria-pressed="true">ASCII</button>
-          <button type="button" class="graphic-btn" data-graphic="animated" aria-pressed="false">Animated</button>
+          <button type="button" class="graphic-btn" data-graphic="animated" aria-pressed="false" data-i18n="w_animated">Animated</button>
         </div>
       </div>
       <div class="moon-hero">
@@ -89,15 +94,15 @@
           <canvas id="moon-canvas" class="moon-canvas" aria-label="Animated moon phase"></canvas>
         </div>
         <div class="moon-illumination" id="moon-illumination">—</div>
-        <div class="moon-illumination-label">illuminated</div>
+        <div class="moon-illumination-label" data-i18n="moon_illuminated">illuminated</div>
         <div class="moon-phase-name" id="moon-phase-name">—</div>
       </div>
       <div class="moon-cycle">
         <div class="moon-cycle-head">
-          <span class="stat-label">Lunar cycle</span>
+          <span class="stat-label" data-i18n="moon_lunar_cycle">Lunar cycle</span>
           <span class="moon-cycle-day" id="moon-cycle-day">—</span>
         </div>
-        <div class="moon-cycle-track" role="progressbar" aria-label="Progress through the lunar cycle"
+        <div class="moon-cycle-track" role="progressbar" data-i18n-aria="w_cycle_progress" aria-label="Progress through the lunar cycle"
              aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="moon-cycle-track">
           <div class="moon-cycle-fill" id="moon-cycle-fill"></div>
         </div>
@@ -105,59 +110,61 @@
       </div>
       <table class="data-table">
         <tbody>
-          <tr><td>Next new moon</td><td id="moon-next-new" class="val">—</td></tr>
-          <tr><td>Next full moon</td><td id="moon-next-full" class="val">—</td></tr>
-          <tr><td>Distance</td><td id="moon-distance" class="val">—</td></tr>
+          <tr><td data-i18n="moon_next_new">Next new moon</td><td id="moon-next-new" class="val">—</td></tr>
+          <tr><td data-i18n="moon_next_full">Next full moon</td><td id="moon-next-full" class="val">—</td></tr>
+          <tr><td data-i18n="stat_distance">Distance</td><td id="moon-distance" class="val">—</td></tr>
+          <tr><td data-i18n="stat_moonrise">Next moonrise</td><td id="moon-rise" class="val">—</td></tr>
+          <tr><td data-i18n="stat_moonset">Next moonset</td><td id="moon-set" class="val">—</td></tr>
         </tbody>
       </table>
     </section>
 
     <!-- Solar System Distances + Light Travel Times -->
     <section class="card" id="card-solar">
-      <h2>&#9728;&#65039; Solar System</h2>
+      <h2 data-i18n="card_solar">&#9728;&#65039; Solar System</h2>
       <table class="data-table">
         <thead>
           <tr>
-            <th>Sun &#8594;</th>
-            <th class="val">Distance</th>
-            <th class="val">Light Travel</th>
+            <th data-i18n="col_sun_from">Sun &#8594;</th>
+            <th class="val" data-i18n="col_distance">Distance</th>
+            <th class="val" data-i18n="col_light">Light Travel</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td>Mercury</td>  <td id="dist-mercury"  class="val">—</td>  <td id="light-mercury" class="val">—</td></tr>
-          <tr><td>Venus</td>    <td id="dist-venus"    class="val">—</td>  <td id="light-venus"   class="val">—</td></tr>
-          <tr><td>Earth</td>    <td id="dist-sun"      class="val">—</td>  <td id="light-sun"     class="val">—</td></tr>
-          <tr><td>Mars</td>     <td id="dist-mars"     class="val">—</td>  <td id="light-mars"    class="val">—</td></tr>
-          <tr><td>Jupiter</td>  <td id="dist-jupiter"  class="val">—</td>  <td id="light-jupiter" class="val">—</td></tr>
-          <tr><td>Saturn</td>   <td id="dist-saturn"   class="val">—</td>  <td id="light-saturn"  class="val">—</td></tr>
-          <tr><td>Uranus</td>   <td id="dist-uranus"   class="val">—</td>  <td id="light-uranus"  class="val">—</td></tr>
-          <tr><td>Neptune</td>  <td id="dist-neptune"  class="val">—</td>  <td id="light-neptune" class="val">—</td></tr>
-          <tr><td>Pluto</td>    <td id="dist-pluto"    class="val">—</td>  <td id="light-pluto"   class="val">—</td></tr>
+          <tr><td data-i18n="planet_mercury">Mercury</td>  <td id="dist-mercury"  class="val">—</td>  <td id="light-mercury" class="val">—</td></tr>
+          <tr><td data-i18n="planet_venus">Venus</td>    <td id="dist-venus"    class="val">—</td>  <td id="light-venus"   class="val">—</td></tr>
+          <tr><td data-i18n="planet_earth">Earth</td>    <td id="dist-sun"      class="val">—</td>  <td id="light-sun"     class="val">—</td></tr>
+          <tr><td data-i18n="planet_mars">Mars</td>     <td id="dist-mars"     class="val">—</td>  <td id="light-mars"    class="val">—</td></tr>
+          <tr><td data-i18n="planet_jupiter">Jupiter</td>  <td id="dist-jupiter"  class="val">—</td>  <td id="light-jupiter" class="val">—</td></tr>
+          <tr><td data-i18n="planet_saturn">Saturn</td>   <td id="dist-saturn"   class="val">—</td>  <td id="light-saturn"  class="val">—</td></tr>
+          <tr><td data-i18n="planet_uranus">Uranus</td>   <td id="dist-uranus"   class="val">—</td>  <td id="light-uranus"  class="val">—</td></tr>
+          <tr><td data-i18n="planet_neptune">Neptune</td>  <td id="dist-neptune"  class="val">—</td>  <td id="light-neptune" class="val">—</td></tr>
+          <tr><td data-i18n="planet_pluto">Pluto</td>    <td id="dist-pluto"    class="val">—</td>  <td id="light-pluto"   class="val">—</td></tr>
         </tbody>
       </table>
     </section>
 
     <!-- Earth -->
     <section class="card" id="card-earth">
-      <h2>&#127759; Earth</h2>
+      <h2 data-i18n="card_earth">&#127759; Earth</h2>
       <table class="data-table">
         <tbody>
-          <tr><td id="earth-speed-s-label">Orbital Speed (km/s)</td><td id="earth-speed-s" class="val">—</td></tr>
-          <tr><td id="earth-speed-h-label">Speed (km/h)</td><td id="earth-speed-h" class="val">—</td></tr>
-          <tr><td>Daylight Hours</td><td id="earth-daylight" class="val">—</td></tr>
-          <tr><td>Sunrise (UTC~)</td><td id="earth-sunrise" class="val">—</td></tr>
-          <tr><td>Sunset (UTC~)</td><td id="earth-sunset" class="val">—</td></tr>
-          <tr><td>Axial Tilt</td><td id="earth-tilt" class="val">—</td></tr>
-          <tr><td>Aurora Kp Index</td><td id="earth-aurora" class="val">—</td></tr>
+          <tr><td data-i18n="earth_orbital_speed">Orbital Speed</td><td id="earth-speed-s" class="val">—</td></tr>
+          <tr><td data-i18n="earth_speed">Speed</td><td id="earth-speed-h" class="val">—</td></tr>
+          <tr><td data-i18n="earth_daylight">Daylight Hours</td><td id="earth-daylight" class="val">—</td></tr>
+          <tr><td data-i18n="earth_sunrise">Sunrise (UTC~)</td><td id="earth-sunrise" class="val">—</td></tr>
+          <tr><td data-i18n="earth_sunset">Sunset (UTC~)</td><td id="earth-sunset" class="val">—</td></tr>
+          <tr><td data-i18n="earth_axial_tilt">Axial Tilt</td><td id="earth-tilt" class="val">—</td></tr>
+          <tr><td data-i18n="earth_aurora_kp">Aurora Kp Index</td><td id="earth-aurora" class="val">—</td></tr>
         </tbody>
       </table>
     </section>
 
     <!-- Near Earth: stations, constellations and people in space -->
     <section class="card near-card" id="card-near">
-      <h2>&#128752;&#65039; Near Earth</h2>
+      <h2 data-i18n="card_near">&#128752;&#65039; Near Earth</h2>
       <table class="data-table section-table">
-        <thead><tr><th>Stations &amp; telescopes</th><th class="val">Altitude</th></tr></thead>
+        <thead><tr><th data-i18n="near_stations">Stations &amp; telescopes</th><th class="val" data-i18n="near_altitude">Altitude</th></tr></thead>
         <tbody>
           <tr><td>ISS</td><td id="leo-iss" class="val">—</td></tr>
           <tr><td>Tiangong</td><td id="leo-tiangong" class="val">—</td></tr>
@@ -165,15 +172,15 @@
         </tbody>
       </table>
       <table class="data-table section-table">
-        <thead><tr><th>Constellations</th><th class="val">Satellites</th></tr></thead>
+        <thead><tr><th data-i18n="near_constellations">Constellations</th><th class="val" data-i18n="near_satellites">Satellites</th></tr></thead>
         <tbody>
           <tr><td>Starlink</td><td id="leo-starlink" class="val">—</td></tr>
-          <tr><td>Amazon Kuiper</td><td id="leo-kuiper" class="val">—</td></tr>
-          <tr id="leo-total-row" hidden><td>Total in orbit</td><td id="leo-total" class="val">—</td></tr>
+          <tr><td data-i18n="leo_kuiper">Amazon Kuiper</td><td id="leo-kuiper" class="val">—</td></tr>
+          <tr id="leo-total-row" hidden><td data-i18n="leo_total">Total in orbit</td><td id="leo-total" class="val">—</td></tr>
         </tbody>
       </table>
       <table class="data-table section-table">
-        <thead><tr><th>People in space</th><th class="val" id="leo-people-total">—</th></tr></thead>
+        <thead><tr><th data-i18n="near_people">People in space</th><th class="val" id="leo-people-total">—</th></tr></thead>
         <tbody id="craft-tbody"></tbody>
       </table>
       <p class="card-note" id="iss-crew-note" hidden></p>
@@ -181,7 +188,7 @@
 
     <!-- Deep Space -->
     <section class="card" id="card-deep">
-      <h2>&#128640; Deep Space</h2>
+      <h2 data-i18n="card_deep">&#128640; Deep Space</h2>
       <table class="data-table">
         <tbody>
           <tr><td>James Webb (L2)</td><td id="probe-jwst" class="val">—</td></tr>
@@ -194,88 +201,94 @@
 
     <!-- Upcoming Events -->
     <section class="card" id="card-events">
-      <h2>&#128197; Upcoming Events</h2>
+      <h2 data-i18n="card_events">&#128197; Upcoming Events</h2>
       <table class="data-table">
         <tbody id="events-tbody"></tbody>
       </table>
     </section>
 
+    <!-- Meteor showers and eclipses -->
+    <section class="card" id="card-sky">
+      <h2 data-i18n="card_sky_calendar">&#127776; Meteor Showers &amp; Eclipses</h2>
+      <ul class="sky-list" id="sky-list"></ul>
+    </section>
+
     <!-- Historical Graph -->
     <section class="card history-card" id="card-history">
       <div class="history-header">
-        <h2>&#128202; Historical Data</h2>
+        <h2 data-i18n="card_history">&#128202; Historical Data</h2>
         <div class="history-controls">
-            <select id="chart-type-select" class="metric-select" title="Graph type">
-              <option value="line" selected>Timeline</option>
-              <option value="monthly">Monthly by year</option>
+            <select id="chart-type-select" class="metric-select" data-i18n-title="w_chart_type" title="Graph type">
+              <option value="line" selected data-i18n="w_timeline">Timeline</option>
+              <option value="monthly" data-i18n="w_monthly">Monthly by year</option>
             </select>
             <select id="metric-select" class="metric-select">
-              <optgroup label="Moon">
-                <option value="daylightHours" selected>Daylight Hours</option>
-                <option value="moonIlluminationPercent">Moon Illumination (%)</option>
-                <option value="moonAgeDays">Moon Age (days)</option>
-                <option value="moonDistanceKm">Moon Distance (km)</option>
-                <option value="daysUntilFullMoon">Days Until Full Moon</option>
+              <optgroup label="Moon" data-i18n-label="mg_moon">
+                <option value="daylightHours" selected data-i18n="m_daylightHours">Daylight Hours</option>
+                <option value="moonIlluminationPercent"None data-i18n="m_moonIlluminationPercent">Moon Illumination (%)</option>
+                <option value="moonAgeDays"None data-i18n="m_moonAgeDays">Moon Age (days)</option>
+                <option value="moonDistanceKm"None data-i18n="m_moonDistanceKm">Moon Distance (km)</option>
+                <option value="daysUntilFullMoon"None data-i18n="m_daysUntilFullMoon">Days Until Full Moon</option>
               </optgroup>
-              <optgroup label="Solar System">
-                <option value="sunDistanceAu">Sun → Earth (AU)</option>
-                <option value="mercuryDistanceAu">Sun → Mercury (AU)</option>
-                <option value="venusDistanceAu">Sun → Venus (AU)</option>
-                <option value="marsDistanceAu">Earth → Mars (AU)</option>
-                <option value="jupiterDistanceAu">Earth → Jupiter (AU)</option>
-                <option value="saturnDistanceAu">Earth → Saturn (AU)</option>
-                <option value="uranusDistanceAu">Sun → Uranus (AU)</option>
-                <option value="neptuneDistanceAu">Sun → Neptune (AU)</option>
-                <option value="plutoDistanceAu">Sun → Pluto (AU)</option>
-                <option value="voyager1HelioDistanceAu">Sun → Voyager 1 (AU)</option>
-                <option value="voyager2HelioDistanceAu">Sun → Voyager 2 (AU)</option>
+              <optgroup label="Solar System" data-i18n-label="mg_solar">
+                <option value="sunDistanceAu"None data-i18n="m_sunDistanceAu">Sun → Earth (AU)</option>
+                <option value="mercuryDistanceAu"None data-i18n="m_mercuryDistanceAu">Sun → Mercury (AU)</option>
+                <option value="venusDistanceAu"None data-i18n="m_venusDistanceAu">Sun → Venus (AU)</option>
+                <option value="marsDistanceAu"None data-i18n="m_marsDistanceAu">Earth → Mars (AU)</option>
+                <option value="jupiterDistanceAu"None data-i18n="m_jupiterDistanceAu">Earth → Jupiter (AU)</option>
+                <option value="saturnDistanceAu"None data-i18n="m_saturnDistanceAu">Earth → Saturn (AU)</option>
+                <option value="uranusDistanceAu"None data-i18n="m_uranusDistanceAu">Sun → Uranus (AU)</option>
+                <option value="neptuneDistanceAu"None data-i18n="m_neptuneDistanceAu">Sun → Neptune (AU)</option>
+                <option value="plutoDistanceAu"None data-i18n="m_plutoDistanceAu">Sun → Pluto (AU)</option>
+                <option value="voyager1HelioDistanceAu"None data-i18n="m_voyager1HelioDistanceAu">Sun → Voyager 1 (AU)</option>
+                <option value="voyager2HelioDistanceAu"None data-i18n="m_voyager2HelioDistanceAu">Sun → Voyager 2 (AU)</option>
               </optgroup>
-              <optgroup label="Deep Space Probes">
-                <option value="voyager1DistanceAu">Voyager 1 (AU)</option>
-                <option value="voyager2DistanceAu">Voyager 2 (AU)</option>
-                <option value="newHorizonsDistanceAu">New Horizons (AU)</option>
+              <optgroup label="Deep Space Probes" data-i18n-label="mg_probes">
+                <option value="voyager1DistanceAu"None data-i18n="m_voyager1DistanceAu">Voyager 1 (AU)</option>
+                <option value="voyager2DistanceAu"None data-i18n="m_voyager2DistanceAu">Voyager 2 (AU)</option>
+                <option value="newHorizonsDistanceAu"None data-i18n="m_newHorizonsDistanceAu">New Horizons (AU)</option>
               </optgroup>
-              <optgroup label="Earth">
-                <option value="earthSpeedKmPerSec">Earth Speed (km/s)</option>
-                <option value="earthSpeedKmPerHour">Earth Speed (km/h)</option>
-                <option value="earthAxialTiltDegrees">Earth Axial Tilt (°)</option>
-                <option value="auroraKpIndex">Aurora Kp Index</option>
+              <optgroup label="Earth" data-i18n-label="mg_earth">
+                <option value="earthSpeedKmPerSec"None data-i18n="m_earthSpeedKmPerSec">Earth Speed (km/s)</option>
+                <option value="earthSpeedKmPerHour"None data-i18n="m_earthSpeedKmPerHour">Earth Speed (km/h)</option>
+                <option value="earthAxialTiltDegrees"None data-i18n="m_earthAxialTiltDegrees">Earth Axial Tilt (°)</option>
+                <option value="auroraKpIndex"None data-i18n="m_auroraKpIndex">Aurora Kp Index</option>
               </optgroup>
-              <optgroup label="LEO">
-                <option value="issAltitudeKm">ISS Altitude (km)</option>
-                <option value="tiangongAltitudeKm">Tiangong Altitude (km)</option>
-                <option value="hubbleAltitudeKm">Hubble Altitude (km)</option>
-                <option value="starlinkSatelliteCount">Starlink Satellites</option>
-                <option value="kuiperSatelliteCount">Amazon Kuiper Satellites</option>
-                <option value="totalSatellitesInOrbit">Total Satellites in Orbit</option>
-                <option value="issCrew">ISS Crew</option>
-                <option value="totalPeopleInSpace">Total People in Space</option>
+              <optgroup label="LEO" data-i18n-label="mg_leo">
+                <option value="issAltitudeKm"None data-i18n="m_issAltitudeKm">ISS Altitude (km)</option>
+                <option value="tiangongAltitudeKm"None data-i18n="m_tiangongAltitudeKm">Tiangong Altitude (km)</option>
+                <option value="hubbleAltitudeKm"None data-i18n="m_hubbleAltitudeKm">Hubble Altitude (km)</option>
+                <option value="starlinkSatelliteCount"None data-i18n="m_starlinkSatelliteCount">Starlink Satellites</option>
+                <option value="kuiperSatelliteCount"None data-i18n="m_kuiperSatelliteCount">Amazon Kuiper Satellites</option>
+                <option value="totalSatellitesInOrbit"None data-i18n="m_totalSatellitesInOrbit">Total Satellites in Orbit</option>
+                <option value="issCrew"None data-i18n="m_issCrew">ISS Crew</option>
+                <option value="totalPeopleInSpace"None data-i18n="m_totalPeopleInSpace">Total People in Space</option>
               </optgroup>
-              <optgroup label="Upcoming Events">
-                <option value="daysUntilSummerSolstice">Days Until Summer Solstice</option>
-                <option value="daysUntilWinterSolstice">Days Until Winter Solstice</option>
-                <option value="daysUntilPerihelion">Days Until Perihelion</option>
-                <option value="daysUntilAphelion">Days Until Aphelion</option>
+              <optgroup label="Upcoming Events" data-i18n-label="mg_events">
+                <option value="daysUntilSummerSolstice"None data-i18n="m_daysUntilSummerSolstice">Days Until Summer Solstice</option>
+                <option value="daysUntilWinterSolstice"None data-i18n="m_daysUntilWinterSolstice">Days Until Winter Solstice</option>
+                <option value="daysUntilPerihelion"None data-i18n="m_daysUntilPerihelion">Days Until Perihelion</option>
+                <option value="daysUntilAphelion"None data-i18n="m_daysUntilAphelion">Days Until Aphelion</option>
               </optgroup>
             </select>
-            <select id="range-select" class="metric-select" title="Date range">
-              <option value="14">7 days</option>
-              <option value="28">14 days</option>
-              <option value="60" selected>30 days</option>
-              <option value="180">90 days</option>
-              <option value="730">365 days</option>
-              <option value="1460">2 years</option>
-              <option value="3650">5 years</option>
-              <option value="0">All</option>
+            <select id="range-select" class="metric-select" data-i18n-title="w_date_range" title="Date range">
+              <option value="14" data-days="7">7 days</option>
+              <option value="28" data-days="14">14 days</option>
+              <option value="60" selected data-days="30">30 days</option>
+              <option value="180" data-days="90">90 days</option>
+              <option value="730" data-days="365">365 days</option>
+              <option value="1460" data-years="2">2 years</option>
+              <option value="3650" data-years="5">5 years</option>
+              <option value="0" data-i18n="range_all">All</option>
             </select>
-            <button id="export-csv-btn" class="export-btn" title="Download data as CSV">&#8595; CSV</button>
+            <button id="export-csv-btn" class="export-btn" data-i18n-title="w_csv_title" title="Download data as CSV">&#8595; CSV</button>
           </div>
       </div>
       <div class="history-chart-wrap" id="history-line-wrap">
         <canvas id="history-chart"></canvas>
       </div>
       <div class="history-chart-wrap history-monthly-wrap" id="history-monthly-wrap" hidden>
-        <canvas id="history-monthly-chart" role="img" aria-label="Monthly values grouped by month, one bar per year, with a dashed monthly average line"></canvas>
+        <canvas id="history-monthly-chart" role="img" data-i18n-aria="w_monthly_chart" aria-label="Monthly values grouped by month, one bar per year, with a dashed monthly average line"></canvas>
       </div>
       <p id="history-msg" class="history-msg"></p>
     </section>
@@ -285,8 +298,8 @@
 
   <footer>
     <div class="footer-inner">
-      <span>Data refreshed twice daily at 00:01 and 12:01 UTC &nbsp;&mdash;&nbsp; MoonPhase</span>
-      <span id="last-updated" class="last-updated">Waiting for data...</span>
+      <span><span data-i18n="w_footer">Data refreshed twice daily at 00:01 and 12:01 UTC</span> &nbsp;&mdash;&nbsp; Orbitly</span>
+      <span id="last-updated" class="last-updated" data-i18n="w_waiting">Waiting for data…</span>
       <a href="https://hub.docker.com/r/jamieharwood/moonphase" target="_blank" rel="noopener" class="footer-docker">
         <img src="dockerhub-qr.svg" alt="QR code — hub.docker.com/r/jamieharwood/moonphase" class="footer-qr" width="44" height="44">
         <span class="footer-docker-text">
@@ -300,6 +313,7 @@
   <div id="toast" class="toast"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-  <script src="app.js?v=11"></script>
+  <script src="i18n.js?v=1"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

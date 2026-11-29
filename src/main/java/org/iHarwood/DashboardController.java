@@ -94,6 +94,19 @@ public class DashboardController {
      * Useful for container-level liveness checks and operator troubleshooting.
      * Actuator probes are also available at /actuator/health.
      */
+    /**
+     * Sky calendar: the next meteor shower peaks (with the Moon's brightness that night) and
+     * solar/lunar eclipses to 2030, soonest first. {@code count} is clamped to 1–40.
+     */
+    @GetMapping(value = "/api/sky-events", produces = APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public List<Map<String, Object>> skyEvents(@RequestParam(defaultValue = "8") int count) {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        return org.iHarwood.MoonPhaseModule.SkyEvents.upcoming(today, Math.min(Math.max(count, 1), 40)).stream()
+                .map(e -> org.iHarwood.MoonPhaseModule.SkyEvents.view(e, today))
+                .toList();
+    }
+
     @GetMapping(value = "/api/health", produces = APPLICATION_JSON_VALUE)
     @ResponseBody
     public ResponseEntity<Map<String, Object>> health() {

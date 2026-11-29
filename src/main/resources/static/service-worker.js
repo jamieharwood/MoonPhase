@@ -1,13 +1,14 @@
-// MoonPhase Service Worker
+// Orbitly Service Worker
 // Satisfies Chrome's PWA installability requirement.
 // Uses a network-first strategy so the live SSE data is never stale.
 
-var CACHE = 'moonphase-v12';
+var CACHE = 'orbitly-v13';
 var PRECACHE = [
   '/',
   '/index.html',
   '/style.css',
   '/app.js',
+  '/i18n.js',
   '/manifest.json',
   '/favicon.ico',
   '/favicon.svg',
