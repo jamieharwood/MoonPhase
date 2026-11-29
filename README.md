@@ -306,6 +306,7 @@ All configuration is via environment variables (or `application.properties`):
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | MongoDB connection URI, e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
+| `ADMIN_API_KEY` | _(none)_ | When set, Refresh, Populate Past and Reset Data (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`) require `Authorization: Bearer <key>`. The dashboard asks for the key the first time and remembers it in that browser. Set it whenever the dashboard is public. |
 
 ---
 

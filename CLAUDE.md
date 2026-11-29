@@ -81,6 +81,7 @@ All config can be set via environment variables. Key ones:
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | If set, `/mcp` requires `Authorization: Bearer <key>` |
+| `ADMIN_API_KEY` | _(none)_ | If set, `POST /api/refresh`, `POST /api/history/populate` and `DELETE /api/history` require `Authorization: Bearer <key>` (`security/AdminConfig`); the dashboard asks for it once and keeps it in local storage |
 
 ### Frontend
 
