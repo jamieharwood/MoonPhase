@@ -1,6 +1,6 @@
 {
-  "name": "MoonPhase",
-  "short_name": "MoonPhase",
+  "name": "Orbitly",
+  "short_name": "Orbitly",
   "description": "Live astronomical dashboard — moon phases, planetary distances, and more",
   "start_url": "/",
   "display": "standalone",

@@ -282,6 +282,10 @@ public class CalculationOrchestrator {
         sb.nextNewMoon(mp.getNextNewMoon().toInstant().toString());
         sb.nextFullMoon(mp.getNextFullMoon().toInstant().toString());
         logger.info("Next new moon: {}  Next full moon: {}", mp.getNextNewMoon(), mp.getNextFullMoon());
+        MoonRiseSet.Events moonEvents = MoonRiseSet.next(now, latitude, longitude);
+        sb.nextMoonrise(isoOrNull(moonEvents.rise()));
+        sb.nextMoonset(isoOrNull(moonEvents.set()));
+        logger.info("Next moonrise: {}  Next moonset: {}", moonEvents.rise(), moonEvents.set());
         pushes.add(push("moonphase", mp.getPhaseName(), mp.getPhaseIcon()));
         pushes.add(push("moonillumination", mp.getIlluminationPercent() + "%", mp.getPhaseIcon()));
         pushes.add(push("fullmoon", daysUntilFull + "d", "FullMoon"));
@@ -386,6 +390,9 @@ public class CalculationOrchestrator {
         sb.daysUntilFullMoon(mp.getDaysUntilFullMoon());
         sb.nextNewMoon(mp.getNextNewMoon().toInstant().toString());
         sb.nextFullMoon(mp.getNextFullMoon().toInstant().toString());
+        MoonRiseSet.Events moonEvents = MoonRiseSet.next(target, latitude, longitude);
+        sb.nextMoonrise(isoOrNull(moonEvents.rise()));
+        sb.nextMoonset(isoOrNull(moonEvents.set()));
         // LEO — live-only, cannot be reconstructed for historical dates
         sb.issAltitudeKm(0).tiangongAltitudeKm(0).hubbleAltitudeKm(0)
           .starlinkSatelliteCount(0).kuiperSatelliteCount(0).totalSatellitesInOrbit(0)
@@ -401,6 +408,9 @@ public class CalculationOrchestrator {
     // ─────────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────────
+    private static String isoOrNull(java.time.ZonedDateTime t) {
+        return t == null ? null : t.toInstant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
+    }
     private static AwtrixPusher.PushRequest push(String app, String text, String icon) {
         return new AwtrixPusher.PushRequest(app, text, icon);
     }

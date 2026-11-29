@@ -1,6 +1,6 @@
-# MoonPhase
+# Orbitly (MoonPhase)
 
-MoonPhase is a Java Spring Boot application that calculates astronomical data including moon phases, planetary distances, light travel times, and solstice timings. It runs as a scheduled background task, pushes updates to an [Awtrix](https://awtrixdocs.blueforcer.de/) device, and optionally serves a live web dashboard accessible in any browser.
+Orbitly is a Java Spring Boot application that calculates astronomical data including moon phases, planetary distances, light travel times, and solstice timings. It runs as a scheduled background task, pushes updates to an [Awtrix](https://awtrixdocs.blueforcer.de/) device, and optionally serves a live web dashboard accessible in any browser.
 
 ## Features
 
@@ -67,9 +67,9 @@ Calculations are checked against [JPL Horizons](https://ssd.jpl.nasa.gov/horizon
 
 ## Web Dashboard
 
-MoonPhase includes an optional live web dashboard that displays all computed metrics in a browser, updated in real time via Server-Sent Events (SSE) whenever the scheduled calculation cycle completes.
+Orbitly includes an optional live web dashboard that displays all computed metrics in a browser, updated in real time via Server-Sent Events (SSE) whenever the scheduled calculation cycle completes.
 
-![MoonPhase Dashboard](dashboard.png)
+![Orbitly Dashboard](dashboard.png)
 
 The dashboard is **enabled by default** and accessible at `http://localhost:8080/` (or the configured port).
 
@@ -84,7 +84,8 @@ The sticky header contains:
 | **⇩ Install App** | Appears on supported browsers — installs the PWA to the desktop or home screen. |
 | **🔔 Bell** | Enables browser notifications for aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). |
 | **AU / km / mi** | Unit selector — switches Solar System and Deep Space distances between Astronomical Units, kilometres, and miles. Near-Earth values (Moon, stations, JWST) stay in km, or switch to miles. Preference is saved to `localStorage`. |
-| **Theme** | Switches look and feel between Classic, Light, SpaceX, NASA, Blue Origin, Rocket Lab, ULA, Arianespace, Relativity, and Firefly. Preference is saved to `localStorage`. |
+| **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language; the choice is saved to `localStorage`. The translations are shared with the Orbitly Android app. |
+| **Theme** | Switches look and feel between Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper and Gold (the same palettes and names as the Orbitly apps). A theme saved under its earlier name carries over. Preference is saved to `localStorage`. |
 | **● SSE dot** | Live connection indicator: green = connected, amber = connecting, red = disconnected. |
 | **☰ Menu** | Hamburger menu containing **↻ Refresh**, **🗑 Reset Data**, and **📅 Populate Past**. |
 
@@ -96,7 +97,7 @@ The sticky header contains:
 The hero card: a large moon graphic with the illumination percentage and phase name, a lunar-cycle progress bar, a strip of the eight phases with today's highlighted, and the next new and full moon. Use the **ASCII / Animated** switch in the card header to choose the graphic; your choice is remembered in the browser.
 
 - **ASCII** — the server-generated ASCII art rendering of the current phase (default).
-- **Animated** — a canvas-rendered moon with craters and maria, a shadowed terminator matching the live illumination and age, and a twinkling starfield. A moon base sits on the surface while a Starship repeatedly lands beside it, kicking up dust. The phase is synced to each server snapshot and then advances in real time between updates. Star colours adapt to light themes.
+- **Animated** — a canvas-rendered moon with craters and maria, a shadowed terminator matching the live illumination and age, and a twinkling starfield. A moon base sits on the surface while a rocket repeatedly lands beside it, kicking up dust. The phase is synced to each server snapshot and then advances in real time between updates. Star colours adapt to light themes.
 
 Details:
 - **Illumination** — percentage of the visible surface lit by the Sun, shown large under the graphic.
@@ -104,6 +105,7 @@ Details:
 - **Next new moon** — date and days remaining, from the true Sun–Moon geometry (within minutes of published times).
 - **Next full moon** — date and days remaining, calculated the same way.
 - **Distance** — current Earth–Moon distance in km (or mi when the mi unit is selected).
+- **Next moonrise / moonset** — at the configured latitude and longitude, in the browser's local time; "+1" marks the next day. Calculated with the same lunar model as the Orbitly Android app (within a few minutes of published tables).
 
 #### ☀️ Solar System
 A table of all nine planets from Mercury to Pluto, each showing:
@@ -123,6 +125,9 @@ A table of all nine planets from Mercury to Pluto, each showing:
 
 #### 📅 Upcoming Events
 A table of the four next orbital events — Summer Solstice, Winter Solstice, Perihelion, and Aphelion — sorted in ascending order by days remaining.
+
+#### 🌠 Meteor Showers & Eclipses
+The next eight sky events, soonest first: the peaks of the twelve major annual meteor showers (with the peak hourly rate and how much of the Moon is lit that night) and the solar and lunar eclipses to 2030, with where they can be seen. Served by `GET /api/sky-events`.
 
 #### 🛰️ Near Earth
 Everything in Earth orbit, in three sections. Altitudes are always shown in km (or mi), never AU.
@@ -220,6 +225,7 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 | `GET` | `/api/data` | Returns the latest `AstronomicalSnapshot` as JSON. `503` if no data yet. |
 | `GET` | `/api/events` | SSE stream — emits an `update` event with the full snapshot on every calculation cycle. |
 | `POST` | `/api/refresh` | Triggers an immediate recalculation. Returns `202 Accepted` or `429` if one is already running. |
+| `GET` | `/api/sky-events?count=N` | The next N meteor shower peaks and eclipses (default 8, 1–40), soonest first, with `kind`, `key`, `name`, `date`, `daysFromToday`, `detail`, and for showers `zhr` and `moonLitPercent`. |
 | `GET` | `/api/health` | Returns application health: snapshot availability, history status, and whether a refresh is in progress. |
 | `GET` | `/api/history?metric=X&limit=N` | Returns the newest N historical data points for metric X, oldest first (default 60; `limit=0` returns all). |
 | `GET` | `/api/history/monthly?metric=X` | One value per calendar month across all stored history (`year`, `month`, `value`, `days`, `daysInMonth`): totals for daylight, averages otherwise. |
@@ -255,6 +261,7 @@ The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server 
 | `get_moon_phase` | Just the moon: phase, illumination, age, days to full moon, distance. |
 | `get_astronomical_data_for_date` | Calculated snapshot for any date `1900-01-01`–`2100-12-31` (at 12:00 UTC). Live-only LEO/aurora/crew values are 0 or -1. |
 | `list_history_metrics` | Valid metric names, and whether history is enabled. |
+| `get_sky_events` | The next meteor shower peaks (with Moon brightness) and solar/lunar eclipses to 2030. |
 | `get_metric_history` | Stored values for one metric (needs `APP_HISTORY_ENABLED=true`). |
 | `get_service_status` | Whether data is available and when it was last updated. |
 
@@ -304,7 +311,7 @@ All configuration is via environment variables (or `application.properties`):
 
 ## Running with Docker
 
-The recommended way to run MoonPhase is via Docker. Create an `env` file (do not commit to version control):
+The recommended way to run Orbitly is via Docker. Create an `env` file (do not commit to version control):
 
 ```
 AWTRIXHOSTNAME=http://your-awtrix-device.local
