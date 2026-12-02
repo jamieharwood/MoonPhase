@@ -485,7 +485,7 @@
       var input = prompt(t('w_populate_prompt'), '30');
       if (input === null) return;
       var days = parseInt(input, 10);
-      if (isNaN(days) || days < 1) {
+      if (isNaN(days) || days < 1 || days > 80000) {
         alert(t('w_populate_invalid'));
         return;
       }
@@ -943,6 +943,7 @@
     var saved = null;
     try { saved = localStorage.getItem(key); } catch (e) {}
     if (saved === null) return;
+    if (key === RANGE_KEY && saved === '0') saved = '10000';
     for (var i = 0; i < select.options.length; i++) {
       if (select.options[i].value === saved) { select.value = saved; return; }
     }
@@ -1051,7 +1052,7 @@
   if (exportBtn) {
     exportBtn.addEventListener('click', function () {
       var metric = metricSelect ? metricSelect.value : 'daylightHours';
-      var limit = rangeSelect ? rangeSelect.value : '0';
+      var limit = rangeSelect ? rangeSelect.value : '10000';
       var url = '/api/history/export?metric=' + encodeURIComponent(metric) + '&limit=' + limit;
       var a = document.createElement('a');
       a.href = url;

@@ -15,7 +15,12 @@ public class SnapshotDocument {
     @Id
     private String id;
 
-    @Indexed
+    /**
+     * Unique in MongoDB. The index is created by {@link SnapshotIndexMaintenance}
+     * ({@code spring.data.mongodb.auto-index-creation} stays off), which also drops
+     * existing duplicate timestamps instead of failing startup.
+     */
+    @Indexed(unique = true)
     private Instant timestamp;
 
     private double daylightHours;

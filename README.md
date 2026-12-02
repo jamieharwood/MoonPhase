@@ -227,10 +227,10 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 | `POST` | `/api/refresh` | Triggers an immediate recalculation. Returns `202 Accepted` or `429` if one is already running. |
 | `GET` | `/api/sky-events?count=N` | The next N meteor shower peaks and eclipses (default 8, 1–40), soonest first, with `kind`, `key`, `name`, `date`, `daysFromToday`, `detail`, and for showers `zhr` and `moonLitPercent`. |
 | `GET` | `/api/health` | Returns application health: snapshot availability, history status, and whether a refresh is in progress. |
-| `GET` | `/api/history?metric=X&limit=N` | Returns the newest N historical data points for metric X, oldest first (default 60; `limit=0` returns all). |
+| `GET` | `/api/history?metric=X&limit=N` | Returns the newest N historical data points for metric X, oldest first. `limit` must be 1–10000 (default 60). `0` is no longer "all" and returns 400. |
 | `GET` | `/api/history/monthly?metric=X` | One value per calendar month across all stored history (`year`, `month`, `value`, `days`, `daysInMonth`): totals for daylight, averages otherwise. |
-| `GET` | `/api/history/export?metric=X&limit=N` | Downloads history as a CSV file (default all points; `limit=N` keeps the newest N). |
-| `POST` | `/api/history/populate?days=N` | Backfills one snapshot per day for the past N days (N ≥ 1, trimmed to 1900-01-01). Runs asynchronously; returns 400 for N < 1 and 429 if a populate is already running. |
+| `GET` | `/api/history/export?metric=X&limit=N` | Downloads history as a CSV file. `limit` must be 1–10000; omitting it returns the newest 10000 points (the cap), not the whole collection. |
+| `POST` | `/api/history/populate?days=N` | Backfills one snapshot per day for the past N days (`1`–`80000`, default 30), trimmed to 1900-01-01. Runs asynchronously. Returns 400 outside that range and 429 if a populate is already running. Repeated runs upsert by timestamp, so they do not insert duplicate rows. |
 | `DELETE` | `/api/history` | Deletes all stored snapshots. |
 
 ### Health response example
@@ -259,10 +259,10 @@ The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server 
 |---|---|
 | `get_current_astronomical_data` | Full live snapshot (moon, planets, probes, light times, Earth, daylight, LEO, aurora, people in space). |
 | `get_moon_phase` | Just the moon: phase, illumination, age, days to full moon, distance. |
-| `get_astronomical_data_for_date` | Calculated snapshot for any date `1900-01-01`–`2100-12-31` (at 12:00 UTC). Live-only LEO/aurora/crew values are 0 or -1. |
+| `get_astronomical_data_for_date` | Calculated snapshot for an ISO date `yyyy-MM-dd` from `1900-01-01` through `2100-12-31` (at 12:00 UTC). The tool schema publishes `format: date` and that range. Live-only LEO/aurora/crew values are 0 or -1. |
 | `list_history_metrics` | Valid metric names, and whether history is enabled. |
-| `get_sky_events` | The next meteor shower peaks (with Moon brightness) and solar/lunar eclipses to 2030. |
-| `get_metric_history` | Stored values for one metric (needs `APP_HISTORY_ENABLED=true`). |
+| `get_sky_events` | The next meteor shower peaks (with Moon brightness) and solar/lunar eclipses to 2030. `count` is 1–40 (default 8). |
+| `get_metric_history` | Stored values for one metric (needs `APP_HISTORY_ENABLED=true`). `metric` is an enum of the history metrics; `limit` is 1–500 (default 60). |
 | `get_service_status` | Whether data is available and when it was last updated. |
 
 Set `MCP_API_KEY` to require `Authorization: Bearer <key>` on `/mcp` (strongly recommended when the app is reachable from the internet). Without a key the endpoint is open, like the rest of the API. Set `MCP_ENABLED=false` to turn the server off.
@@ -307,6 +307,15 @@ All configuration is via environment variables (or `application.properties`):
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
 | `ADMIN_API_KEY` | _(none)_ | When set, Refresh, Populate Past and Reset Data (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`) require `Authorization: Bearer <key>`. The dashboard asks for the key the first time and remembers it in that browser. Set it whenever the dashboard is public. |
+| `APP_RATE_LIMIT_ENABLED` | `true` | Set to `false` to turn off the in-app per-client limit on `/api` and `/mcp`. |
+| `APP_RATE_LIMIT_API_CAPACITY` | `120` | Requests allowed per client per window on `/api/**`. A dashboard page is a handful of calls (data, one SSE connection, sky events, history); sky events refresh every 6 hours. |
+| `APP_RATE_LIMIT_API_WINDOW_SECONDS` | `60` | Window length for the `/api` limit. Over the limit the response is `429` with `Retry-After`. |
+| `APP_RATE_LIMIT_MCP_CAPACITY` | `60` | Requests allowed per client per window on `/mcp`. Counted separately from `/api`. |
+| `APP_RATE_LIMIT_MCP_WINDOW_SECONDS` | `60` | Window length for the `/mcp` limit. |
+
+The rate-limit client key is the `Authorization: Bearer` token when one is sent (stored only as a hash), otherwise the `CF-Connecting-IP` header, otherwise the socket address. Static files and `/actuator` are not counted.
+
+When history is enabled, startup creates a unique index on `snapshots.timestamp`. If duplicate timestamps are already stored, the extra documents are removed (the first `_id` in each group is kept) and the failure is logged instead of stopping the app. A moderate collection validator requires `timestamp` to be a BSON date on new writes.
 
 ---
 

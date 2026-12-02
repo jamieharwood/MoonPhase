@@ -1,6 +1,9 @@
 package org.iHarwood;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +31,7 @@ import static org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE;
  * Only active when running as a servlet web application.
  */
 @Controller
+@Validated
 @ConditionalOnWebApplication
 public class DashboardController {
     private final AstronomicalDataService dataService;
@@ -127,19 +131,21 @@ public class DashboardController {
     /**
      * Populate history asynchronously — runs on a background virtual thread so the
      * HTTP request returns immediately (202 Accepted) rather than blocking.
-     * There is no upper limit on {@code days}: requests reaching further back than
-     * {@link #EARLIEST_POPULATE_DATE} (where the formulas stop being valid) are trimmed to it.
-     * Returns 400 for days &lt; 1 and 429 if a populate is already running.
+     * {@code days} must be 1..{@link ApiLimits#POPULATE_MAX_DAYS}. Requests that reach
+     * further back than {@link #EARLIEST_POPULATE_DATE} (where the formulas stop being valid)
+     * are trimmed to it. Returns 400 for a days value outside that range and 429 if a
+     * populate is already running.
      */
     @PostMapping("/api/history/populate")
     @ResponseBody
     public ResponseEntity<Void> populateHistory(
-            @RequestParam(defaultValue = "30") long days) {
+            @RequestParam(defaultValue = ApiLimits.POPULATE_DEFAULT_DAYS_PARAM)
+            @Min(1) @Max(ApiLimits.POPULATE_MAX_DAYS) long days) {
+        if (days < 1 || days > ApiLimits.POPULATE_MAX_DAYS) {
+            return ResponseEntity.badRequest().build();
+        }
         if (historyService.isEmpty()) {
             return ResponseEntity.status(503).build();
-        }
-        if (days < 1) {
-            return ResponseEntity.badRequest().build();
         }
         if (!populateRunning.compareAndSet(false, true)) {
             return ResponseEntity.status(429).build();
@@ -193,12 +199,13 @@ public class DashboardController {
     @ResponseBody
     public ResponseEntity<List<Map<String, Object>>> history(
             @RequestParam(defaultValue = "daylightHours") String metric,
-            @RequestParam(defaultValue = "60") int limit) {
+            @RequestParam(defaultValue = ApiLimits.HISTORY_DEFAULT_POINTS_PARAM)
+            @Min(1) @Max(ApiLimits.HISTORY_MAX_POINTS) int limit) {
+        if (!HistoryService.ALLOWED_METRICS.contains(metric) || !historyLimitAllowed(limit)) {
+            return ResponseEntity.badRequest().build();
+        }
         if (historyService.isEmpty()) {
             return ResponseEntity.status(503).build();
-        }
-        if (!HistoryService.ALLOWED_METRICS.contains(metric)) {
-            return ResponseEntity.badRequest().build();
         }
         return ResponseEntity.ok(historyService.get().getHistory(metric, limit));
     }
@@ -219,17 +226,22 @@ public class DashboardController {
     @ResponseBody
     public ResponseEntity<String> exportHistory(
             @RequestParam(defaultValue = "daylightHours") String metric,
-            @RequestParam(defaultValue = "0") int limit) {
+            @RequestParam(defaultValue = ApiLimits.EXPORT_DEFAULT_POINTS_PARAM)
+            @Min(1) @Max(ApiLimits.HISTORY_MAX_POINTS) int limit) {
+        if (!HistoryService.ALLOWED_METRICS.contains(metric) || !historyLimitAllowed(limit)) {
+            return ResponseEntity.badRequest().build();
+        }
         if (historyService.isEmpty()) {
             return ResponseEntity.status(503).build();
-        }
-        if (!HistoryService.ALLOWED_METRICS.contains(metric)) {
-            return ResponseEntity.badRequest().build();
         }
         String csv = historyService.get().exportCsv(metric, limit);
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=\"" + metric + ".csv\"")
                 .header("Content-Type", "text/csv")
                 .body(csv);
+    }
+
+    private static boolean historyLimitAllowed(int limit) {
+        return limit >= 1 && limit <= ApiLimits.HISTORY_MAX_POINTS;
     }
 }

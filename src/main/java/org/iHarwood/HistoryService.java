@@ -1,11 +1,18 @@
 package org.iHarwood;
 
+import org.bson.Document;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.core.BulkOperations;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -36,10 +43,11 @@ public class HistoryService {
     private static final Logger logger = LoggerFactory.getLogger(HistoryService.class);
     private static final DateTimeFormatter LABEL_FMT =
             DateTimeFormatter.ofPattern("dd MMM HH:mm").withZone(ZoneOffset.UTC);
-    private static final int DEFAULT_LIMIT = 60;
-
     /** Days of history to retain; 0 means keep forever. */
     private final int retentionDays;
+
+    /** Null only in repository-only unit tests. Production always has the template. */
+    private final MongoTemplate mongoTemplate;
 
     /**
      * Metric extractors keyed by metric name. Adding a new metric only requires
@@ -93,11 +101,19 @@ public class HistoryService {
 
     private final SnapshotRepository repository;
 
+    /** Repository-only constructor for unit tests that never touch bulk writes. */
+    public HistoryService(SnapshotRepository repository, int retentionDays) {
+        this(repository, retentionDays, null);
+    }
+
+    @Autowired
     public HistoryService(
             SnapshotRepository repository,
-            @Value("${app.history.retention-days:0}") int retentionDays) {
+            @Value("${app.history.retention-days:0}") int retentionDays,
+            MongoTemplate mongoTemplate) {
         this.repository = repository;
         this.retentionDays = retentionDays;
+        this.mongoTemplate = mongoTemplate;
     }
 
     public void save(AstronomicalSnapshot snapshot) {
@@ -122,29 +138,65 @@ public class HistoryService {
     }
 
     public void saveAt(AstronomicalSnapshot snapshot, java.time.Instant timestamp) {
-        try {
-            repository.save(SnapshotDocument.from(snapshot, timestamp));
+        int saved = saveAll(List.of(SnapshotDocument.from(snapshot, timestamp)));
+        if (saved == 1) {
             logger.debug("Historical snapshot saved for {}.", timestamp);
-        } catch (Exception e) {
-            logger.warn("Failed to save historical snapshot: {}", e.getMessage());
         }
     }
+
     /**
-     * Bulk-insert historical snapshots in one Mongo round-trip.
+     * Upserts historical snapshots by exact {@code timestamp}, so running populate again
+     * updates the existing row instead of inserting a duplicate. Documents in {@code docs}
+     * that share a timestamp collapse to the last one.
+     *
      * @param docs pre-built documents (timestamp already set)
+     * @return how many distinct timestamps were written, or 0 when the write failed
      */
     public int saveAll(List<SnapshotDocument> docs) {
-        if (docs == null || docs.isEmpty()) {
+        List<SnapshotDocument> unique = dedupeByTimestamp(docs);
+        if (unique.isEmpty()) {
             return 0;
         }
         try {
-            repository.saveAll(docs);
-            logger.info("Bulk-saved {} historical snapshot(s) to MongoDB.", docs.size());
-            return docs.size();
+            if (mongoTemplate == null) {
+                repository.saveAll(unique);
+            } else {
+                upsertByTimestamp(unique);
+            }
+            logger.info("Upserted {} historical snapshot(s) by timestamp.", unique.size());
+            return unique.size();
         } catch (Exception e) {
-            logger.warn("Failed to bulk-save historical snapshots: {}", e.getMessage());
+            logger.warn("Failed to upsert historical snapshots: {}", e.getMessage());
             return 0;
         }
+    }
+
+    private static List<SnapshotDocument> dedupeByTimestamp(List<SnapshotDocument> docs) {
+        if (docs == null || docs.isEmpty()) {
+            return List.of();
+        }
+        Map<Instant, SnapshotDocument> byTimestamp = new LinkedHashMap<>();
+        for (SnapshotDocument doc : docs) {
+            if (doc == null || doc.getTimestamp() == null) {
+                logger.warn("Skipping a historical snapshot with no timestamp.");
+                continue;
+            }
+            byTimestamp.put(doc.getTimestamp(), doc);
+        }
+        return List.copyOf(byTimestamp.values());
+    }
+
+    private void upsertByTimestamp(List<SnapshotDocument> docs) {
+        BulkOperations bulk = mongoTemplate.bulkOps(BulkOperations.BulkMode.UNORDERED, SnapshotDocument.class);
+        for (SnapshotDocument doc : docs) {
+            Document stored = new Document();
+            mongoTemplate.getConverter().write(doc, stored);
+            stored.remove("_id");
+            Update update = new Update();
+            stored.forEach(update::set);
+            bulk.upsert(Query.query(Criteria.where("timestamp").is(doc.getTimestamp())), update);
+        }
+        bulk.execute();
     }
 
     public void clearAll() {
@@ -178,20 +230,19 @@ public class HistoryService {
 
     /**
      * Returns the newest {@code limit} data points for the requested metric,
-     * oldest first, formatted for the chart. {@code limit <= 0} returns every stored point.
+     * oldest first, formatted for the chart. A non-positive limit, and any limit above
+     * {@link ApiLimits#HISTORY_MAX_POINTS}, is read as that cap — this method never loads
+     * the whole collection. HTTP callers are rejected with 400 before they get here.
      */
     public List<Map<String, Object>> getHistory(String metric, int limit) {
         if (!ALLOWED_METRICS.contains(metric)) {
             throw new IllegalArgumentException("Unknown metric: " + metric);
         }
+        int effective = limit <= 0 ? ApiLimits.HISTORY_MAX_POINTS : Math.min(limit, ApiLimits.HISTORY_MAX_POINTS);
         try {
-            List<SnapshotDocument> docs;
-            if (limit <= 0) {
-                docs = repository.findAll(Sort.by(Sort.Direction.ASC, "timestamp"));
-            } else {
-                docs = new ArrayList<>(repository.findAllByOrderByTimestampDesc(PageRequest.of(0, limit)));
-                Collections.reverse(docs); // oldest → newest for the chart
-            }
+            List<SnapshotDocument> docs = new ArrayList<>(
+                    repository.findAllByOrderByTimestampDesc(PageRequest.of(0, effective)));
+            Collections.reverse(docs); // oldest → newest for the chart
             return docs.stream().map(doc -> {
                 Map<String, Object> point = new LinkedHashMap<>();
                 point.put("timestamp", LABEL_FMT.format(doc.getTimestamp()));
