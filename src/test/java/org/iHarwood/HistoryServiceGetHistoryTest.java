@@ -37,7 +37,7 @@ class HistoryServiceGetHistoryTest {
     }
 
     @Test
-    void limitAbove500IsNotCapped() {
+    void limitAbove500IsNotCappedUntilTheApiMax() {
         when(repository.findAllByOrderByTimestampDesc(any())).thenReturn(docs(3000, true));
         List<Map<String, Object>> result = service.getHistory("daylightHours", 3000);
         verify(repository).findAllByOrderByTimestampDesc(PageRequest.of(0, 3000));
@@ -47,13 +47,13 @@ class HistoryServiceGetHistoryTest {
     }
 
     @Test
-    void zeroLimitReturnsEverythingOldestFirst() {
-        when(repository.findAll(any(Sort.class))).thenReturn(docs(5000, false));
-        List<Map<String, Object>> result = service.getHistory("daylightHours", 0);
-        verify(repository).findAll(Sort.by(Sort.Direction.ASC, "timestamp"));
-        verify(repository, never()).findAllByOrderByTimestampDesc(any());
-        assertEquals(5000, result.size());
-        assertEquals(0.0, result.get(0).get("value"));
+    void limitAboveMaxOrNonPositiveIsCapped() {
+        when(repository.findAllByOrderByTimestampDesc(any())).thenReturn(docs(3, true));
+        service.getHistory("daylightHours", ApiLimits.HISTORY_MAX_POINTS + 50);
+        service.getHistory("daylightHours", 0);
+        service.getHistory("daylightHours", -4);
+        verify(repository, times(3)).findAllByOrderByTimestampDesc(PageRequest.of(0, ApiLimits.HISTORY_MAX_POINTS));
+        verify(repository, never()).findAll(any(Sort.class));
     }
 
     private static SnapshotDocument at(String instant, double daylight, double moonKm) {

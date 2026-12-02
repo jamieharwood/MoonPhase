@@ -15,7 +15,7 @@ import java.util.concurrent.Executors;
  */
 @Configuration
 @EnableAsync
-@EnableConfigurationProperties({AppProperties.class, AwtrixProperties.class})
+@EnableConfigurationProperties({AppProperties.class, AwtrixProperties.class, RateLimitProperties.class})
 public class AppConfig {
 
     /**
