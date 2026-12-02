@@ -1,6 +1,7 @@
 # MoonPhase for a home NAS (e.g. UGREEN UGOS Pro "Docker → Project").
-# App + MongoDB only — no nginx/certbot. Put a reverse proxy in front if you
-# expose it to the internet, and always set MCP_API_KEY in that case.
+# App + MongoDB + an optional Cloudflare Tunnel — no nginx/certbot. If you
+# expose it to the internet (tunnel or reverse proxy), always set MCP_API_KEY
+# and ADMIN_API_KEY.
 #
 # Values come from a .env file next to this file (copy .env.example), or
 # replace the ${...} placeholders below with real values.
@@ -41,3 +42,25 @@ services:
     # Not published on the LAN; only the app container talks to it.
     volumes:
       - ./mongo-data:/data/db   # stored inside the project folder on the NAS
+
+  # Cloudflare Tunnel — publishes the dashboard on your own domain over HTTPS
+  # without opening ports on the router. Create the tunnel in the Cloudflare
+  # dashboard (Zero Trust → Networks → Tunnels), copy its token into
+  # CLOUDFLARE_TUNNEL_TOKEN, and add a public hostname pointing at
+  # http://moonphase-app:8081. Only starts with the "tunnel" profile: set
+  # COMPOSE_PROFILES=tunnel in .env (or run `docker compose --profile tunnel up -d`).
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: moonphase-tunnel
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      - TUNNEL_TOKEN=${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      - moonphase
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

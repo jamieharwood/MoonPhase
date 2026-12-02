@@ -340,6 +340,25 @@ To change the dashboard port, edit `SERVER_PORT` in `docker-compose.yml`:
 - SERVER_PORT=9090
 ```
 
+### Exposing the dashboard with a Cloudflare Tunnel
+
+`docker-compose.nas.yml` includes an optional `cloudflared` container that publishes the dashboard on your own domain over HTTPS, with no router port forwarding and no certificates to manage.
+
+1. In the Cloudflare dashboard, go to **Zero Trust → Networks → Tunnels**, create a **Cloudflared** tunnel and copy the token from the install command.
+2. Under the tunnel's **Public Hostname** tab, add a hostname (e.g. `orbitly.example.com`) with service type **HTTP** and URL `moonphase-app:8081`.
+3. In `.env` next to the compose file, set:
+
+   ```
+   CLOUDFLARE_TUNNEL_TOKEN=<token>
+   COMPOSE_PROFILES=tunnel
+   MCP_API_KEY=<openssl rand -hex 32>
+   ADMIN_API_KEY=<openssl rand -hex 32>
+   ```
+
+4. Start the stack: `docker compose -f docker-compose.nas.yml up -d`.
+
+The dashboard sends an SSE keepalive every 30 seconds, so live updates survive Cloudflare's 100-second idle timeout. Set `MCP_API_KEY` and `ADMIN_API_KEY` before going public, or put the hostname behind a Cloudflare Access policy.
+
 Or pull the latest image directly from Docker Hub:
 
 ```bash
