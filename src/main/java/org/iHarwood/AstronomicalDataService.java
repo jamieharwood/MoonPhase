@@ -3,6 +3,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tools.jackson.core.JacksonException;
@@ -76,6 +77,20 @@ public class AstronomicalDataService {
         }
         emitters.removeAll(dead);
         logger.info("SSE broadcast complete: {} active subscriber(s), {} removed", emitters.size(), dead.size());
+    }
+    /**
+     * Sends an SSE comment every 30 s so proxies with idle timeouts (Cloudflare
+     * Tunnel closes after 100 s) keep the stream open between snapshot updates.
+     */
+    @Scheduled(fixedRate = 30_000, initialDelay = 30_000)
+    void sendKeepAlive() {
+        for (SseEmitter emitter : emitters) {
+            try {
+                emitter.send(SseEmitter.event().comment("keepalive"));
+            } catch (IOException | IllegalStateException e) {
+                emitters.remove(emitter);
+            }
+        }
     }
     private void sendUpdate(SseEmitter emitter, AstronomicalSnapshot snapshot) throws IOException {
         // Prefer Spring's HttpMessageConverter path (uses Boot-configured JsonMapper).
