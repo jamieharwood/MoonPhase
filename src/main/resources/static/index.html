@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
   <header>
@@ -37,41 +37,86 @@
       <span class="header-subtitle" data-i18n="w_subtitle">Almost Live Astronomical Dashboard</span>
     </div>
     <div class="header-right">
-      <button id="install-btn" class="install-btn" hidden>&#11015; <span data-i18n="w_install">Install App</span></button>
-      <button id="notify-btn" class="notify-btn" hidden data-i18n-title="w_notify_enable" title="Enable event notifications">&#128276;</button>
-      <select id="lang-select" class="lang-select" data-i18n-title="w_language" data-i18n-aria="w_language" title="Language" aria-label="Language"></select>
-      <div class="unit-selector" id="unit-selector" data-i18n-title="w_units_title" title="Units for Solar System and Deep Space distances (near-Earth values use km or mi)">
-        <button class="unit-btn" data-unit="au">AU</button>
-        <button class="unit-btn" data-unit="km">km</button>
-        <button class="unit-btn" data-unit="mi">mi</button>
-      </div>
-      <div class="theme-switcher">
-        <button id="theme-toggle-btn" class="theme-toggle-btn" type="button"
-                aria-haspopup="true" aria-expanded="false" aria-controls="theme-menu"
-                data-i18n-title="w_theme_button" title="Switch look and feel">
-          <span class="theme-switcher-kicker" data-i18n="w_theme_kicker">Theme</span>
-          <span id="theme-current" class="theme-current">Classic</span>
-        </button>
-        <div id="theme-menu" class="theme-menu" role="menu" hidden>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="dark" aria-checked="true" data-i18n="theme_classic">Classic</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="light" aria-checked="false" data-i18n="theme_light">Light</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="monochrome" aria-checked="false" data-i18n="theme_monochrome">Monochrome</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="mission" aria-checked="false" data-i18n="theme_mission">Mission Blue</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="sky" aria-checked="false" data-i18n="theme_sky">Sky</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="neon" aria-checked="false" data-i18n="theme_neon">Neon</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="daylight" aria-checked="false" data-i18n="theme_daylight">Daylight</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="indigo" aria-checked="false" data-i18n="theme_indigo">Indigo</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="copper" aria-checked="false" data-i18n="theme_copper">Copper</button>
-          <button type="button" class="theme-option" role="menuitemradio" data-theme="gold" aria-checked="false" data-i18n="theme_gold">Gold</button>
-        </div>
-      </div>
       <span id="sse-dot" class="sse-dot connecting" title="SSE connection status"></span>
       <div class="hamburger-menu">
-        <button id="menu-btn" class="menu-btn" data-i18n-aria="cd_menu" aria-label="Menu" aria-expanded="false">&#9776;</button>
-        <div id="menu-dropdown" class="menu-dropdown" hidden>
-          <button id="refresh-btn" class="menu-item refresh-item"><span class="refresh-icon">&#8635;</span> <span data-i18n="cd_refresh">Refresh</span></button>
-          <button id="reset-btn" class="menu-item reset-item">&#128465; <span data-i18n="w_reset">Reset Data</span></button>
-          <button id="populate-btn" class="menu-item populate-item">&#128197; <span id="populate-label" data-i18n="w_populate">Populate Past</span></button>
+        <button id="menu-btn" class="menu-btn" type="button" data-i18n-aria="cd_menu" aria-label="Menu"
+                aria-haspopup="true" aria-expanded="false" aria-controls="menu-dropdown">
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+        </button>
+        <div id="menu-dropdown" class="menu-dropdown settings-panel" hidden>
+          <section class="settings-section">
+            <div class="settings-label"><span data-i18n="w_theme_kicker">Theme</span><span id="theme-current" class="settings-value">Classic</span></div>
+            <div id="theme-menu" class="theme-grid" role="radiogroup" data-i18n-aria="w_theme_kicker" aria-label="Theme">
+              <button type="button" class="theme-chip" role="radio" data-theme="dark" aria-checked="true" style="--sw-bg:#071526;--sw-fg:#00d4ff"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_classic">Classic</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="light" aria-checked="false" style="--sw-bg:#f0f4f8;--sw-fg:#005fa3"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_light">Light</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="monochrome" aria-checked="false" style="--sw-bg:#000000;--sw-fg:#ffffff"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_monochrome">Monochrome</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="mission" aria-checked="false" style="--sw-bg:#0B3D91;--sw-fg:#ffffff"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_mission">Mission Blue</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="sky" aria-checked="false" style="--sw-bg:#00205B;--sw-fg:#5ec8ef"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_sky">Sky</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="neon" aria-checked="false" style="--sw-bg:#050505;--sw-fg:#ff2e97"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_neon">Neon</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="daylight" aria-checked="false" style="--sw-bg:#004B87;--sw-fg:#f3f5f7"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_daylight">Daylight</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="indigo" aria-checked="false" style="--sw-bg:#001E60;--sw-fg:#3ec6ff"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_indigo">Indigo</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="copper" aria-checked="false" style="--sw-bg:#161210;--sw-fg:#e07a3d"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_copper">Copper</span></button>
+              <button type="button" class="theme-chip" role="radio" data-theme="gold" aria-checked="false" style="--sw-bg:#070b16;--sw-fg:#f5c518"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_gold">Gold</span></button>
+            </div>
+          </section>
+          <section class="settings-section">
+            <div class="settings-label" id="units-label" data-i18n="menu_units">Distance units</div>
+            <div class="segmented" id="unit-selector" role="radiogroup" aria-labelledby="units-label"
+                 data-i18n-title="w_units_title" title="Units for Solar System and Deep Space distances (near-Earth values use km or mi)">
+              <button type="button" class="seg-btn" role="radio" data-unit="au">AU</button>
+              <button type="button" class="seg-btn" role="radio" data-unit="km">km</button>
+              <button type="button" class="seg-btn" role="radio" data-unit="mi">mi</button>
+            </div>
+          </section>
+          <section class="settings-section">
+            <label class="settings-label" for="lang-select" data-i18n="w_language">Language</label>
+            <div class="select-wrap">
+              <select id="lang-select" class="settings-select"></select>
+            </div>
+          </section>
+          <section class="settings-section">
+            <div class="settings-label" data-i18n="menu_flybys">Flybys</div>
+            <div class="settings-row">
+              <span class="settings-row-text">
+                <span class="settings-row-title" data-i18n="menu_planets">Planets</span>
+                <span class="settings-row-hint" data-i18n="menu_planets_hint">Rocket trips to the planets and space probes</span>
+              </span>
+              <button type="button" class="switch" role="switch" aria-checked="true" data-flyby="planets"
+                      data-i18n-aria="menu_planets" aria-label="Planets"><span class="switch-knob"></span></button>
+            </div>
+            <div class="settings-row">
+              <span class="settings-row-text">
+                <span class="settings-row-title" data-i18n="menu_satellites">Satellites</span>
+                <span class="settings-row-hint" data-i18n="menu_satellites_hint">Space stations, Hubble and satellite trains passing over</span>
+              </span>
+              <button type="button" class="switch" role="switch" aria-checked="true" data-flyby="satellites"
+                      data-i18n-aria="menu_satellites" aria-label="Satellites"><span class="switch-knob"></span></button>
+            </div>
+            <div class="settings-row">
+              <span class="settings-row-text">
+                <span class="settings-row-title" data-i18n="menu_sky">Sky events</span>
+                <span class="settings-row-hint" data-i18n="menu_sky_hint">Meteor showers and eclipses on their days</span>
+              </span>
+              <button type="button" class="switch" role="switch" aria-checked="true" data-flyby="sky"
+                      data-i18n-aria="menu_sky" aria-label="Sky events"><span class="switch-knob"></span></button>
+            </div>
+          </section>
+          <section class="settings-section settings-row" id="notify-row" hidden>
+            <span class="settings-row-text">
+              <span class="settings-row-title" data-i18n="menu_notifications">Notifications</span>
+              <span class="settings-row-hint" data-i18n="w_notify_enable">Enable event notifications</span>
+            </span>
+            <button id="notify-btn" type="button" class="switch" role="switch" aria-checked="false"
+                    data-i18n-aria="menu_notifications" aria-label="Notifications"><span class="switch-knob"></span></button>
+          </section>
+          <div class="settings-divider" role="separator"></div>
+          <div class="settings-actions">
+            <button id="install-btn" type="button" class="menu-item install-item" hidden><span class="menu-item-icon" aria-hidden="true">&#8681;</span><span data-i18n="w_install">Install App</span></button>
+            <button id="refresh-btn" type="button" class="menu-item refresh-item"><span class="menu-item-icon refresh-icon" aria-hidden="true">&#8635;</span><span data-i18n="cd_refresh">Refresh</span></button>
+            <button id="populate-btn" type="button" class="menu-item populate-item"><span class="menu-item-icon" aria-hidden="true">&#9636;</span><span id="populate-label" data-i18n="w_populate">Populate Past</span></button>
+            <button id="reset-btn" type="button" class="menu-item reset-item"><span class="menu-item-icon" aria-hidden="true">&#10005;</span><span data-i18n="w_reset">Reset Data</span></button>
+          </div>
+          <div class="settings-status"><span id="menu-status-dot" class="sse-dot connecting" aria-hidden="true"></span><span id="menu-status-text" data-i18n="w_sse_connecting">Connecting…</span></div>
         </div>
       </div>
     </div>
@@ -314,9 +359,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <canvas id="flight-layer" class="flight-layer" aria-hidden="true"></canvas>
-  <script src="i18n.js?v=2"></script>
+  <script src="i18n.js?v=3"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

@@ -77,17 +77,27 @@ The dashboard is **enabled by default** and accessible at `http://localhost:8080
 
 ### Header
 
-The sticky header contains:
+The sticky header holds just two things:
 
 | Control | Description |
 |---|---|
+| **● Status dot** | Live connection indicator: green = connected, amber = connecting, red = disconnected. |
+| **☰ Menu** | Opens the settings panel (below). Settings apply straight away and leave it open; an action, a click outside or Escape closes it. |
+
+The menu's panel contains:
+
+| Setting | Description |
+|---|---|
+| **Theme** | Swatches for Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper and Gold (the same palettes and names as the Orbitly apps). A theme saved under its earlier name carries over. |
+| **Distance units** | AU / km / mi — switches Solar System and Deep Space distances between Astronomical Units, kilometres and miles. Near-Earth values (Moon, stations, JWST) stay in km, or switch to miles. |
+| **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language. The translations are shared with the Orbitly Android app. |
+| **Flybys** | Switches for the animated moon's extras: **Planets** (the rocket's trips to the planets, Pluto and the space probes; tours and the catch tower carry on), **Satellites** (ISS, Tiangong, Hubble, Starlink and Kuiper passes) and **Sky events** (meteor showers and eclipses on their days). All on by default. |
+| **Notifications** | Switch for browser notifications of aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). Shown where the browser supports them; to turn them off again, use the browser's site settings. |
 | **⇩ Install App** | Appears on supported browsers — installs the PWA to the desktop or home screen. |
-| **🔔 Bell** | Enables browser notifications for aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). |
-| **AU / km / mi** | Unit selector — switches Solar System and Deep Space distances between Astronomical Units, kilometres, and miles. Near-Earth values (Moon, stations, JWST) stay in km, or switch to miles. Preference is saved to `localStorage`. |
-| **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language; the choice is saved to `localStorage`. The translations are shared with the Orbitly Android app. |
-| **Theme** | Switches look and feel between Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper and Gold (the same palettes and names as the Orbitly apps). A theme saved under its earlier name carries over. Preference is saved to `localStorage`. |
-| **● SSE dot** | Live connection indicator: green = connected, amber = connecting, red = disconnected. |
-| **☰ Menu** | Hamburger menu containing **↻ Refresh**, **🗑 Reset Data**, and **📅 Populate Past**. |
+| **↻ Refresh**, **Populate Past**, **Reset Data** | Run a refresh now, fill in past history, or delete it (these can be locked with `ADMIN_API_KEY`). |
+| **Status** | The live connection state, in words. |
+
+Choices are saved to `localStorage`.
 
 ---
 
@@ -189,7 +199,7 @@ The **📅 Populate Past** option in the hamburger menu backfills historical dat
 
 ### Browser Notifications
 
-A 🔔 bell button appears in the header on browsers that support the Notifications API. Click it once to grant permission. After that, the dashboard will send a browser notification when:
+A **Notifications** switch appears in the ☰ menu on browsers that support the Notifications API. Turn it on once to grant permission. After that, the dashboard will send a browser notification when:
 
 - A **geomagnetic storm** is detected (Kp ≥ 5) — visible aurora may be possible at mid-latitudes.
 - The **full moon is tonight** (0 days remaining) or **tomorrow** (1 day remaining).
