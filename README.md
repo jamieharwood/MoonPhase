@@ -94,7 +94,7 @@ The menu's panel contains:
 | **Flybys** | Switches for the animated moon's extras: **Planets** (the rocket's trips to the planets, Pluto and the space probes; tours and the catch tower carry on), **Satellites** (ISS, Tiangong, Hubble, Starlink and Kuiper passes) and **Sky events** (meteor showers and eclipses on their days). All on by default. |
 | **Notifications** | Switch for browser notifications of aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). Shown where the browser supports them; to turn them off again, use the browser's site settings. |
 | **⇩ Install App** | Appears on supported browsers — installs the PWA to the desktop or home screen. |
-| **↻ Refresh**, **Populate Past**, **Reset Data** | Run a refresh now, fill in past history, or delete it (these can be locked with `ADMIN_API_KEY`). |
+| **🔒 Advanced** | **↻ Refresh**, **Populate Past** and **Reset Data**, locked behind the admin key (see `ADMIN_API_KEY` below). Enter the key once to unlock them; the browser remembers it until **Lock** or until the server refuses it. |
 | **Status** | The live connection state, in words. |
 
 Choices are saved to `localStorage`.
@@ -166,7 +166,7 @@ Requires MongoDB (see Configuration). Controls:
 The chart is a Chart.js line graph, updated automatically via SSE after each calculation cycle. If MongoDB is not configured, the card is hidden.
 
 #### Footer
-Shows the refresh schedule, when the data was last updated, and a small QR code linking to [hub.docker.com/r/jamieharwood/moonphase](https://hub.docker.com/r/jamieharwood/moonphase).
+Shows the refresh schedule, when the data was last updated, and a "Get it from the Snap Store" badge linking to [snapcraft.io/orbitly](https://snapcraft.io/orbitly), the Orbitly desktop app (the dark badge on dark themes, the light one on Light, Mission Blue and Daylight).
 
 ---
 
@@ -320,7 +320,7 @@ All configuration is via environment variables (or `application.properties`):
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | MongoDB connection URI, e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
-| `ADMIN_API_KEY` | _(none)_ | When set, Refresh, Populate Past and Reset Data (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`) require `Authorization: Bearer <key>`. The dashboard asks for the key the first time and remembers it in that browser. Set it whenever the dashboard is public. |
+| `ADMIN_API_KEY` | _(none)_ | The admin key for the menu's **Advanced** actions (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`, which need `Authorization: Bearer <key>`). Only a salted PBKDF2 hash of the key is kept, in the MongoDB collection `admin_keys`: set the variable once, start the app so it stores the hash, then remove it. Without MongoDB the variable must stay set. With no key set up, the Advanced actions are refused. |
 | `APP_RATE_LIMIT_ENABLED` | `true` | Set to `false` to turn off the in-app per-client limit on `/api` and `/mcp`. |
 | `APP_RATE_LIMIT_API_CAPACITY` | `120` | Requests allowed per client per window on `/api/**`. A dashboard page is a handful of calls (data, one SSE connection, sky events, history); sky events refresh every 6 hours. |
 | `APP_RATE_LIMIT_API_WINDOW_SECONDS` | `60` | Window length for the `/api` limit. Over the limit the response is `429` with `Retry-After`. |

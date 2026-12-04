@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <header>
@@ -112,10 +112,28 @@
           <div class="settings-divider" role="separator"></div>
           <div class="settings-actions">
             <button id="install-btn" type="button" class="menu-item install-item" hidden><span class="menu-item-icon" aria-hidden="true">&#8681;</span><span data-i18n="w_install">Install App</span></button>
-            <button id="refresh-btn" type="button" class="menu-item refresh-item"><span class="menu-item-icon refresh-icon" aria-hidden="true">&#8635;</span><span data-i18n="cd_refresh">Refresh</span></button>
-            <button id="populate-btn" type="button" class="menu-item populate-item"><span class="menu-item-icon" aria-hidden="true">&#9636;</span><span id="populate-label" data-i18n="w_populate">Populate Past</span></button>
-            <button id="reset-btn" type="button" class="menu-item reset-item"><span class="menu-item-icon" aria-hidden="true">&#10005;</span><span data-i18n="w_reset">Reset Data</span></button>
           </div>
+          <section class="advanced" id="advanced">
+            <button type="button" id="advanced-toggle" class="advanced-toggle" aria-expanded="false" aria-controls="advanced-body">
+              <span class="menu-item-icon"><svg class="lock-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none"/></svg></span><span data-i18n="menu_advanced">Advanced</span><span class="advanced-chevron" aria-hidden="true"></span>
+            </button>
+            <div id="advanced-body" class="advanced-body" hidden>
+              <form id="advanced-unlock" class="advanced-unlock" autocomplete="on">
+                <input type="text" name="username" value="orbitly-admin" autocomplete="username" hidden>
+                <input id="advanced-key" class="advanced-key" type="password" name="password" autocomplete="current-password"
+                       spellcheck="false" data-i18n-placeholder="menu_key_placeholder" placeholder="Admin key"
+                       data-i18n-aria="menu_key_placeholder" aria-label="Admin key" aria-describedby="advanced-msg">
+                <button type="submit" class="unlock-btn" data-i18n="menu_unlock">Unlock</button>
+              </form>
+              <p id="advanced-msg" class="advanced-msg" role="status"></p>
+              <div id="advanced-actions" class="settings-actions" hidden>
+                <button id="refresh-btn" type="button" class="menu-item refresh-item"><span class="menu-item-icon refresh-icon" aria-hidden="true">&#8635;</span><span data-i18n="cd_refresh">Refresh</span></button>
+                <button id="populate-btn" type="button" class="menu-item populate-item"><span class="menu-item-icon" aria-hidden="true">&#9636;</span><span id="populate-label" data-i18n="w_populate">Populate Past</span></button>
+                <button id="reset-btn" type="button" class="menu-item reset-item"><span class="menu-item-icon" aria-hidden="true">&#10005;</span><span data-i18n="w_reset">Reset Data</span></button>
+                <button id="advanced-lock" type="button" class="lock-btn" data-i18n="menu_lock">Lock</button>
+              </div>
+            </div>
+          </section>
           <div class="settings-status"><span id="menu-status-dot" class="sse-dot connecting" aria-hidden="true"></span><span id="menu-status-text" data-i18n="w_sse_connecting">Connecting…</span></div>
         </div>
       </div>
@@ -345,12 +363,9 @@
     <div class="footer-inner">
       <span><span data-i18n="w_footer">Data refreshed twice daily at 00:01 and 12:01 UTC</span> &nbsp;&mdash;&nbsp; Orbitly</span>
       <span id="last-updated" class="last-updated" data-i18n="w_waiting">Waiting for data…</span>
-      <a href="https://hub.docker.com/r/jamieharwood/moonphase" target="_blank" rel="noopener" class="footer-docker">
-        <img src="dockerhub-qr.svg" alt="QR code — hub.docker.com/r/jamieharwood/moonphase" class="footer-qr" width="44" height="44">
-        <span class="footer-docker-text">
-          <span class="footer-docker-kicker">Docker Hub</span>
-          <span>jamieharwood/moonphase</span>
-        </span>
+      <a href="https://snapcraft.io/orbitly" target="_blank" rel="noopener" class="footer-snap">
+        <img class="snap-badge snap-badge-dark" alt="Get it from the Snap Store" src="https://snapcraft.io/en/dark/install.svg" height="44">
+        <img class="snap-badge snap-badge-light" alt="Get it from the Snap Store" src="https://snapcraft.io/en/light/install.svg" height="44">
       </a>
     </div>
   </footer>
@@ -359,9 +374,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <canvas id="flight-layer" class="flight-layer" aria-hidden="true"></canvas>
-  <script src="i18n.js?v=3"></script>
+  <script src="i18n.js?v=4"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

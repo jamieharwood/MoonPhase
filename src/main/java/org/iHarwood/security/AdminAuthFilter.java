@@ -7,15 +7,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Set;
 
 /**
- * Bearer-token guard for the dashboard actions that change state: {@code POST /api/refresh},
- * {@code POST /api/history/populate} and {@code DELETE /api/history}. Reads (including
- * {@code GET /api/history}) stay open. Registered only when {@code app.admin.api-key}
- * (env {@code ADMIN_API_KEY}) is set; see {@link AdminConfig}.
+ * Guards the dashboard's Advanced actions, {@code POST /api/refresh},
+ * {@code POST /api/history/populate} and {@code DELETE /api/history}, plus
+ * {@code POST /api/admin/verify}: they need {@code Authorization: Bearer <admin key>}, checked
+ * against the stored hash ({@link AdminKeyStore}). With no admin key set up they are refused
+ * (403). Reads, including {@code GET /api/history}, stay open.
  */
 class AdminAuthFilter extends OncePerRequestFilter {
 
@@ -23,12 +22,13 @@ class AdminAuthFilter extends OncePerRequestFilter {
     static final Set<String> GUARDED = Set.of(
             "POST /api/refresh",
             "POST /api/history/populate",
-            "DELETE /api/history");
+            "DELETE /api/history",
+            "POST /api/admin/verify");
 
-    private final byte[] expected;
+    private final AdminKeyStore keys;
 
-    AdminAuthFilter(String apiKey) {
-        this.expected = ("Bearer " + apiKey).getBytes(StandardCharsets.UTF_8);
+    AdminAuthFilter(AdminKeyStore keys) {
+        this.keys = keys;
     }
 
     @Override
@@ -40,9 +40,13 @@ class AdminAuthFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if (!keys.isConfigured()) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "No admin key is set up on this server");
+            return;
+        }
         String header = request.getHeader("Authorization");
-        byte[] actual = header == null ? new byte[0] : header.getBytes(StandardCharsets.UTF_8);
-        if (!MessageDigest.isEqual(expected, actual)) {
+        String key = header != null && header.startsWith("Bearer ") ? header.substring(7).trim() : null;
+        if (!keys.matches(key)) {
             response.setHeader("WWW-Authenticate", "Bearer");
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Missing or invalid admin key");
             return;

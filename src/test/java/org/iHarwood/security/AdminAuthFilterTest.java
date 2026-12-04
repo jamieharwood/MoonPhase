@@ -1,15 +1,25 @@
 package org.iHarwood.security;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
 
 class AdminAuthFilterTest {
 
-    private final AdminAuthFilter filter = new AdminAuthFilter("s3cret");
+    private final AdminAuthFilter filter = new AdminAuthFilter(store("s3cret"));
+
+    @SuppressWarnings("unchecked")
+    static AdminKeyStore store(String seed) {
+        AdminKeyStore store = new AdminKeyStore(seed, mock(ObjectProvider.class));   // no MongoDB
+        store.seedFromEnvironment();
+        return store;
+    }
 
     /** Runs the request through the filter; returns the status, or 0 when it reached the controller. */
     private int run(String method, String path, String authorization) throws Exception {
@@ -33,6 +43,21 @@ class AdminAuthFilterTest {
         assertEquals(0, run("POST", "/api/refresh", "Bearer s3cret"));
         assertEquals(0, run("POST", "/api/history/populate", "Bearer s3cret"));
         assertEquals(0, run("DELETE", "/api/history", "Bearer s3cret"));
+        assertEquals(0, run("POST", "/api/admin/verify", "Bearer s3cret"));
+        assertEquals(401, run("POST", "/api/admin/verify", "Bearer s3cret2"));
+    }
+
+    @Test
+    void withNoKeySetUpTheActionsAreRefused() throws Exception {
+        AdminAuthFilter locked = new AdminAuthFilter(store(""));
+        for (String[] action : new String[][] {{"POST", "/api/refresh"}, {"DELETE", "/api/history"},
+                {"POST", "/api/admin/verify"}}) {
+            MockHttpServletResponse resp = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+            locked.doFilter(new MockHttpServletRequest(action[0], action[1]), resp, chain);
+            assertNull(chain.getRequest());
+            assertEquals(403, resp.getStatus());
+        }
     }
 
     @Test
