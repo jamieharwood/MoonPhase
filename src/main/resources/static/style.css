@@ -1542,3 +1542,63 @@ html[data-theme="neon"] .moon-cycle-track,
 html[data-theme="neon"] .moon-cycle-fill {
   border-radius: 0;
 }
+
+/* ===== Night mode =====
+   Red on black for stargazing, like the Orbitly apps: no blue or green light, so dark-adapted
+   eyes keep their sensitivity. It replaces the chosen theme, which comes back when it is off.
+   The palette is in greys; the two filter layers then turn every pixel into red of the same
+   brightness, which also covers what the palette cannot reach (the animated moon and flybys,
+   emoji, the chart and the Snap Store badge). */
+html[data-night="on"],
+html[data-night="on"] body {
+  --bg-deep:        #000000;
+  --bg-card:        #161616;
+  --bg-card-hover:  #242424;
+  --border:         #3c3c3c;
+  --text-primary:   #d8d8d8;
+  --text-secondary: #9a9a9a;
+  --text-glow:      #ffffff;
+  --moon-color:     #ffffff;
+  --moon-glow:      rgba(255, 255, 255, 0.22);
+  --accent-green:   #d0d0d0;
+  --accent-amber:   #bcbcbc;
+  --accent-red:     #ffffff;
+  --chart-line:     #e0e0e0;
+  --chart-fill:     rgba(255, 255, 255, 0.07);
+  --chart-tick:     #9a9a9a;
+  --chart-grid:     rgba(255, 255, 255, 0.1);
+  --row-border:     rgba(255, 255, 255, 0.07);
+  --header-bg:      #000000;
+  --header-title:   #ffffff;
+  --header-sub:     #9a9a9a;
+  --header-rule:    1px solid #3c3c3c;
+  --header-active-fg: #000000;
+  --title-shadow:   none;
+}
+
+html[data-night="on"] body { background: #000000; }
+
+.night-filter { display: none; }
+
+html[data-night="on"] .night-filter {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483000;
+}
+
+html[data-night="on"] .night-filter-grey {
+  -webkit-backdrop-filter: grayscale(1) brightness(0.85);
+  backdrop-filter: grayscale(1) brightness(0.85);
+}
+
+html[data-night="on"] .night-filter-red {
+  background: #ff0000;
+  mix-blend-mode: multiply;
+}
+
+/* The theme is kept but can't be changed while night mode replaces it. */
+html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
+
+.night-row { padding-top: 2px; }

@@ -22,13 +22,14 @@
         if (renamed[t]) { t = renamed[t]; localStorage.setItem('moonphase-theme', t); }
         if (['dark', 'light', 'monochrome', 'mission', 'sky', 'neon', 'daylight', 'indigo', 'copper', 'gold'].indexOf(t) === -1) t = 'dark';
         document.documentElement.setAttribute('data-theme', t);
+        if (localStorage.getItem('orbitly.night') === 'on') document.documentElement.setAttribute('data-night', 'on');
         var g = localStorage.getItem('moonphase-graphic') || 'ascii';
         if (g !== 'animated') g = 'ascii';
         document.documentElement.setAttribute('data-moon-graphic', g);
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <header>
@@ -57,6 +58,14 @@
               <button type="button" class="theme-chip" role="radio" data-theme="indigo" aria-checked="false" style="--sw-bg:#001E60;--sw-fg:#3ec6ff"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_indigo">Indigo</span></button>
               <button type="button" class="theme-chip" role="radio" data-theme="copper" aria-checked="false" style="--sw-bg:#161210;--sw-fg:#e07a3d"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_copper">Copper</span></button>
               <button type="button" class="theme-chip" role="radio" data-theme="gold" aria-checked="false" style="--sw-bg:#070b16;--sw-fg:#f5c518"><span class="theme-swatch" aria-hidden="true"></span><span data-i18n="theme_gold">Gold</span></button>
+            </div>
+            <div class="settings-row night-row">
+              <span class="settings-row-text">
+                <span class="settings-row-title" data-i18n="menu_night">Night mode</span>
+                <span class="settings-row-hint" data-i18n="menu_night_hint">Dark red, protects night vision. Replaces the theme.</span>
+              </span>
+              <button id="night-btn" type="button" class="switch" role="switch" aria-checked="false"
+                      data-i18n-aria="menu_night" aria-label="Night mode"><span class="switch-knob"></span></button>
             </div>
           </section>
           <section class="settings-section">
@@ -374,9 +383,13 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <canvas id="flight-layer" class="flight-layer" aria-hidden="true"></canvas>
-  <script src="i18n.js?v=6"></script>
+  <!-- Night mode: the page in shades of its brightness (1), then tinted red (2), so no blue or
+       green light gets through, animations, emoji, chart and images included. -->
+  <div class="night-filter night-filter-grey" aria-hidden="true"></div>
+  <div class="night-filter night-filter-red" aria-hidden="true"></div>
+  <script src="i18n.js?v=7"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="app.js?v=18"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
