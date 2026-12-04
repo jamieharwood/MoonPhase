@@ -147,7 +147,6 @@
     copper:     { label: 'theme_copper',     color: '#1A1410' },
     gold:       { label: 'theme_gold',       color: '#070B16' }
   };
-  var themeBtn = document.getElementById('theme-toggle-btn');
   var themeMenu = document.getElementById('theme-menu');
   var themeCurrent = document.getElementById('theme-current');
 
@@ -179,11 +178,10 @@
     document.documentElement.setAttribute('data-theme', theme);
     document.body.classList.toggle('light-theme', theme === 'light');
     if (themeCurrent) themeCurrent.textContent = t(THEMES[theme].label);
-    if (themeBtn) themeBtn.title = t('w_theme_button') + ': ' + t(THEMES[theme].label);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', THEMES[theme].color);
     if (themeMenu) {
-      themeMenu.querySelectorAll('.theme-option').forEach(function (option) {
+      themeMenu.querySelectorAll('.theme-chip').forEach(function (option) {
         var selected = option.getAttribute('data-theme') === theme;
         option.setAttribute('aria-checked', selected ? 'true' : 'false');
       });
@@ -191,35 +189,15 @@
     updateChartTheme();
   }
 
-  function closeThemeMenu() {
-    if (!themeMenu || !themeBtn) return;
-    themeMenu.hidden = true;
-    themeBtn.setAttribute('aria-expanded', 'false');
-  }
-
   applyTheme(localStorage.getItem(THEME_KEY) || document.documentElement.getAttribute('data-theme') || 'dark');
 
-  if (themeBtn && themeMenu) {
-    themeBtn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      var open = themeMenu.hidden;
-      themeMenu.hidden = !open;
-      themeBtn.setAttribute('aria-expanded', String(open));
-    });
-
+  if (themeMenu) {
     themeMenu.addEventListener('click', function (e) {
-      var option = e.target.closest ? e.target.closest('.theme-option') : null;
+      var option = e.target.closest ? e.target.closest('.theme-chip') : null;
       if (!option) return;
-      e.stopPropagation();
       var next = option.getAttribute('data-theme');
       localStorage.setItem(THEME_KEY, next);
       applyTheme(next);
-      closeThemeMenu();
-    });
-
-    document.addEventListener('click', closeThemeMenu);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeThemeMenu();
     });
   }
 
@@ -231,8 +209,10 @@
   function applyUnit(unit) {
     currentUnit = unit;
     localStorage.setItem(UNIT_KEY, unit);
-    document.querySelectorAll('.unit-btn').forEach(function (btn) {
-      btn.classList.toggle('active', btn.getAttribute('data-unit') === unit);
+    document.querySelectorAll('.seg-btn[data-unit]').forEach(function (btn) {
+      var on = btn.getAttribute('data-unit') === unit;
+      btn.classList.toggle('active', on);
+      btn.setAttribute('aria-checked', on ? 'true' : 'false');
     });
     if (lastSnapshot) applySnapshot(lastSnapshot);
   }
@@ -240,7 +220,7 @@
   // Set initial active state
   applyUnit(currentUnit);
 
-  document.querySelectorAll('.unit-btn').forEach(function (btn) {
+  document.querySelectorAll('.seg-btn[data-unit]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       applyUnit(btn.getAttribute('data-unit'));
     });
@@ -371,25 +351,32 @@
   var menuBtn = document.getElementById('menu-btn');
   var menuDropdown = document.getElementById('menu-dropdown');
 
+  // The menu holds the settings (theme, units, language, notifications) and the actions
+  // (install, refresh, populate, reset). Settings apply at once and leave it open; an action,
+  // a click outside or Escape closes it.
+  function setMenu(open) {
+    if (!menuBtn || !menuDropdown) return;
+    menuDropdown.hidden = !open;
+    menuBtn.setAttribute('aria-expanded', String(open));
+    menuBtn.classList.toggle('open', open);
+  }
+
   if (menuBtn && menuDropdown) {
     menuBtn.addEventListener('click', function (e) {
       e.stopPropagation();
-      var open = menuDropdown.hidden;
-      menuDropdown.hidden = !open;
-      menuBtn.setAttribute('aria-expanded', String(open));
+      setMenu(menuDropdown.hidden);
     });
 
-    // Close when any item inside is clicked
-    menuDropdown.addEventListener('click', function () {
-      menuDropdown.hidden = true;
-      menuBtn.setAttribute('aria-expanded', 'false');
+    menuDropdown.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target.closest && e.target.closest('.menu-item')) setMenu(false);
     });
 
-    // Close when clicking anywhere outside the menu
-    document.addEventListener('click', function () {
-      if (!menuDropdown.hidden) {
-        menuDropdown.hidden = true;
-        menuBtn.setAttribute('aria-expanded', 'false');
+    document.addEventListener('click', function () { if (!menuDropdown.hidden) setMenu(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !menuDropdown.hidden) {
+        setMenu(false);
+        menuBtn.focus();
       }
     });
   }
@@ -520,6 +507,13 @@
     var labels = { connected: 'w_sse_connected', disconnected: 'w_sse_disconnected', connecting: 'w_sse_connecting' };
     dot.setAttribute('data-state', state);
     dot.title = labels[state] ? t(labels[state]) : state;
+    var menuDot = document.getElementById('menu-status-dot');
+    var menuText = document.getElementById('menu-status-text');
+    if (menuDot) menuDot.className = 'sse-dot ' + state;
+    if (menuText) {
+      menuText.setAttribute('data-i18n', labels[state] || 'w_sse_connecting');
+      menuText.textContent = dot.title;
+    }
   }
 
   // ── Load initial data (HTTP GET) ──────────────────────────────────────────
@@ -900,7 +894,6 @@
     var theme = document.documentElement.getAttribute('data-theme') || 'dark';
     if (THEMES[theme]) {
       if (themeCurrent) themeCurrent.textContent = t(THEMES[theme].label);
-      if (themeBtn) themeBtn.title = t('w_theme_button') + ': ' + t(THEMES[theme].label);
     }
     var dot = document.getElementById('sse-dot');
     if (dot && dot.getAttribute('data-state')) setDot(dot.getAttribute('data-state'));
@@ -984,19 +977,26 @@
   var notificationsEnabled = false;
 
   // Show the bell button if the Notifications API is supported
+  // The switch shows whether this browser lets us notify. Browsers only let a page ask for
+  // permission, not give it back, so switching off is done in the browser's site settings.
+  function showNotifyState() {
+    notifyBtn.setAttribute('aria-checked', notificationsEnabled ? 'true' : 'false');
+    notifyBtn.title = t(notificationsEnabled ? 'w_notify_on' : Notification.permission === 'denied' ? 'w_notify_off' : 'w_notify_enable');
+  }
   if ('Notification' in window && notifyBtn) {
-    notifyBtn.hidden = false;
-    if (Notification.permission === 'granted') {
-      notificationsEnabled = true;
-      notifyBtn.title = t('w_notify_on');
-      notifyBtn.style.opacity = '1';
-    }
+    var notifyRow = document.getElementById('notify-row');
+    if (notifyRow) notifyRow.hidden = false;
+    notificationsEnabled = Notification.permission === 'granted';
+    showNotifyState();
     notifyBtn.addEventListener('click', function () {
+      if (notificationsEnabled) {
+        showToast('🔔 ' + t('w_notify_on'));
+        return;
+      }
       Notification.requestPermission().then(function (perm) {
         notificationsEnabled = perm === 'granted';
-        notifyBtn.title = t(notificationsEnabled ? 'w_notify_on' : 'w_notify_off');
-        notifyBtn.style.opacity = notificationsEnabled ? '1' : '0.4';
-        if (notificationsEnabled) showToast('🔔 ' + t('w_notify_on'));
+        showNotifyState();
+        showToast('🔔 ' + t(notificationsEnabled ? 'w_notify_on' : 'w_notify_off'));
       });
     });
   }
@@ -1603,6 +1603,26 @@
     planetCache: null, drawn: false, prev: 0
   };
 
+  // Flyby switches in the menu: planets (the rocket's trips to the planets, Pluto and the
+  // deep-space probes), satellites (the near-Earth passes) and sky (meteor showers and
+  // eclipses on their days). All on unless turned off.
+  var FLYBY_KEY = 'orbitly.flybys';
+  var flybys = { planets: true, satellites: true, sky: true };
+  try {
+    var savedFlybys = JSON.parse(localStorage.getItem(FLYBY_KEY) || '{}');
+    Object.keys(flybys).forEach(function (k) { if (typeof savedFlybys[k] === 'boolean') flybys[k] = savedFlybys[k]; });
+  } catch (e) {}
+  document.querySelectorAll('.switch[data-flyby]').forEach(function (sw) {
+    var key = sw.getAttribute('data-flyby');
+    sw.setAttribute('aria-checked', flybys[key] ? 'true' : 'false');
+    sw.addEventListener('click', function () {
+      flybys[key] = !flybys[key];
+      sw.setAttribute('aria-checked', flybys[key] ? 'true' : 'false');
+      try { localStorage.setItem(FLYBY_KEY, JSON.stringify(flybys)); } catch (e) {}
+      if (key === 'satellites' && !flybys.satellites) endPass();   // clear the sky now
+    });
+  });
+
   function animationsAllowed() { return !(reducedMotion && reducedMotion.matches); }
   function outingsAllowed() {
     return !!flightCtx && animationsAllowed() && !document.hidden
@@ -1665,7 +1685,7 @@
     var step = Math.min(Math.max(now - prev, 0), 100);
     skyEventsToday();
 
-    if (allowed && outing.shower) {
+    if (allowed && flybys.sky && outing.shower) {
       var shower = outing.shower;
       if (!outing.meteors || outing.meteors.key !== shower.event.key) {
         outing.meteors = new Flight.MeteorStream(shower.event.key, shower.perMinute);
@@ -1680,7 +1700,8 @@
       else scene.crafts = { name: outing.pass.name, size: outing.pass.size, poses: outing.pass.crafts(passed) };
     } else {
       outing.passMs += step;
-      if (allowed && (outing.forceCraft || outing.passSchedule.due(outing.passMs)) && lw >= 6 * ship && lh >= 4 * ship) {
+      if (allowed && (outing.forceCraft || (flybys.satellites && outing.passSchedule.due(outing.passMs)))
+          && lw >= 6 * ship && lh >= 4 * ship) {
         var craft = outing.forceCraft || outing.passSchedule.nextKind();
         outing.forceCraft = null;
         outing.pass = new Flight.CraftPass(craft, lw, lh, ship);
@@ -1710,6 +1731,9 @@
       return scene;    // the moon is scrolled out of sight or the window is too small: try next loop
     }
     var kind = outing.forceKind || outing.schedule.nextKind();
+    if (!outing.forceKind && !flybys.planets && Flight.PLANETS[kind]) {
+      kind = Math.random() < 0.4 ? 'tour' : 'tower';    // keep the tours and tower trips in their usual mix
+    }
     outing.forceKind = null;
     var roomy = lw >= 10 * ship && lh >= 7 * ship;
     if (kind === 'tower' && roomy) {
@@ -1822,7 +1846,7 @@
     if (!moonCanvas) return;
     var rect = moonCanvas.getBoundingClientRect();
     var scene = fly(prev, now, rect, Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
-    var eclipses = animationsAllowed();
+    var eclipses = animationsAllowed() && flybys.sky;
     drawAnimatedMoon(now, {
       loopNow: outing.trip ? outing.tripLoop : now - outing.loopOffset,
       rocketAway: !!outing.trip,
