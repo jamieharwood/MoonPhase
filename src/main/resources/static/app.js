@@ -1993,8 +1993,35 @@
   else startMoonLoop();
   window.addEventListener('resize', moonTick);
 
+  // ── Visit analytics ───────────────────────────────────────────────────────
+  // Report this page load or refresh to the server, which adds the time, an anonymous visitor
+  // ID and the visitor's country and city (from Cloudflare) and sends it to Grafana. No cookies,
+  // and nothing is sent when the browser asks not to be tracked.
+  (function reportVisit() {
+    if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+    var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+    var type = nav ? nav.type : 'navigate';
+    var html = document.documentElement;
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    var body = {
+      event: type === 'reload' ? 'reload' : type === 'back_forward' ? 'back_forward' : 'load',
+      path: location.pathname,
+      referrer: document.referrer || '',
+      screen: screen.width + 'x' + screen.height,
+      viewport: window.innerWidth + 'x' + window.innerHeight,
+      lang: navigator.language || '',
+      tz: tz,
+      theme: html.getAttribute('data-theme') || '',
+      graphic: html.getAttribute('data-moon-graphic') || '',
+      units: currentUnit,
+      night: html.getAttribute('data-night') === 'on',
+      standalone: (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
+    };
+    try {
+      fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body), keepalive: true }).catch(function () {});
+    } catch (e) { /* analytics must never break the page */ }
+  })();
+
 })();
-
-
-
-
