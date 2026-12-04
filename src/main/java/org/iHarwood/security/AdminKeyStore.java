@@ -53,6 +53,9 @@ public class AdminKeyStore {
     void seedFromEnvironment() {
         boolean database = mongo.getIfAvailable() != null;
         if (!seed.isEmpty()) {
+            // Lets you check the variable arrived as intended without the key reaching the logs:
+            // compare with  printf %s '<key>' | sha256sum | cut -c1-8
+            logger.info("ADMIN_API_KEY received: {} characters, fingerprint {}", seed.length(), fingerprint(seed));
             if (!database) {
                 memory = AdminKeyHash.of(seed);
                 logger.info("Advanced actions use the admin key from ADMIN_API_KEY (no MongoDB to store its hash in)");
@@ -77,6 +80,20 @@ public class AdminKeyStore {
         if (!isConfigured()) {
             logger.warn("No admin key set up: the Advanced actions (refresh, populate, delete history) are locked. "
                     + "Set ADMIN_API_KEY once{} to set one.", database ? " (its hash is then kept in MongoDB)" : "");
+        }
+    }
+
+    /**
+     * The first 8 hex digits of the key's SHA-256: enough to tell two keys apart in a log,
+     * far too little to recover it. Same as {@code printf %s '<key>' | sha256sum | cut -c1-8}.
+     */
+    static String fingerprint(String key) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest, 0, 4);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
         }
     }
 

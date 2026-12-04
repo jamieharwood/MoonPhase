@@ -99,4 +99,12 @@ class AdminKeyStoreTest {
         store.seedFromEnvironment();
         assertTrue(store.matches(KEY));
     }
+
+    @Test
+    void theFingerprintMatchesSha256sumAndHidesTheKey() {
+        // printf %s 'local-test-key' | sha256sum | cut -c1-8
+        assertEquals("ed80667e", AdminKeyStore.fingerprint("local-test-key"));
+        assertEquals(8, AdminKeyStore.fingerprint(KEY).length());
+        assertFalse(KEY.contains(AdminKeyStore.fingerprint(KEY)));
+    }
 }
