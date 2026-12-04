@@ -28,7 +28,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <header>
@@ -104,7 +104,7 @@
           <section class="settings-section settings-row" id="notify-row" hidden>
             <span class="settings-row-text">
               <span class="settings-row-title" data-i18n="menu_notifications">Notifications</span>
-              <span class="settings-row-hint" data-i18n="w_notify_enable">Enable event notifications</span>
+              <span class="settings-row-hint" id="notify-hint" data-i18n="w_notify_enable">Enable event notifications</span>
             </span>
             <button id="notify-btn" type="button" class="switch" role="switch" aria-checked="false"
                     data-i18n-aria="menu_notifications" aria-label="Notifications"><span class="switch-knob"></span></button>
@@ -361,7 +361,7 @@
 
   <footer>
     <div class="footer-inner">
-      <span><span data-i18n="w_footer">Data refreshed twice daily at 00:01 and 12:01 UTC</span> &nbsp;&mdash;&nbsp; Orbitly</span>
+      <span><span data-i18n="w_footer">Data refreshed at 00:00 UTC</span> &nbsp;&mdash;&nbsp; Orbitly</span>
       <span id="last-updated" class="last-updated" data-i18n="w_waiting">Waiting for data…</span>
       <a href="https://snapcraft.io/orbitly" target="_blank" rel="noopener" class="footer-snap">
         <img class="snap-badge snap-badge-dark" alt="Get it from the Snap Store" src="https://snapcraft.io/en/dark/install.svg" height="44">
@@ -374,9 +374,9 @@
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
   <canvas id="flight-layer" class="flight-layer" aria-hidden="true"></canvas>
-  <script src="i18n.js?v=4"></script>
+  <script src="i18n.js?v=6"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

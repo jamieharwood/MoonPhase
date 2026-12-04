@@ -4,7 +4,7 @@ Orbitly is a Java Spring Boot application that calculates astronomical data incl
 
 ## Features
 
-The application performs the following calculations on a configurable schedule (default: 00:01 and 12:01 UTC daily):
+The application performs the following calculations on a configurable schedule (default: once a day at 00:00 UTC):
 
 ### Moon Phase
 - Calculates the current moon phase, age (days since new moon), and illumination percentage.
@@ -172,13 +172,13 @@ Shows the refresh schedule, when the data was last updated, and a "Get it from t
 
 ### Manual Refresh
 
-The **↻ Refresh** option in the hamburger menu triggers an immediate recalculation without waiting for the next scheduled run. The dashboard spinner remains active until the SSE update arrives with the new data. Clicking Refresh while one is already in progress returns a `429` response and shows a toast notification — duplicate runs are not queued.
+The **↻ Refresh** option in the menu's Advanced section triggers an immediate recalculation of the live values (dashboard and Awtrix) without waiting for the next scheduled run. It does not add to history: only the scheduled runs do. The dashboard spinner remains active until the SSE update arrives with the new data. Clicking Refresh while one is already in progress returns a `429` response and shows a toast notification — duplicate runs are not queued.
 
 ---
 
 ### Historical Graph
 
-A data point is saved to MongoDB on every scheduled run. The cron fires **twice daily** (00:01 and 12:01 UTC), so both runs save independently — up to two points per day. Manual refreshes within the same 12-hour window are deduplicated and do not create extra history entries.
+A data point is saved to MongoDB on every scheduled run, and only then. The cron fires **once a day at 00:00 UTC**, so there is one point per day. The calculation when the app starts and manual refreshes update the live dashboard only, so history holds just the scheduled points (plus anything added on purpose with **Populate Past**).
 
 The metric dropdown covers all computed numeric metrics:
 
@@ -253,7 +253,7 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 {
   "status": "UP",
   "dataAvailable": true,
-  "lastUpdated": "2026-06-19T00:01:00",
+  "lastUpdated": "2026-06-19T00:00:00",
   "historyEnabled": true,
   "components": {
     "snapshot": "UP",
@@ -312,7 +312,7 @@ All configuration is via environment variables (or `application.properties`):
 | `AWTRIXHOSTNAME` | `http://moonclock.local` | Base URL of the Awtrix device |
 | `LATITUDE` | `51.4769` | Latitude in decimal degrees (positive = North). Invalid values fall back to Greenwich. |
 | `LONGITUDE` | `0.0` | Longitude in decimal degrees (positive = East). Invalid values fall back to 0.0. |
-| `CRON_SCHEDULE` | `0 1 0,12 * * *` | Spring cron expression for the update schedule |
+| `CRON_SCHEDULE` | `0 0 0 * * *` | Spring cron expression for the update schedule, evaluated in UTC (default: daily at 00:00 UTC) |
 | `SERVER_PORT` | `8080` (local) / `8081` (Docker) | Port the web dashboard listens on |
 | `SPRING_MAIN_WEB-APPLICATION-TYPE` | `servlet` | Set to `none` to disable the web dashboard |
 | `APP_HISTORY_ENABLED` | `false` | Set to `true` to enable MongoDB history storage |

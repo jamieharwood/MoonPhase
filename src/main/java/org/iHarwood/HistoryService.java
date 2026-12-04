@@ -118,9 +118,9 @@ public class HistoryService {
 
     public void save(AstronomicalSnapshot snapshot) {
         try {
-            // Deduplication: allow at most one snapshot per 12-hour window so both the
-            // 00:01 and 12:01 scheduled runs are persisted, but rapid manual refreshes
-            // within the same window are not duplicated.
+            // Deduplication: at most one snapshot per 12-hour window, so a cron that fires twice
+            // close together (or a custom CRON_SCHEDULE) does not duplicate. (Only the cron run
+            // calls this: see Main.)
             ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
             Instant halfDayStart = now.getHour() < 12
                     ? now.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()

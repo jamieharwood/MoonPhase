@@ -359,6 +359,7 @@
     menuDropdown.hidden = !open;
     menuBtn.setAttribute('aria-expanded', String(open));
     menuBtn.classList.toggle('open', open);
+    if (open) showNotifyState();      // permission may have changed in the browser's settings
   }
 
   if (menuBtn && menuDropdown) {
@@ -1050,27 +1051,51 @@
   var notifyBtn = document.getElementById('notify-btn');
   var notificationsEnabled = false;
 
-  // Show the bell button if the Notifications API is supported
-  // The switch shows whether this browser lets us notify. Browsers only let a page ask for
-  // permission, not give it back, so switching off is done in the browser's site settings.
-  function showNotifyState() {
-    notifyBtn.setAttribute('aria-checked', notificationsEnabled ? 'true' : 'false');
-    notifyBtn.title = t(notificationsEnabled ? 'w_notify_on' : Notification.permission === 'denied' ? 'w_notify_off' : 'w_notify_enable');
+  // The switch shows whether this browser lets the dashboard notify, and the hint under it
+  // says why not when it can't: browsers only allow notifications on secure (https or
+  // localhost) pages, and once a site is blocked only the browser's site settings can unblock
+  // it. A page can ask for permission but not give it back, so switching off is done there too.
+  var notifyRow = document.getElementById('notify-row');
+  var notifyHint = document.getElementById('notify-hint');
+  var notifySupported = 'Notification' in window;
+
+  /** 'insecure', 'unsupported', 'granted', 'denied' or 'default'. */
+  function notifyState() {
+    if (!window.isSecureContext) return 'insecure';
+    if (!notifySupported) return 'unsupported';
+    return Notification.permission;
   }
-  if ('Notification' in window && notifyBtn) {
-    var notifyRow = document.getElementById('notify-row');
-    if (notifyRow) notifyRow.hidden = false;
-    notificationsEnabled = Notification.permission === 'granted';
+
+  function showNotifyState() {
+    if (!notifyBtn) return;
+    var state = notifyState();
+    notificationsEnabled = state === 'granted';
+    var hint = { insecure: 'menu_notify_https', unsupported: 'menu_notify_unsupported', granted: 'w_notify_on',
+      denied: 'menu_notify_blocked' }[state] || 'w_notify_enable';
+    notifyBtn.setAttribute('aria-checked', state === 'granted' ? 'true' : 'false');
+    notifyBtn.disabled = state === 'insecure' || state === 'unsupported';
+    notifyBtn.title = t(hint);
+    if (notifyHint) {
+      notifyHint.setAttribute('data-i18n', hint);
+      notifyHint.textContent = t(hint);
+    }
+    if (notifyRow) notifyRow.classList.toggle('settings-row-warn', state === 'insecure' || state === 'denied');
+  }
+
+  if (notifyBtn && notifyRow && (notifySupported || !window.isSecureContext)) {
+    notifyRow.hidden = false;
+    notificationsEnabled = notifyState() === 'granted';
     showNotifyState();
     notifyBtn.addEventListener('click', function () {
-      if (notificationsEnabled) {
-        showToast('🔔 ' + t('w_notify_on'));
-        return;
-      }
+      var state = notifyState();
+      if (state === 'granted') { showToast('🔔 ' + t('w_notify_on')); return; }
+      if (state === 'denied') { showToast('🔕 ' + t('menu_notify_blocked')); return; }
+      if (state !== 'default') return;
       Notification.requestPermission().then(function (perm) {
         notificationsEnabled = perm === 'granted';
         showNotifyState();
-        showToast('🔔 ' + t(notificationsEnabled ? 'w_notify_on' : 'w_notify_off'));
+        showToast(perm === 'granted' ? '🔔 ' + t('w_notify_on')
+          : perm === 'denied' ? '🔕 ' + t('menu_notify_blocked') : '🔕 ' + t('menu_notify_dismissed'));
       });
     });
   }
@@ -1082,7 +1107,7 @@
    */
   var lastNotified = {};
   function maybeNotify(data) {
-    if (!notificationsEnabled || Notification.permission !== 'granted') return;
+    if (!notificationsEnabled || !notifySupported || Notification.permission !== 'granted') return;
     var now = Date.now();
     var SIX_HOURS = 6 * 60 * 60 * 1000;
 

@@ -13,9 +13,9 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "app")
 public class AppProperties {
 
-    /** Spring cron for the twice-daily update cycle. */
+    /** Spring cron for the daily update (00:00 UTC), evaluated in UTC. */
     @NotBlank
-    private String cron = "0 1 0,12 * * *";
+    private String cron = "0 0 0 * * *";
 
     /** Observer latitude in decimal degrees (positive = North). */
     @DecimalMin("-90.0")

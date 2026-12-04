@@ -615,6 +615,9 @@ header {
   color: var(--text-secondary);
 }
 
+.settings-row-warn .settings-row-hint { color: var(--accent-amber); }
+.switch:disabled { opacity: 0.45; cursor: not-allowed; }
+
 .switch {
   flex: none;
   position: relative;
