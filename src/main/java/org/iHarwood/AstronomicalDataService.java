@@ -29,9 +29,15 @@ public class AstronomicalDataService {
         this.jsonMapper = jsonMapper;
         this.historyService = historyService;
     }
-    public void publishSnapshot(AstronomicalSnapshot snapshot) {
+    /**
+     * Makes {@code snapshot} the live one and sends it to every SSE subscriber. Only when
+     * {@code recordHistory} (the scheduled cron run) is it also saved to history.
+     */
+    public void publishSnapshot(AstronomicalSnapshot snapshot, boolean recordHistory) {
         this.latestSnapshot = snapshot;
-        historyService.ifPresent(svc -> svc.save(snapshot));
+        if (recordHistory) {
+            historyService.ifPresent(svc -> svc.save(snapshot));
+        }
         broadcastToEmitters(snapshot);
     }
     public AstronomicalSnapshot getLatestSnapshot() {

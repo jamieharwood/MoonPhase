@@ -15,7 +15,8 @@ import java.util.concurrent.Executors;
  */
 @Configuration
 @EnableAsync
-@EnableConfigurationProperties({AppProperties.class, AwtrixProperties.class})
+@EnableConfigurationProperties({AppProperties.class, AwtrixProperties.class, RateLimitProperties.class,
+        org.iHarwood.visits.VisitProperties.class})
 public class AppConfig {
 
     /**

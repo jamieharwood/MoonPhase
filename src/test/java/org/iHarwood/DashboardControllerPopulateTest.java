@@ -54,17 +54,27 @@ class DashboardControllerPopulateTest {
     }
 
     @Test
-    void trimsRequestsBefore1900() {
-        controller(Optional.of(historyService)).populateHistory(1_000_000).getStatusCode();
+    void trimsRequestsBefore1900WhenWithinTheCap() {
+        assertEquals(202, controller(Optional.of(historyService))
+                .populateHistory(ApiLimits.POPULATE_MAX_DAYS).getStatusCode().value());
         queued.run();
         long expected = ChronoUnit.DAYS.between(DashboardController.EARLIEST_POPULATE_DATE,
                 LocalDate.now(ZoneOffset.UTC));
+        assertTrue(ApiLimits.POPULATE_MAX_DAYS > expected, "cap must still reach back past 1900");
         assertEquals(expected, totalSaved());
     }
 
     @Test
     void rejectsZeroOrNegativeDays() {
         assertEquals(400, controller(Optional.of(historyService)).populateHistory(0).getStatusCode().value());
+        assertEquals(400, controller(Optional.of(historyService)).populateHistory(-5).getStatusCode().value());
+        verifyNoInteractions(executor);
+    }
+
+    @Test
+    void rejectsDaysAboveTheCap() {
+        assertEquals(400, controller(Optional.of(historyService))
+                .populateHistory(ApiLimits.POPULATE_MAX_DAYS + 1).getStatusCode().value());
         verifyNoInteractions(executor);
     }
 

@@ -53,7 +53,7 @@ public class AstronomyMcpTools {
                     distances (AU), deep-space probe distances (Voyager 1/2, New Horizons, JWST), light travel \
                     times, Earth orbital speed and axial tilt, daylight hours, sunrise/sunset (UTC), days until \
                     solstices/perihelion/aphelion, LEO data (ISS/Tiangong/Hubble altitude, Starlink/Kuiper counts), \
-                    aurora Kp index and people in space. The snapshot is recomputed twice daily (00:01 and 12:01 UTC); \
+                    aurora Kp index and people in space. The snapshot is recomputed daily at 00:00 UTC; \
                     check 'lastUpdated'. A value of -1 means a live source was unavailable.""",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
@@ -89,7 +89,9 @@ public class AstronomyMcpTools {
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
     public Map<String, Object> getAstronomicalDataForDate(
-            @McpToolParam(description = "ISO-8601 date, e.g. 2027-03-20") String date) {
+            @McpToolParam(description = "ISO-8601 calendar date (yyyy-MM-dd) from 1900-01-01 through "
+                    + "2100-12-31 inclusive, e.g. 2027-03-20")
+            @McpParamConstraints(format = "date", pattern = McpInputSchemas.ISO_DATE_PATTERN) String date) {
         LocalDate day;
         try {
             day = LocalDate.parse(date.trim());
@@ -110,7 +112,8 @@ public class AstronomyMcpTools {
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
     public List<Map<String, Object>> getSkyEvents(
-            @McpToolParam(description = "How many events to return (1-40, default 8)", required = false) Integer count) {
+            @McpToolParam(description = "How many events to return (1-40, default 8)", required = false)
+            @McpParamConstraints(minimum = "1", maximum = "40", defaultValue = "8") Integer count) {
         int n = count == null ? 8 : Math.min(Math.max(count, 1), 40);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         return org.iHarwood.MoonPhaseModule.SkyEvents.upcoming(today, n).stream()
@@ -133,14 +136,17 @@ public class AstronomyMcpTools {
     @McpTool(name = "get_metric_history",
             title = "Metric history",
             description = "Returns stored historical values (oldest first, timestamps in UTC) for one metric. "
-                    + "Snapshots are stored at most twice daily. Requires history storage to be enabled; "
+                    + "Snapshots are stored once a day (00:00 UTC). Requires history storage to be enabled; "
                     + "call list_history_metrics for valid metric names.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
     public List<Map<String, Object>> getMetricHistory(
-            @McpToolParam(description = "Metric name, e.g. moonIlluminationPercent or daylightHours") String metric,
+            @McpToolParam(description = "Metric name from list_history_metrics, e.g. moonIlluminationPercent "
+                    + "or daylightHours")
+            @McpParamConstraints(historyMetric = true) String metric,
             @McpToolParam(description = "Max data points to return, newest kept (1-500, default 60)",
-                    required = false) Integer limit) {
+                    required = false)
+            @McpParamConstraints(minimum = "1", maximum = "500", defaultValue = "60") Integer limit) {
         HistoryService history = historyService.orElseThrow(() -> new IllegalStateException(
                 "History storage is disabled on this server (APP_HISTORY_ENABLED=false)."));
         if (metric == null || !HistoryService.ALLOWED_METRICS.contains(metric)) {

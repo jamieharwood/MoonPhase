@@ -12,7 +12,11 @@ services:
       - TZ=UTC  # Set timezone (change as needed)
       - AWTRIXHOSTNAME=http://moonclock.bluelarma.com # Hostname for Awtrix
       - MCP_API_KEY=${MCP_API_KEY:-}  # Bearer token required on /mcp (MCP server for AI agents); empty = unauthenticated
-      - ADMIN_API_KEY=${ADMIN_API_KEY:-}  # Bearer token for refresh / populate / delete history; empty = open
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}  # admin key for the Advanced actions; set once, its hash is kept in MongoDB
+      # Visitor analytics in Grafana Cloud Loki (all three, or visits are only logged)
+      - GRAFANA_LOKI_URL=${GRAFANA_LOKI_URL:-}
+      - GRAFANA_LOKI_USER=${GRAFANA_LOKI_USER:-}
+      - GRAFANA_LOKI_API_KEY=${GRAFANA_LOKI_API_KEY:-}
       - SERVER_PORT=8081
       # MongoDB historical data
       - APP_HISTORY_ENABLED=true

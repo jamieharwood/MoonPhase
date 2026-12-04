@@ -4,7 +4,7 @@ Orbitly is a Java Spring Boot application that calculates astronomical data incl
 
 ## Features
 
-The application performs the following calculations on a configurable schedule (default: 00:01 and 12:01 UTC daily):
+The application performs the following calculations on a configurable schedule (default: once a day at 00:00 UTC):
 
 ### Moon Phase
 - Calculates the current moon phase, age (days since new moon), and illumination percentage.
@@ -77,17 +77,26 @@ The dashboard is **enabled by default** and accessible at `http://localhost:8080
 
 ### Header
 
-The sticky header contains:
+The sticky header holds just the menu:
 
 | Control | Description |
 |---|---|
+| **☰ Menu** | Opens the settings panel (below). Settings apply straight away and leave it open; an action, a click outside or Escape closes it. |
+
+The menu's panel contains:
+
+| Setting | Description |
+|---|---|
+| **Theme** | Swatches for Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper and Gold (the same palettes and names as the Orbitly apps). A theme saved under its earlier name carries over. |
+| **Night mode** | Red on black for stargazing, like the Orbitly apps: no blue or green light, so dark-adapted eyes keep their sensitivity. It replaces the theme while on (the theme comes back when it's off) and covers everything on the page, the animated moon, flybys, emoji and chart included. |
+| **Distance units** | AU / km / mi — switches Solar System and Deep Space distances between Astronomical Units, kilometres and miles. Near-Earth values (Moon, stations, JWST) stay in km, or switch to miles. |
+| **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language. The translations are shared with the Orbitly Android app. |
+| **Flybys** | Switches for the animated moon's extras: **Planets** (the rocket's trips to the planets, Pluto and the space probes; tours and the catch tower carry on), **Satellites** (ISS, Tiangong, Hubble, Starlink and Kuiper passes) and **Sky events** (meteor showers and eclipses on their days). All on by default. |
+| **Notifications** | Switch for browser notifications of aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). Shown where the browser supports them; to turn them off again, use the browser's site settings. |
 | **⇩ Install App** | Appears on supported browsers — installs the PWA to the desktop or home screen. |
-| **🔔 Bell** | Enables browser notifications for aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). |
-| **AU / km / mi** | Unit selector — switches Solar System and Deep Space distances between Astronomical Units, kilometres, and miles. Near-Earth values (Moon, stations, JWST) stay in km, or switch to miles. Preference is saved to `localStorage`. |
-| **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language; the choice is saved to `localStorage`. The translations are shared with the Orbitly Android app. |
-| **Theme** | Switches look and feel between Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper and Gold (the same palettes and names as the Orbitly apps). A theme saved under its earlier name carries over. Preference is saved to `localStorage`. |
-| **● SSE dot** | Live connection indicator: green = connected, amber = connecting, red = disconnected. |
-| **☰ Menu** | Hamburger menu containing **↻ Refresh**, **🗑 Reset Data**, and **📅 Populate Past**. |
+| **🔒 Advanced** | **↻ Refresh**, **Populate Past** and **Reset Data**, locked behind the admin key (see `ADMIN_API_KEY` below). Enter the key once to unlock them; the browser remembers it until **Lock** or until the server refuses it. |
+
+Choices are saved to `localStorage`.
 
 ---
 
@@ -98,6 +107,10 @@ The hero card: a large moon graphic with the illumination percentage and phase n
 
 - **ASCII** — the server-generated ASCII art rendering of the current phase (default).
 - **Animated** — a canvas-rendered moon with craters and maria, a shadowed terminator matching the live illumination and age, and a twinkling starfield. A moon base sits on the surface while a rocket repeatedly lands beside it, kicking up dust. The phase is synced to each server snapshot and then advances in real time between updates. Star colours adapt to light themes.
+  - **Outings** — every minute or so the rocket leaves its landing loop and flies out over the whole page: a loop around the screen, a catch tower that rises in the corner to catch it and launch it again, Mars (an orbit and a landing), a flyby of any other planet or Pluto, or a visit to the James Webb Space Telescope, Voyager 1 or 2 or New Horizons. It passes behind planets on the far side of its orbit.
+  - **Near-Earth passes** — now and then the ISS, Tiangong, Hubble, or a train of Starlink or Amazon Kuiper satellites drifts across the page, drawn from above with their real layouts.
+  - **Sky Calendar days** — meteors streak across the page for two nights either side of a shower's peak (more for busier showers, fewer under a bright Moon); on a lunar eclipse day the Earth's shadow sweeps across the moon, turning it coppery red for a total eclipse; on a solar eclipse day the Sun slides behind the moon, showing the corona at totality or a bright ring for an annular eclipse.
+  - All of this follows the Orbitly desktop app, never blocks clicks, and is switched off when the system asks for reduced motion.
 
 Details:
 - **Illumination** — percentage of the visible surface lit by the Sun, shown large under the graphic.
@@ -127,7 +140,7 @@ A table of all nine planets from Mercury to Pluto, each showing:
 A table of the four next orbital events — Summer Solstice, Winter Solstice, Perihelion, and Aphelion — sorted in ascending order by days remaining.
 
 #### 🌠 Meteor Showers & Eclipses
-The next eight sky events, soonest first: the peaks of the twelve major annual meteor showers (with the peak hourly rate and how much of the Moon is lit that night) and the solar and lunar eclipses to 2030, with where they can be seen. Served by `GET /api/sky-events`.
+The next eight sky events, soonest first: the peaks of the twelve major annual meteor showers (with the peak hourly rate and how much of the Moon is lit that night) and the solar and lunar eclipses to 2030, with where they can be seen. Served by `GET /api/sky-events` (`?count=` up to 40; `?from=YYYY-MM-DD` to start on another day).
 
 #### 🛰️ Near Earth
 Everything in Earth orbit, in three sections. Altitudes are always shown in km (or mi), never AU.
@@ -152,19 +165,19 @@ Requires MongoDB (see Configuration). Controls:
 The chart is a Chart.js line graph, updated automatically via SSE after each calculation cycle. If MongoDB is not configured, the card is hidden.
 
 #### Footer
-Shows the refresh schedule, when the data was last updated, and a small QR code linking to [hub.docker.com/r/jamieharwood/moonphase](https://hub.docker.com/r/jamieharwood/moonphase).
+Shows the refresh schedule, when the data was last updated, and a "Get it from the Snap Store" badge linking to [snapcraft.io/orbitly](https://snapcraft.io/orbitly), the Orbitly desktop app (the dark badge on dark themes, the light one on Light, Mission Blue and Daylight).
 
 ---
 
 ### Manual Refresh
 
-The **↻ Refresh** option in the hamburger menu triggers an immediate recalculation without waiting for the next scheduled run. The dashboard spinner remains active until the SSE update arrives with the new data. Clicking Refresh while one is already in progress returns a `429` response and shows a toast notification — duplicate runs are not queued.
+The **↻ Refresh** option in the menu's Advanced section triggers an immediate recalculation of the live values (dashboard and Awtrix) without waiting for the next scheduled run. It does not add to history: only the scheduled runs do. The dashboard spinner remains active until the SSE update arrives with the new data. Clicking Refresh while one is already in progress returns a `429` response and shows a toast notification — duplicate runs are not queued.
 
 ---
 
 ### Historical Graph
 
-A data point is saved to MongoDB on every scheduled run. The cron fires **twice daily** (00:01 and 12:01 UTC), so both runs save independently — up to two points per day. Manual refreshes within the same 12-hour window are deduplicated and do not create extra history entries.
+A data point is saved to MongoDB on every scheduled run, and only then. The cron fires **once a day at 00:00 UTC**, so there is one point per day. The calculation when the app starts and manual refreshes update the live dashboard only, so history holds just the scheduled points (plus anything added on purpose with **Populate Past**).
 
 The metric dropdown covers all computed numeric metrics:
 
@@ -185,7 +198,7 @@ The **📅 Populate Past** option in the hamburger menu backfills historical dat
 
 ### Browser Notifications
 
-A 🔔 bell button appears in the header on browsers that support the Notifications API. Click it once to grant permission. After that, the dashboard will send a browser notification when:
+A **Notifications** switch appears in the ☰ menu on browsers that support the Notifications API. Turn it on once to grant permission. After that, the dashboard will send a browser notification when:
 
 - A **geomagnetic storm** is detected (Kp ≥ 5) — visible aurora may be possible at mid-latitudes.
 - The **full moon is tonight** (0 days remaining) or **tomorrow** (1 day remaining).
@@ -218,6 +231,49 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 
 ---
 
+## Visitor analytics
+
+Every page load or refresh of the dashboard is recorded and, with the settings below, sent to **Grafana Cloud** (Loki), where the included dashboard charts it.
+
+### What is recorded
+
+| Field | Example | Notes |
+|---|---|---|
+| `time` | `2026-12-04T10:15:30Z` | When the server received it (UTC). |
+| `event` | `load`, `reload`, `back_forward` | A new page load, a refresh, or the browser's back/forward. Also a Loki label. |
+| `visitor` | `3f9c0a1b7d2e4c58` | Anonymous ID for counting unique visitors: a hash of the IP address and browser with a random salt that changes every day and is never stored. No cookies; the same person gets a new ID the next day. |
+| `country`, `region`, `city`, `continent`, `timezone` | `GB`, `England`, `London`, `EU`, `Europe/London` | From Cloudflare (see below). `local` for visits from your own network. |
+| `browser`, `os`, `device` | `Chrome`, `Windows`, `desktop` | From the user agent; the full user agent is not kept. |
+| `referrer` | `google.com` | The referring site only, not the page or search terms. Empty for direct visits. |
+| `language`, `browser_timezone`, `screen`, `viewport` | `en-GB`, `Europe/London`, `1920x1080`, `1280x720` | From the browser. |
+| `theme`, `graphic`, `units`, `night`, `installed_app` | `dark`, `animated`, `km`, `false`, `true` | How the dashboard is used. |
+| `path` | `/` | |
+
+IP addresses are never sent to Grafana. Bots (crawlers, uptime monitors, `curl`) are not counted, and nothing is sent from a browser set to *Do Not Track* or *Global Privacy Control*. Each visit is also written to the application log (logger `orbitly.visits`).
+
+### Setting it up
+
+1. **Grafana Cloud credentials.** In the Grafana Cloud portal, open your stack's **Loki → Details**: note the **URL** (e.g. `https://logs-prod-012.grafana.net`) and the **User** (a number). Create an **access policy token** with the `logs:write` scope. Put them in `.env`:
+   ```
+   GRAFANA_LOKI_URL=https://logs-prod-012.grafana.net
+   GRAFANA_LOKI_USER=123456
+   GRAFANA_LOKI_API_KEY=glc_…
+   ```
+   The app batches visits and pushes them every 10 seconds; if Grafana is unreachable they wait in memory (up to 10,000) and go with the next successful push. Without these settings, visits are only logged.
+2. **Country and city from Cloudflare.** Visitors must reach the site through Cloudflare (the tunnel in `docker-compose.nas.yml`, or a proxied DNS record). Cloudflare adds the country to every request; for the **city, region and time zone**, turn on **Rules → Transform Rules → Managed Transforms → Add visitor location headers** for your domain.
+3. **The dashboard.** In Grafana: **Dashboards → New → Import**, upload [`grafana/orbitly-visitors-dashboard.json`](grafana/orbitly-visitors-dashboard.json) and pick your Grafana Cloud Logs data source. It shows visits, refreshes and unique visitors, visits over time, top countries, cities and referrers, browsers, systems, devices, languages, themes, installed-app use, and the latest visits.
+
+### Querying it yourself (LogQL)
+
+```logql
+# Visits per hour
+sum(count_over_time({service_name="orbitly"} [1h]))
+# Unique visitors today
+count(sum by (visitor) (count_over_time({service_name="orbitly"} | json visitor [1d])))
+# Visits by country and city
+sum by (country, city) (count_over_time({service_name="orbitly"} | json [$__range]))
+```
+
 ## REST API
 
 | Method | Endpoint | Description |
@@ -227,11 +283,12 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 | `POST` | `/api/refresh` | Triggers an immediate recalculation. Returns `202 Accepted` or `429` if one is already running. |
 | `GET` | `/api/sky-events?count=N` | The next N meteor shower peaks and eclipses (default 8, 1–40), soonest first, with `kind`, `key`, `name`, `date`, `daysFromToday`, `detail`, and for showers `zhr` and `moonLitPercent`. |
 | `GET` | `/api/health` | Returns application health: snapshot availability, history status, and whether a refresh is in progress. |
-| `GET` | `/api/history?metric=X&limit=N` | Returns the newest N historical data points for metric X, oldest first (default 60; `limit=0` returns all). |
+| `GET` | `/api/history?metric=X&limit=N` | Returns the newest N historical data points for metric X, oldest first. `limit` must be 1–10000 (default 60). `0` is no longer "all" and returns 400. |
 | `GET` | `/api/history/monthly?metric=X` | One value per calendar month across all stored history (`year`, `month`, `value`, `days`, `daysInMonth`): totals for daylight, averages otherwise. |
-| `GET` | `/api/history/export?metric=X&limit=N` | Downloads history as a CSV file (default all points; `limit=N` keeps the newest N). |
-| `POST` | `/api/history/populate?days=N` | Backfills one snapshot per day for the past N days (N ≥ 1, trimmed to 1900-01-01). Runs asynchronously; returns 400 for N < 1 and 429 if a populate is already running. |
+| `GET` | `/api/history/export?metric=X&limit=N` | Downloads history as a CSV file. `limit` must be 1–10000; omitting it returns the newest 10000 points (the cap), not the whole collection. |
+| `POST` | `/api/history/populate?days=N` | Backfills one snapshot per day for the past N days (`1`–`80000`, default 30), trimmed to 1900-01-01. Runs asynchronously. Returns 400 outside that range and 429 if a populate is already running. Repeated runs upsert by timestamp, so they do not insert duplicate rows. |
 | `DELETE` | `/api/history` | Deletes all stored snapshots. |
+| `POST` | `/api/visit` | Records a page load or refresh for [visitor analytics](#visitor-analytics); the dashboard calls it. Always `204`. |
 
 ### Health response example
 
@@ -239,7 +296,7 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 {
   "status": "UP",
   "dataAvailable": true,
-  "lastUpdated": "2026-06-19T00:01:00",
+  "lastUpdated": "2026-06-19T00:00:00",
   "historyEnabled": true,
   "components": {
     "snapshot": "UP",
@@ -259,10 +316,10 @@ The app runs a [Model Context Protocol](https://modelcontextprotocol.io) server 
 |---|---|
 | `get_current_astronomical_data` | Full live snapshot (moon, planets, probes, light times, Earth, daylight, LEO, aurora, people in space). |
 | `get_moon_phase` | Just the moon: phase, illumination, age, days to full moon, distance. |
-| `get_astronomical_data_for_date` | Calculated snapshot for any date `1900-01-01`–`2100-12-31` (at 12:00 UTC). Live-only LEO/aurora/crew values are 0 or -1. |
+| `get_astronomical_data_for_date` | Calculated snapshot for an ISO date `yyyy-MM-dd` from `1900-01-01` through `2100-12-31` (at 12:00 UTC). The tool schema publishes `format: date` and that range. Live-only LEO/aurora/crew values are 0 or -1. |
 | `list_history_metrics` | Valid metric names, and whether history is enabled. |
-| `get_sky_events` | The next meteor shower peaks (with Moon brightness) and solar/lunar eclipses to 2030. |
-| `get_metric_history` | Stored values for one metric (needs `APP_HISTORY_ENABLED=true`). |
+| `get_sky_events` | The next meteor shower peaks (with Moon brightness) and solar/lunar eclipses to 2030. `count` is 1–40 (default 8). |
+| `get_metric_history` | Stored values for one metric (needs `APP_HISTORY_ENABLED=true`). `metric` is an enum of the history metrics; `limit` is 1–500 (default 60). |
 | `get_service_status` | Whether data is available and when it was last updated. |
 
 Set `MCP_API_KEY` to require `Authorization: Bearer <key>` on `/mcp` (strongly recommended when the app is reachable from the internet). Without a key the endpoint is open, like the rest of the API. Set `MCP_ENABLED=false` to turn the server off.
@@ -298,7 +355,7 @@ All configuration is via environment variables (or `application.properties`):
 | `AWTRIXHOSTNAME` | `http://moonclock.local` | Base URL of the Awtrix device |
 | `LATITUDE` | `51.4769` | Latitude in decimal degrees (positive = North). Invalid values fall back to Greenwich. |
 | `LONGITUDE` | `0.0` | Longitude in decimal degrees (positive = East). Invalid values fall back to 0.0. |
-| `CRON_SCHEDULE` | `0 1 0,12 * * *` | Spring cron expression for the update schedule |
+| `CRON_SCHEDULE` | `0 0 0 * * *` | Spring cron expression for the update schedule, evaluated in UTC (default: daily at 00:00 UTC) |
 | `SERVER_PORT` | `8080` (local) / `8081` (Docker) | Port the web dashboard listens on |
 | `SPRING_MAIN_WEB-APPLICATION-TYPE` | `servlet` | Set to `none` to disable the web dashboard |
 | `APP_HISTORY_ENABLED` | `false` | Set to `true` to enable MongoDB history storage |
@@ -306,7 +363,18 @@ All configuration is via environment variables (or `application.properties`):
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | MongoDB connection URI, e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
-| `ADMIN_API_KEY` | _(none)_ | When set, Refresh, Populate Past and Reset Data (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`) require `Authorization: Bearer <key>`. The dashboard asks for the key the first time and remembers it in that browser. Set it whenever the dashboard is public. |
+| `GRAFANA_LOKI_URL` / `GRAFANA_LOKI_USER` / `GRAFANA_LOKI_API_KEY` | _(none)_ | Grafana Cloud Loki URL, user ID and `logs:write` token for [visitor analytics](#visitor-analytics). Without all three, visits are only logged. |
+| `APP_VISITS_ENABLED` | `true` | Set `false` to record no visits at all. |
+| `ADMIN_API_KEY` | _(none)_ | The admin key for the menu's **Advanced** actions (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`, which need `Authorization: Bearer <key>`). Only a salted PBKDF2 hash of the key is kept, in the MongoDB collection `admin_keys`: set the variable once, start the app so it stores the hash, then remove it. Without MongoDB the variable must stay set. With no key set up, the Advanced actions are refused. At start-up the log shows the key's length and fingerprint (`ADMIN_API_KEY received: 36 characters, fingerprint …`); check it is the key you meant with `printf %s '<key>' \| sha256sum \| cut -c1-8`. |
+| `APP_RATE_LIMIT_ENABLED` | `true` | Set to `false` to turn off the in-app per-client limit on `/api` and `/mcp`. |
+| `APP_RATE_LIMIT_API_CAPACITY` | `120` | Requests allowed per client per window on `/api/**`. A dashboard page is a handful of calls (data, one SSE connection, sky events, history); sky events refresh every 6 hours. |
+| `APP_RATE_LIMIT_API_WINDOW_SECONDS` | `60` | Window length for the `/api` limit. Over the limit the response is `429` with `Retry-After`. |
+| `APP_RATE_LIMIT_MCP_CAPACITY` | `60` | Requests allowed per client per window on `/mcp`. Counted separately from `/api`. |
+| `APP_RATE_LIMIT_MCP_WINDOW_SECONDS` | `60` | Window length for the `/mcp` limit. |
+
+The rate-limit client key is the `Authorization: Bearer` token when one is sent (stored only as a hash), otherwise the `CF-Connecting-IP` header, otherwise the socket address. Static files and `/actuator` are not counted.
+
+When history is enabled, startup creates a unique index on `snapshots.timestamp`. If duplicate timestamps are already stored, the extra documents are removed (the first `_id` in each group is kept) and the failure is logged instead of stopping the app. A moderate collection validator requires `timestamp` to be a BSON date on new writes.
 
 ---
 
