@@ -53,7 +53,7 @@ public class AstronomyMcpTools {
                     distances (AU), deep-space probe distances (Voyager 1/2, New Horizons, JWST), light travel \
                     times, Earth orbital speed and axial tilt, daylight hours, sunrise/sunset (UTC), days until \
                     solstices/perihelion/aphelion, LEO data (ISS/Tiangong/Hubble altitude, Starlink/Kuiper counts), \
-                    aurora Kp index and people in space. The snapshot is recomputed twice daily (00:01 and 12:01 UTC); \
+                    aurora Kp index and people in space. The snapshot is recomputed daily at 00:00 UTC; \
                     check 'lastUpdated'. A value of -1 means a live source was unavailable.""",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
@@ -136,7 +136,7 @@ public class AstronomyMcpTools {
     @McpTool(name = "get_metric_history",
             title = "Metric history",
             description = "Returns stored historical values (oldest first, timestamps in UTC) for one metric. "
-                    + "Snapshots are stored at most twice daily. Requires history storage to be enabled; "
+                    + "Snapshots are stored once a day (00:00 UTC). Requires history storage to be enabled; "
                     + "call list_history_metrics for valid metric names.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))

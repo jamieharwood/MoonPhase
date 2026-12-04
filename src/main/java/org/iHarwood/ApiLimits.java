@@ -2,7 +2,7 @@ package org.iHarwood;
 
 /**
  * Bounds for the history HTTP API. The dashboard's longest preset asks for 3,650 points
- * (five years of the twice-daily schedule), so the cap sits above that and still refuses
+ * (ten years of the daily schedule), so the cap sits above that and still refuses
  * an unbounded dump of the collection. MCP history stays at its own 500-point cap.
  */
 public final class ApiLimits {

@@ -35,13 +35,13 @@ Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`,
 
 ### Core data flow
 
-1. `Main.java` — implements `ApplicationRunner` (first update runs once the full context is ready) and holds the `@Scheduled(cron = "${app.cron}")` update. A `ReentrantLock` with `tryLock()` makes overlapping triggers (cron vs. manual refresh) skip rather than queue. It contains no compute logic — it calls the orchestrator in two phases: `computeCurrentResult()` → publish snapshot to the dashboard/SSE → `deliverSideEffects()`. This ordering keeps the web UI responsive when the Awtrix device is slow or offline.
+1. `Main.java` — implements `ApplicationRunner` (first update runs once the full context is ready) and holds the `@Scheduled(cron = "${app.cron}")` `scheduledUpdate()`. **Only the cron run records history**: the start-up run and `update()` (manual refresh) publish the live snapshot with `recordHistory=false`. A `ReentrantLock` with `tryLock()` makes overlapping triggers (cron vs. manual refresh) skip rather than queue. It contains no compute logic — it calls the orchestrator in two phases: `computeCurrentResult()` → publish snapshot to the dashboard/SSE → `deliverSideEffects()`. This ordering keeps the web UI responsive when the Awtrix device is slow or offline.
 
 2. `CalculationOrchestrator` (`calculation/`) — the single place where `AstronomicalSnapshot`s are built. `computeCurrentResult()` builds the live snapshot plus the list of pending Awtrix pushes (`LiveComputeResult`) without side effects; `deliverSideEffects()` pushes to Awtrix; `computeCurrent()` does both (used by tests); `computeForDate()` builds historical snapshots for backfill (no Awtrix, no live fetches). Unit-tested in `CalculationOrchestratorTest` with a mocked `AwtrixPusher`.
 
 3. `AstronomicalSnapshot` — an immutable record (builder pattern) holding all computed values for a single point in time. Serialized to JSON for both SSE broadcast and the REST API.
 
-4. `AstronomicalDataService` — holds the latest snapshot in memory, manages a `CopyOnWriteArrayList<SseEmitter>` of live subscribers, and optionally persists to `HistoryService`. Only instantiated when running as a servlet (`@ConditionalOnWebApplication`).
+4. `AstronomicalDataService` — holds the latest snapshot in memory, manages a `CopyOnWriteArrayList<SseEmitter>` of live subscribers, and persists to `HistoryService` only when `publishSnapshot(snapshot, true)` (the cron run). Only instantiated when running as a servlet (`@ConditionalOnWebApplication`).
 
 5. `DashboardController` — REST + SSE endpoints: `GET /api/data`, `GET /api/events` (SSE), `GET /api/health`, `POST /api/refresh` (runs `Main.update()` on the shared executor; returns 202, or 429 if a refresh is already running), `GET /api/history` (`limit` 1–10000, default 60; 400 outside that), `GET /api/history/monthly` (per-month aggregate for the "Monthly by year" chart; sums `HistoryService.SUMMED_METRICS`, averages the rest), `GET /api/history/export` (same 1–10000 cap, default 10000), `GET /api/sky-events` (meteor showers and eclipses, from `SkyEvents`; optional `from` date), `POST /api/history/populate` (async, `days` 1–80000, trimmed to 1900-01-01, upserted by timestamp in 1000-doc batches; 400 outside the range, 429 if one is already running), `DELETE /api/history`. `security/RateLimitFilter` limits `/api` and `/mcp` per client (bearer, else `CF-Connecting-IP`, else remote address) and returns 429 with `Retry-After`. `health/SnapshotHealthIndicator` reports `STARTING` to Actuator until the first snapshot exists.
 
@@ -74,7 +74,7 @@ All config can be set via environment variables. Key ones:
 |---|---|---|
 | `AWTRIXHOSTNAME` | `http://moonclock.local` | Awtrix device base URL |
 | `LATITUDE` / `LONGITUDE` | `51.4769` / `0.0` | Decimal degrees for daylight/sunrise calculations |
-| `CRON_SCHEDULE` | `0 1 0,12 * * *` | Spring cron (runs at 00:01 and 12:01 UTC) |
+| `CRON_SCHEDULE` | `0 0 0 * * *` | Spring cron, evaluated in UTC (runs daily at 00:00 UTC) |
 | `SERVER_PORT` | `8080` (local) / `8081` (Docker) | Dashboard port |
 | `APP_HISTORY_ENABLED` | `false` | Set `true` + provide MongoDB URI |
 | `APP_HISTORY_RETENTION_DAYS` | `0` | Days of history to keep (0 = unlimited); purges nightly at 03:00 UTC |
