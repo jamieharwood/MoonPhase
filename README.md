@@ -98,6 +98,10 @@ The hero card: a large moon graphic with the illumination percentage and phase n
 
 - **ASCII** — the server-generated ASCII art rendering of the current phase (default).
 - **Animated** — a canvas-rendered moon with craters and maria, a shadowed terminator matching the live illumination and age, and a twinkling starfield. A moon base sits on the surface while a rocket repeatedly lands beside it, kicking up dust. The phase is synced to each server snapshot and then advances in real time between updates. Star colours adapt to light themes.
+  - **Outings** — every minute or so the rocket leaves its landing loop and flies out over the whole page: a loop around the screen, a catch tower that rises in the corner to catch it and launch it again, Mars (an orbit and a landing), a flyby of any other planet or Pluto, or a visit to the James Webb Space Telescope, Voyager 1 or 2 or New Horizons. It passes behind planets on the far side of its orbit.
+  - **Near-Earth passes** — now and then the ISS, Tiangong, Hubble, or a train of Starlink or Amazon Kuiper satellites drifts across the page, drawn from above with their real layouts.
+  - **Sky Calendar days** — meteors streak across the page for two nights either side of a shower's peak (more for busier showers, fewer under a bright Moon); on a lunar eclipse day the Earth's shadow sweeps across the moon, turning it coppery red for a total eclipse; on a solar eclipse day the Sun slides behind the moon, showing the corona at totality or a bright ring for an annular eclipse.
+  - All of this follows the Orbitly desktop app, never blocks clicks, and is switched off when the system asks for reduced motion.
 
 Details:
 - **Illumination** — percentage of the visible surface lit by the Sun, shown large under the graphic.
@@ -127,7 +131,7 @@ A table of all nine planets from Mercury to Pluto, each showing:
 A table of the four next orbital events — Summer Solstice, Winter Solstice, Perihelion, and Aphelion — sorted in ascending order by days remaining.
 
 #### 🌠 Meteor Showers & Eclipses
-The next eight sky events, soonest first: the peaks of the twelve major annual meteor showers (with the peak hourly rate and how much of the Moon is lit that night) and the solar and lunar eclipses to 2030, with where they can be seen. Served by `GET /api/sky-events`.
+The next eight sky events, soonest first: the peaks of the twelve major annual meteor showers (with the peak hourly rate and how much of the Moon is lit that night) and the solar and lunar eclipses to 2030, with where they can be seen. Served by `GET /api/sky-events` (`?count=` up to 40; `?from=YYYY-MM-DD` to start on another day).
 
 #### 🛰️ Near Earth
 Everything in Earth orbit, in three sections. Altitudes are always shown in km (or mi), never AU.

@@ -96,4 +96,15 @@ class DashboardControllerLimitsTest {
         Method method = DashboardController.class.getMethod(name, types);
         return validator.validateParameters(controller, method, args);
     }
+
+    @Test
+    void skyEventsCanStartFromAnEarlierDay() {
+        // From two days after the Geminids' peak, the list starts with that peak, not next year's.
+        List<java.util.Map<String, Object>> events = controller.skyEvents(40, java.time.LocalDate.of(2026, 12, 12));
+        assertEquals("2026-12-14", events.stream().filter(e -> "geminids".equals(e.get("key")))
+                .findFirst().orElseThrow().get("date"));
+        // Out-of-range dates are clamped rather than refused.
+        assertFalse(controller.skyEvents(5, java.time.LocalDate.of(1, 1, 1)).isEmpty());
+        assertEquals(8, controller.skyEvents(8, null).size());
+    }
 }
