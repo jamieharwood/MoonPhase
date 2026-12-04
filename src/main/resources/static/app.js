@@ -1417,73 +1417,19 @@
     ctx.restore();
   }
   function drawRocket(ctx, x, y, height, angle, thrust, now) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    var w = height * 0.28;
-    if (thrust > 0.04) {
-      var flicker = 0.72 + 0.28 * Math.sin(now / 37);
-      var plumeH = height * (0.28 + 0.9 * thrust) * flicker;
-      var plume = ctx.createLinearGradient(0, height * 0.46, 0, height * 0.46 + plumeH);
-      plume.addColorStop(0, 'rgba(255, 248, 230, 0.95)');
-      plume.addColorStop(0.22, 'rgba(255, 168, 48, 0.85)');
-      plume.addColorStop(1, 'rgba(255, 70, 16, 0)');
-      ctx.fillStyle = plume;
-      ctx.beginPath();
-      ctx.moveTo(-w * 0.22, height * 0.44);
-      ctx.lineTo(w * 0.22, height * 0.44);
-      ctx.lineTo(w * 0.72, height * 0.44 + plumeH);
-      ctx.lineTo(-w * 0.72, height * 0.44 + plumeH);
-      ctx.closePath();
-      ctx.fill();
-    }
-    var steel = ctx.createLinearGradient(-w, 0, w, 0);
-    steel.addColorStop(0, '#8b929b');
-    steel.addColorStop(0.32, '#f7f9fc');
-    steel.addColorStop(0.68, '#c4cbd3');
-    steel.addColorStop(1, '#767e88');
-    ctx.fillStyle = steel;
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.5, height * 0.42);
-    ctx.lineTo(-w * 0.4, -height * 0.2);
-    ctx.quadraticCurveTo(0, -height * 0.58, w * 0.4, -height * 0.2);
-    ctx.lineTo(w * 0.5, height * 0.42);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-    ctx.lineWidth = 0.6;
-    ctx.stroke();
-    ctx.fillStyle = '#4e565f';
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.4, -height * 0.05);
-    ctx.lineTo(-w * 1.05, height * 0.05);
-    ctx.lineTo(-w * 0.46, height * 0.14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(w * 0.4, -height * 0.05);
-    ctx.lineTo(w * 1.05, height * 0.05);
-    ctx.lineTo(w * 0.46, height * 0.14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(-w * 0.5, height * 0.2);
-    ctx.lineTo(-w * 0.92, height * 0.42);
-    ctx.lineTo(-w * 0.48, height * 0.4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5, height * 0.2);
-    ctx.lineTo(w * 0.92, height * 0.42);
-    ctx.lineTo(w * 0.48, height * 0.4);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#1c2633';
-    ctx.fillRect(-w * 0.16, -height * 0.01, w * 0.32, height * 0.03);
-    ctx.restore();
+    window.OrbitlySpaceArt.rocket(ctx, x, y, height, angle, thrust, now);
   }
-  function drawAnimatedMoon(now) {
+  /**
+   * One frame of the animated moon. opts (all optional): loopNow, the landing loop's own clock
+   * (it waits while the rocket is out on an outing); rocketAway, leaving the pad empty;
+   * lunar, the Earth's shadow on a lunar eclipse day; solar, the Sun behind the Moon on a
+   * solar eclipse day (see flight.js).
+   */
+  function drawAnimatedMoon(now, opts) {
     if (!moonCtx || !moonCanvas) return;
+    opts = opts || {};
+    var loopNow = opts.loopNow == null ? now : opts.loopNow;
+    var solar = opts.solar;
     var rect = moonCanvas.getBoundingClientRect();
     var cssW = Math.max(1, Math.round(rect.width));
     var cssH = Math.max(1, Math.round(rect.height));
@@ -1531,6 +1477,15 @@
     ctx.arc(cx, cy, radius * 1.7, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
+
+    if (solar) {
+      // The Sun behind the Moon: the Moon stays put, so the Sun moves the other way. Its glare
+      // and corona are kept inside the canvas, so they fade out rather than being cut off.
+      var sunR = radius / solar.moon;
+      var sunX = cx - solar.dx * sunR, sunY = cy - solar.dy * sunR;
+      var room = Math.min(sunX, cssW - sunX, sunY, cssH - sunY) / sunR;
+      window.OrbitlySpaceArt.sun(ctx, sunX, sunY, sunR, solar, Math.max(1.1, room));
+    }
 
     ctx.save();
     ctx.beginPath();
@@ -1593,6 +1548,11 @@
     limb.addColorStop(1, 'rgba(0,0,0,0.38)');
     ctx.fillStyle = limb;
     ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    if (solar && solar.covered > 0) {
+      // Against the Sun the Moon is a black disc, its night side towards us.
+      ctx.fillStyle = 'rgba(10, 11, 16, ' + Math.min(1, solar.appear * (0.55 + 0.45 * solar.covered)) + ')';
+      ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    }
 
     var base = project(0.22, -0.38);
     var baseScale = radius * 0.34 * Math.max(base.z, 0.35);
@@ -1600,13 +1560,17 @@
     var groundedY = base.y - shipH * 0.4;
     var fromX = Math.min(cssW - 18, cx + radius * 0.95);
     var fromY = Math.max(14, cy - radius * 0.95);
-    var pose = landingPose((now % 14000) / 14000, base.x, fromX, fromY, groundedY, shipH);
-    var closeness = 1 - Math.min(1, Math.hypot(pose.x - base.x, pose.y - groundedY) / (shipH * 1.4));
+    var loopMs = window.OrbitlyFlight.LANDING_LOOP_MS;
+    var pose = landingPose((((loopNow % loopMs) + loopMs) % loopMs) / loopMs, base.x, fromX, fromY, groundedY, shipH);
+    var closeness = opts.rocketAway ? 0 : 1 - Math.min(1, Math.hypot(pose.x - base.x, pose.y - groundedY) / (shipH * 1.4));
     drawMoonBase(ctx, base.x, base.y, baseScale, now, pose.thrust * closeness);
+    if (opts.lunar) window.OrbitlySpaceArt.earthShadow(ctx, cx, cy, radius, opts.lunar);
     ctx.restore();
 
-    drawLandingDust(ctx, base.x, base.y, baseScale, pose.thrust * closeness, now);
-    drawRocket(ctx, pose.x, pose.y, shipH, pose.angle, pose.thrust, now);
+    if (!opts.rocketAway) {
+      drawLandingDust(ctx, base.x, base.y, baseScale, pose.thrust * closeness, now);
+      drawRocket(ctx, pose.x, pose.y, shipH, pose.angle, pose.thrust, now);
+    }
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -1615,9 +1579,258 @@
     ctx.stroke();
   }
 
+  // ── Outings, spacecraft passes and Sky Calendar events ────────────────────
+  // Now and then the rocket leaves its landing loop for an outing over the whole page (a
+  // tour, the catch tower, or a planet or probe), spacecraft from low Earth orbit drift
+  // across, and on Sky Calendar days meteors streak past or an eclipse plays on the moon.
+  // Paths are in flight.js and drawings in spaceart.js. They are drawn on #flight-layer, a
+  // see-through canvas over the page that never takes clicks. Only while the animated moon
+  // is showing, and not with reduced motion.
+  var Flight = window.OrbitlyFlight;
+  var Art = window.OrbitlySpaceArt;
+  var flightCanvas = document.getElementById('flight-layer');
+  var flightCtx = flightCanvas ? flightCanvas.getContext('2d') : null;
+  var reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  var outing = {
+    schedule: new Flight.Schedule(),
+    homeMs: 0,          // time spent with the rocket at home, for the schedule
+    loopOffset: 0,      // landing-loop clock = now - loopOffset while at home
+    trip: null, tripStart: 0, tripLoop: 0,
+    pass: null, passStart: 0, passMs: 0,
+    passSchedule: new Flight.Schedule(30000, [40000, 80000], Flight.PASS_SHARES),
+    forceKind: null, forceCraft: null, demoDay: null,
+    day: null, events: null, shower: null, lunar: null, solar: null, meteors: null,
+    planetCache: null, drawn: false, prev: 0
+  };
+
+  function animationsAllowed() { return !(reducedMotion && reducedMotion.matches); }
+  function outingsAllowed() {
+    return !!flightCtx && animationsAllowed() && !document.hidden
+      && document.documentElement.getAttribute('data-moon-graphic') === 'animated';
+  }
+
+  function localDay(d) {
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /** Look up today's showers and eclipses once a day (from two days back, as a shower stays
+   *  active for two nights after its peak). */
+  function skyEventsToday() {
+    var today = outing.demoDay || localDay(new Date());
+    if (today === outing.day) return;
+    outing.day = today;
+    outing.shower = outing.lunar = outing.solar = outing.meteors = null;
+    var from = new Date(today + 'T12:00:00');
+    from.setDate(from.getDate() - 2);
+    fetch('/api/sky-events?count=40&from=' + localDay(from))
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (events) {
+        if (outing.day !== today) return;
+        outing.shower = Flight.showerToday(today, events);
+        outing.lunar = Flight.eclipseToday(today, events, 'lunar_eclipse');
+        outing.solar = Flight.eclipseToday(today, events, 'solar_eclipse');
+      })
+      .catch(function (err) {
+        console.warn('[Sky] Could not load today\'s events:', err.message);
+        setTimeout(function () { if (outing.day === today) outing.day = null; }, 600000);
+      });
+  }
+
+  function layerSize() {
+    var el = document.documentElement;
+    return [el.clientWidth || window.innerWidth, el.clientHeight || window.innerHeight];
+  }
+
+  function endTrip(now) {
+    if (!outing.trip) return;
+    outing.trip = null;
+    outing.planetCache = null;
+    outing.loopOffset = now - outing.tripLoop;   // the loop carries on with its descent
+    outing.schedule.flown(outing.homeMs);
+  }
+
+  function endPass() {
+    if (!outing.pass) return;
+    outing.pass = null;
+    outing.passSchedule.flown(outing.passMs);
+  }
+
+  /** Move everything on by a frame and return what to draw. */
+  function fly(prev, now, moonRect, mw, mh) {
+    var allowed = outingsAllowed();
+    var size = layerSize(), lw = size[0], lh = size[1];
+    var ship = Flight.shipHeight(mw, mh);
+    var scene = { meteors: [], crafts: null, trip: null, ship: ship };
+    var step = Math.min(Math.max(now - prev, 0), 100);
+    skyEventsToday();
+
+    if (allowed && outing.shower) {
+      var shower = outing.shower;
+      if (!outing.meteors || outing.meteors.key !== shower.event.key) {
+        outing.meteors = new Flight.MeteorStream(shower.event.key, shower.perMinute);
+      }
+      outing.meteors.update(now, lw, lh);
+      scene.meteors = outing.meteors.meteors(now);
+    }
+
+    if (outing.pass) {
+      var passed = now - outing.passStart;
+      if (!allowed || outing.pass.done(passed)) endPass();
+      else scene.crafts = { name: outing.pass.name, size: outing.pass.size, poses: outing.pass.crafts(passed) };
+    } else {
+      outing.passMs += step;
+      if (allowed && (outing.forceCraft || outing.passSchedule.due(outing.passMs)) && lw >= 6 * ship && lh >= 4 * ship) {
+        var craft = outing.forceCraft || outing.passSchedule.nextKind();
+        outing.forceCraft = null;
+        outing.pass = new Flight.CraftPass(craft, lw, lh, ship);
+        outing.passStart = now;
+      }
+    }
+
+    var lp = Flight.launchPoint(mw, mh, now);
+    var launch = [moonRect.left + lp[0], moonRect.top + lp[1]];
+    if (outing.trip) {
+      var elapsed = now - outing.tripStart, trip = outing.trip;
+      if (!allowed || trip.done(elapsed)) {
+        endTrip(now);
+      } else {
+        scene.trip = { kind: trip.kind, pose: trip.pose(elapsed, launch), tower: trip.tower(elapsed),
+          spot: trip.spot, planet: trip.planet(elapsed), behind: trip.behind(elapsed) };
+      }
+      return scene;
+    }
+
+    outing.homeMs += step;
+    if (!allowed || !(outing.forceKind || outing.schedule.due(outing.homeMs))) return scene;
+    var loopMs = Flight.LANDING_LOOP_MS;
+    var loop = now - outing.loopOffset, before = prev - outing.loopOffset;
+    if (Math.floor(loop / loopMs) === Math.floor(before / loopMs)) return scene;   // leave only as the loop sends the rocket away
+    if (launch[0] < 0 || launch[0] > lw || launch[1] < 0 || launch[1] > lh || lw < 4 * ship || lh < 4 * ship) {
+      return scene;    // the moon is scrolled out of sight or the window is too small: try next loop
+    }
+    var kind = outing.forceKind || outing.schedule.nextKind();
+    outing.forceKind = null;
+    var roomy = lw >= 10 * ship && lh >= 7 * ship;
+    if (kind === 'tower' && roomy) {
+      outing.trip = new Flight.TowerTrip(launch, lw, lh, Flight.towerFor(lw, lh, ship));
+    } else if (kind === 'mars' && roomy && lh >= 8 * ship) {
+      outing.trip = new Flight.MarsTrip(launch, lw, lh, ship);
+    } else if (Flight.PLANETS[kind] && kind !== 'mars' && roomy) {
+      outing.trip = new Flight.PlanetTrip(kind, launch, lw, lh, ship);
+    } else {
+      outing.trip = new Flight.Tour(launch, lw, lh, 1.4 * ship);
+    }
+    outing.tripStart = now;
+    outing.tripLoop = Math.floor(loop / loopMs) * loopMs;
+    return scene;
+  }
+
+  /** The planet through an offscreen canvas, redrawn only when it has turned or faded a
+   *  step, and faded as a whole. */
+  function drawPlanet(ctx, p, dpr) {
+    if (p.appear <= 0) return;
+    var reach = p.radius * Art.planetReach(p.name);
+    var key = [p.name, p.x.toFixed(1), p.y.toFixed(1), p.radius.toFixed(1), p.appear.toFixed(2),
+      Math.floor(p.spin / 0.02), dpr].join('|');
+    var cache = outing.planetCache;
+    if (!cache || cache.key !== key) {
+      var px = Math.ceil(2 * reach * dpr);
+      var canvas = cache ? cache.canvas : document.createElement('canvas');
+      canvas.width = px;
+      canvas.height = px;
+      var c = canvas.getContext('2d');
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.translate(reach - p.x, reach - p.y);
+      Art.planet(c, p.name, p.x, p.y, p.radius, p.appear, p.spin);
+      cache = outing.planetCache = { key: key, canvas: canvas };
+    }
+    ctx.save();
+    ctx.globalAlpha = p.appear;
+    ctx.drawImage(cache.canvas, p.x - reach, p.y - reach, 2 * reach, 2 * reach);
+    ctx.restore();
+  }
+
+  function drawTower(ctx, trip, now, part) {
+    var spot = trip.spot, state = trip.tower;
+    if (state.rise <= 0) return;
+    // The whole tower slides up from below the bottom of the window.
+    var total = (Flight.TOWER.MAST_H + 1.0) * spot.shipH;
+    ctx.save();
+    ctx.translate(0, (1 - state.rise) * total);
+    Art.tower(ctx, spot, state, now, part);
+    ctx.restore();
+  }
+
+  function drawFlightLayer(scene, now) {
+    if (!flightCtx) return;
+    var busy = scene.meteors.length || scene.crafts || scene.trip;
+    if (!busy && !outing.drawn) return;
+    var size = layerSize(), lw = size[0], lh = size[1];
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var pw = Math.round(lw * dpr), ph = Math.round(lh * dpr);
+    if (flightCanvas.width !== pw || flightCanvas.height !== ph) {
+      flightCanvas.width = pw;
+      flightCanvas.height = ph;
+    }
+    var ctx = flightCtx;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, lw, lh);
+    outing.drawn = !!busy;
+    if (!busy) return;
+
+    var theme = document.documentElement.getAttribute('data-theme') || 'dark';
+    var light = theme === 'light' || theme === 'mission' || theme === 'daylight';
+    scene.meteors.forEach(function (m) { Art.meteor(ctx, m, light); });   // the sky, behind everything
+    if (scene.crafts) {
+      scene.crafts.poses.forEach(function (c) {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+        Art.craft(ctx, scene.crafts.name, 0, 0, scene.crafts.size, c.glint);
+        ctx.restore();
+      });
+    }
+    var trip = scene.trip;
+    if (!trip) return;
+    if (trip.tower) drawTower(ctx, trip, now, 'back');
+    if (trip.planet && !trip.behind) drawPlanet(ctx, trip.planet, dpr);
+    drawRocket(ctx, trip.pose.x, trip.pose.y, scene.ship, trip.pose.angle, trip.pose.thrust, now);
+    if (trip.planet && trip.behind) drawPlanet(ctx, trip.planet, dpr);   // on the far side of the orbit
+    if (trip.tower) drawTower(ctx, trip, now, 'front');
+  }
+
+  // For demos and checks, from the browser console: orbitlyDemo.outing('saturn') (at the
+  // rocket's next take-off), orbitlyDemo.pass('starlink'), orbitlyDemo.day('2026-12-14').
+  window.orbitlyDemo = {
+    outing: function (kind) { outing.forceKind = kind || 'tour'; },
+    pass: function (name) { outing.forceCraft = name || 'iss'; },
+    day: function (iso) { outing.demoDay = iso || null; outing.day = null; },
+    state: function () {
+      return { outing: outing.trip && outing.trip.kind, pass: outing.pass && outing.pass.name, allowed: outingsAllowed(),
+        shower: outing.shower && outing.shower.event.key, lunar: outing.lunar && outing.lunar.key,
+        solar: outing.solar && outing.solar.key };
+    }
+  };
+
   var moonRaf = 0;
   var moonTimer = 0;
-  function moonTick() { drawAnimatedMoon(performance.now()); }
+  function moonTick() {
+    var now = performance.now();
+    var prev = outing.prev || now;
+    outing.prev = now;
+    if (!moonCanvas) return;
+    var rect = moonCanvas.getBoundingClientRect();
+    var scene = fly(prev, now, rect, Math.max(1, Math.round(rect.width)), Math.max(1, Math.round(rect.height)));
+    var eclipses = animationsAllowed();
+    drawAnimatedMoon(now, {
+      loopNow: outing.trip ? outing.tripLoop : now - outing.loopOffset,
+      rocketAway: !!outing.trip,
+      lunar: eclipses && outing.lunar ? Flight.lunarShadow(now, Flight.eclipseKind(outing.lunar)) : null,
+      solar: eclipses && outing.solar ? Flight.solarEclipse(now, Flight.eclipseKind(outing.solar)) : null
+    });
+    drawFlightLayer(scene, now);
+  }
   function startMoonLoop() {
     if (moonRaf) return;
     (function frame() {

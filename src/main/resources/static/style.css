@@ -850,6 +850,17 @@ header {
   height: 200px;
 }
 
+/* The rocket's outings, spacecraft passes and meteors fly over the page on this layer,
+   under the header and menus; it never takes clicks. */
+.flight-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+}
+
 html[data-moon-graphic="ascii"] .moon-canvas {
   position: absolute;
   left: 0;
