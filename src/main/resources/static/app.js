@@ -604,6 +604,7 @@
       })
       .then(function (data) {
         if (data) {
+          if (shownStamp === null) shownStamp = snapshotStamp(data);
           applySnapshot(data);
           console.log('[Init] Snapshot loaded.');
         }
@@ -615,6 +616,14 @@
 
   // ── SSE subscription ──────────────────────────────────────────────────────
   var sseSource = null;
+  // The server sends its current snapshot to every new connection (and again on reconnect),
+  // so the page has data at once. Only a snapshot newer than the one already shown is an
+  // update worth announcing; the first one seen is just the page loading.
+  var shownStamp = null;
+
+  function snapshotStamp(data) {
+    return data && (data.lastUpdated || data.timestamp) || null;
+  }
 
   function connectSSE() {
     setDot('connecting');
@@ -624,12 +633,17 @@
     sseSource.addEventListener('update', function (e) {
       try {
         var data = JSON.parse(e.data);
+        var stamp = snapshotStamp(data);
+        var isNew = shownStamp !== null && stamp !== shownStamp;
+        shownStamp = stamp;
         applySnapshot(data);
         setRefreshPending(false);
-        // Refresh chart with the latest persisted data point
-        if (metricSelect) loadHistory(metricSelect.value);
-        showToast('✓ ' + t('w_toast_updated'));
-        loadSkyEvents();
+        if (isNew) {
+          // Refresh chart with the latest persisted data point
+          if (metricSelect) loadHistory(metricSelect.value);
+          showToast('✓ ' + t('w_toast_updated'));
+          loadSkyEvents();
+        }
         // Browser notifications for notable events
         maybeNotify(data);
         console.log('[SSE] Snapshot received.');
