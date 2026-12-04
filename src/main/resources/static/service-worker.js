@@ -2,7 +2,7 @@
 // Satisfies Chrome's PWA installability requirement.
 // Uses a network-first strategy so the live SSE data is never stale.
 
-var CACHE = 'orbitly-v16';
+var CACHE = 'orbitly-v17';
 var PRECACHE = [
   '/',
   '/index.html',
@@ -20,8 +20,7 @@ var PRECACHE = [
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-192.png',
-  '/icon-maskable-512.png',
-  '/dockerhub-qr.svg'
+  '/icon-maskable-512.png'
 ];
 
 self.addEventListener('install', function (e) {

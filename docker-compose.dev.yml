@@ -15,7 +15,7 @@ services:
       - TZ=UTC
       - AWTRIXHOSTNAME=http://awtrix_2e6f60.local
       - MCP_API_KEY=${MCP_API_KEY:-}  # Bearer token required on /mcp (MCP server for AI agents); empty = unauthenticated
-      - ADMIN_API_KEY=${ADMIN_API_KEY:-}  # Bearer token for refresh / populate / delete history; empty = open
+      - ADMIN_API_KEY=${ADMIN_API_KEY:-}  # admin key for the Advanced actions; set once, its hash is kept in MongoDB
 
     # Volume mounts for live access to logs
     volumes:

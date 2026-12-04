@@ -381,8 +381,17 @@
     });
   }
 
-  // ── Admin key (refresh / populate / delete can be locked with ADMIN_API_KEY) ──
+  // ── Advanced: refresh / populate / delete, unlocked by the admin key ─────
+  // The server keeps only a hash of the key (in MongoDB) and checks it on every action. Once
+  // accepted, the key is kept in this browser's local storage until "Lock" or a refusal.
   var ADMIN_KEY_STORE = 'orbitly.adminKey';
+  var advancedToggle = document.getElementById('advanced-toggle');
+  var advancedBody = document.getElementById('advanced-body');
+  var advancedForm = document.getElementById('advanced-unlock');
+  var advancedKey = document.getElementById('advanced-key');
+  var advancedMsg = document.getElementById('advanced-msg');
+  var advancedActions = document.getElementById('advanced-actions');
+  var advancedLock = document.getElementById('advanced-lock');
 
   function readAdminKey() {
     try { return localStorage.getItem(ADMIN_KEY_STORE) || ''; } catch (e) { return ''; }
@@ -392,21 +401,86 @@
     try {
       if (key) localStorage.setItem(ADMIN_KEY_STORE, key);
       else localStorage.removeItem(ADMIN_KEY_STORE);
-    } catch (e) { /* storage blocked: the key is asked for each time */ }
+    } catch (e) { /* storage blocked: the key is asked for each time the menu opens */ }
   }
 
-  // fetch() that sends the saved admin key, and asks for it once if the server says 401.
-  function adminFetch(url, options, retried) {
+  function advancedMessage(key) {
+    if (!advancedMsg) return;
+    advancedMsg.textContent = key ? t(key) : '';
+    advancedMsg.setAttribute('data-i18n', key || '');
+    if (!key) advancedMsg.removeAttribute('data-i18n');
+  }
+
+  /** Show the unlock form, or the actions once a key has been accepted. */
+  function showAdvanced() {
+    if (!advancedForm || !advancedActions) return;
+    var unlocked = !!readAdminKey();
+    advancedForm.hidden = unlocked;
+    advancedActions.hidden = !unlocked;
+    if (advancedToggle) advancedToggle.classList.toggle('unlocked', unlocked);
+  }
+
+  function lockAdvanced(message) {
+    saveAdminKey('');
+    showAdvanced();
+    advancedMessage(message || '');
+  }
+
+  if (advancedToggle && advancedBody) {
+    advancedToggle.addEventListener('click', function () {
+      var open = advancedBody.hidden;
+      advancedBody.hidden = !open;
+      advancedToggle.setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      showAdvanced();
+      if (!readAdminKey()) {
+        fetch('/api/admin/status')
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (status) {
+            var unset = status && status.configured === false;
+            advancedMessage(unset ? 'menu_key_unset' : '');
+            if (advancedKey) advancedKey.disabled = unset;
+            if (!unset && advancedKey) advancedKey.focus();
+          })
+          .catch(function () {});
+      }
+    });
+  }
+
+  if (advancedForm && advancedKey) {
+    advancedForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var key = advancedKey.value.trim();
+      if (!key) { advancedKey.focus(); return; }
+      advancedMessage('');
+      fetch('/api/admin/verify', { method: 'POST', headers: { Authorization: 'Bearer ' + key } })
+        .then(function (res) {
+          if (res.status === 204 || res.ok) {
+            saveAdminKey(key);
+            advancedKey.value = '';
+            showAdvanced();
+          } else {
+            advancedMessage(res.status === 403 ? 'menu_key_unset' : res.status === 429 ? 'menu_key_wait' : 'menu_key_wrong');
+            advancedKey.select();
+          }
+        })
+        .catch(function () { advancedMessage('w_unreachable'); });
+    });
+  }
+
+  if (advancedLock) advancedLock.addEventListener('click', function () { lockAdvanced(''); });
+  showAdvanced();
+
+  // fetch() for the Advanced actions, sending the saved key. A refusal forgets it and locks
+  // the section again.
+  function adminFetch(url, options) {
     var key = readAdminKey();
     var opts = Object.assign({}, options);
     if (key) opts.headers = Object.assign({}, opts.headers, { Authorization: 'Bearer ' + key });
     return fetch(url, opts).then(function (res) {
-      if (res.status !== 401) return res;
-      if (retried) { saveAdminKey(''); return res; }
-      var entered = prompt(t(key ? 'w_admin_key_wrong' : 'w_admin_key_prompt'));
-      if (!entered || !entered.trim()) return res;
-      saveAdminKey(entered.trim());
-      return adminFetch(url, options, true);
+      if (res.status === 401) lockAdvanced('menu_key_wrong');
+      else if (res.status === 403) lockAdvanced('menu_key_unset');
+      return res;
     });
   }
 
@@ -434,7 +508,7 @@
           if (res.status === 429) {
             showToast('⏳ ' + t('w_toast_running'));
             setRefreshPending(false);
-          } else if (res.status === 401) {
+          } else if (res.status === 401 || res.status === 403) {
             showToast('🔒 ' + t('w_admin_denied'));
             setRefreshPending(false);
           } else if (!res.ok) {
@@ -459,7 +533,7 @@
       adminFetch('/api/history', { method: 'DELETE' })
         .then(function (r) {
           if (r.ok) { window.location.reload(); }
-          else { alert(r.status === 401 ? t('w_admin_denied') : t('w_reset_failed', r.status)); resetBtn.disabled = false; }
+          else { alert(r.status === 401 || r.status === 403 ? t('w_admin_denied') : t('w_reset_failed', r.status)); resetBtn.disabled = false; }
         })
         .catch(function () { alert(t('w_unreachable')); resetBtn.disabled = false; });
     });
@@ -484,7 +558,7 @@
           if (r.ok) { window.location.reload(); }
           else {
             alert(r.status === 429 ? t('w_populate_running')
-              : r.status === 401 ? t('w_admin_denied') : t('w_populate_failed', r.status));
+              : r.status === 401 || r.status === 403 ? t('w_admin_denied') : t('w_populate_failed', r.status));
             populateDone();
           }
         })

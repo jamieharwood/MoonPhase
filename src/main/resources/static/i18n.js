@@ -110,7 +110,13 @@
   "m_voyager1HelioDistanceAu": "Sonne → Voyager 1 (AU)",
   "m_voyager2DistanceAu": "Erde → Voyager 2 (AU)",
   "m_voyager2HelioDistanceAu": "Sonne → Voyager 2 (AU)",
+  "menu_advanced": "Erweitert",
   "menu_flybys": "Vorbeiflüge",
+  "menu_key_placeholder": "Admin-Schlüssel",
+  "menu_key_unset": "Auf diesem Server ist kein Admin-Schlüssel eingerichtet.",
+  "menu_key_wait": "Zu viele Versuche. Bitte eine Minute warten.",
+  "menu_key_wrong": "Dieser Schlüssel stimmt nicht.",
+  "menu_lock": "Sperren",
   "menu_notifications": "Benachrichtigungen",
   "menu_planets": "Planeten",
   "menu_planets_hint": "Raketenflüge zu den Planeten und Raumsonden",
@@ -119,6 +125,7 @@
   "menu_sky": "Himmelsereignisse",
   "menu_sky_hint": "Meteorströme und Finsternisse an ihren Tagen",
   "menu_units": "Entfernungseinheiten",
+  "menu_unlock": "Entsperren",
   "mg_earth": "Erde",
   "mg_events": "Kommende Ereignisse",
   "mg_leo": "Erdnähe",
@@ -366,7 +373,13 @@
   "m_voyager1HelioDistanceAu": "Sun → Voyager 1 (AU)",
   "m_voyager2DistanceAu": "Earth → Voyager 2 (AU)",
   "m_voyager2HelioDistanceAu": "Sun → Voyager 2 (AU)",
+  "menu_advanced": "Advanced",
   "menu_flybys": "Flybys",
+  "menu_key_placeholder": "Admin key",
+  "menu_key_unset": "No admin key is set up on this server.",
+  "menu_key_wait": "Too many tries. Wait a minute and try again.",
+  "menu_key_wrong": "That key isn't right.",
+  "menu_lock": "Lock",
   "menu_notifications": "Notifications",
   "menu_planets": "Planets",
   "menu_planets_hint": "Rocket trips to the planets and space probes",
@@ -375,6 +388,7 @@
   "menu_sky": "Sky events",
   "menu_sky_hint": "Meteor showers and eclipses on their days",
   "menu_units": "Distance units",
+  "menu_unlock": "Unlock",
   "mg_earth": "Earth",
   "mg_events": "Upcoming Events",
   "mg_leo": "Near Earth",
@@ -622,7 +636,13 @@
   "m_voyager1HelioDistanceAu": "Sol → Voyager 1 (AU)",
   "m_voyager2DistanceAu": "Tierra → Voyager 2 (AU)",
   "m_voyager2HelioDistanceAu": "Sol → Voyager 2 (AU)",
+  "menu_advanced": "Avanzado",
   "menu_flybys": "Sobrevuelos",
+  "menu_key_placeholder": "Clave de administrador",
+  "menu_key_unset": "Este servidor no tiene clave de administrador.",
+  "menu_key_wait": "Demasiados intentos. Espera un minuto.",
+  "menu_key_wrong": "Esa clave no es correcta.",
+  "menu_lock": "Bloquear",
   "menu_notifications": "Notificaciones",
   "menu_planets": "Planetas",
   "menu_planets_hint": "Viajes del cohete a los planetas y las sondas espaciales",
@@ -631,6 +651,7 @@
   "menu_sky": "Eventos celestes",
   "menu_sky_hint": "Lluvias de meteoros y eclipses en su día",
   "menu_units": "Unidades de distancia",
+  "menu_unlock": "Desbloquear",
   "mg_earth": "Tierra",
   "mg_events": "Próximos eventos",
   "mg_leo": "Cerca de la Tierra",
@@ -879,7 +900,13 @@
   "m_voyager1HelioDistanceAu": "Soleil → Voyager 1 (AU)",
   "m_voyager2DistanceAu": "Terre → Voyager 2 (AU)",
   "m_voyager2HelioDistanceAu": "Soleil → Voyager 2 (AU)",
+  "menu_advanced": "Avancé",
   "menu_flybys": "Survols",
+  "menu_key_placeholder": "Clé d'administration",
+  "menu_key_unset": "Aucune clé d'administration n'est configurée sur ce serveur.",
+  "menu_key_wait": "Trop de tentatives. Patientez une minute.",
+  "menu_key_wrong": "Cette clé n'est pas la bonne.",
+  "menu_lock": "Verrouiller",
   "menu_notifications": "Notifications",
   "menu_planets": "Planètes",
   "menu_planets_hint": "Voyages de la fusée vers les planètes et les sondes spatiales",
@@ -888,6 +915,7 @@
   "menu_sky": "Événements célestes",
   "menu_sky_hint": "Pluies de météores et éclipses le jour venu",
   "menu_units": "Unités de distance",
+  "menu_unlock": "Déverrouiller",
   "mg_earth": "Terre",
   "mg_events": "Événements à venir",
   "mg_leo": "Proche de la Terre",
@@ -1136,7 +1164,13 @@
   "m_voyager1HelioDistanceAu": "Sol → Voyager 1 (AU)",
   "m_voyager2DistanceAu": "Terra → Voyager 2 (AU)",
   "m_voyager2HelioDistanceAu": "Sol → Voyager 2 (AU)",
+  "menu_advanced": "Avançado",
   "menu_flybys": "Sobrevoos",
+  "menu_key_placeholder": "Chave de administrador",
+  "menu_key_unset": "Este servidor não tem chave de administrador.",
+  "menu_key_wait": "Tentativas demais. Aguarde um minuto.",
+  "menu_key_wrong": "Essa chave não está correta.",
+  "menu_lock": "Bloquear",
   "menu_notifications": "Notificações",
   "menu_planets": "Planetas",
   "menu_planets_hint": "Viagens do foguete aos planetas e às sondas espaciais",
@@ -1145,6 +1179,7 @@
   "menu_sky": "Eventos celestes",
   "menu_sky_hint": "Chuvas de meteoros e eclipses no dia",
   "menu_units": "Unidades de distância",
+  "menu_unlock": "Desbloquear",
   "mg_earth": "Terra",
   "mg_events": "Próximos eventos",
   "mg_leo": "Perto da Terra",
@@ -1342,13 +1377,14 @@
     return format(v[cat] || v.other, [n].concat(Array.prototype.slice.call(arguments, 2)));
   }
 
-  /** Fill every [data-i18n], [data-i18n-title], [data-i18n-aria] and [data-i18n-label] under root. */
+  /** Fill every [data-i18n], [data-i18n-title], [data-i18n-aria], [data-i18n-label] and [data-i18n-placeholder] under root. */
   function apply(root) {
     root = root || document;
     root.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     root.querySelectorAll('[data-i18n-title]').forEach(function (el) { el.title = t(el.getAttribute('data-i18n-title')); });
     root.querySelectorAll('[data-i18n-aria]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria'))); });
     root.querySelectorAll('[data-i18n-label]').forEach(function (el) { el.label = t(el.getAttribute('data-i18n-label')); });
+    root.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-i18n-placeholder')); });
     document.documentElement.lang = lang;
   }
 
