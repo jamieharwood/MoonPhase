@@ -677,6 +677,7 @@ header {
 }
 
 .menu-item[hidden] { display: none; }
+a.menu-item { text-decoration: none; }
 .menu-item:hover:not(:disabled) { background: var(--bg-card-hover); }
 
 .menu-item:disabled {
