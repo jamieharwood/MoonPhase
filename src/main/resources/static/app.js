@@ -179,7 +179,7 @@
     document.body.classList.toggle('light-theme', theme === 'light');
     if (themeCurrent) themeCurrent.textContent = t(THEMES[theme].label);
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', THEMES[theme].color);
+    if (meta) meta.setAttribute('content', nightOn() ? '#000000' : THEMES[theme].color);
     if (themeMenu) {
       themeMenu.querySelectorAll('.theme-chip').forEach(function (option) {
         var selected = option.getAttribute('data-theme') === theme;
@@ -190,6 +190,27 @@
   }
 
   applyTheme(localStorage.getItem(THEME_KEY) || document.documentElement.getAttribute('data-theme') || 'dark');
+
+  // ── Night mode: red on black, replacing the theme while it is on (see style.css) ──
+  var NIGHT_KEY = 'orbitly.night';
+  var nightBtn = document.getElementById('night-btn');
+
+  function nightOn() { return document.documentElement.getAttribute('data-night') === 'on'; }
+
+  function applyNight(on) {
+    if (on) document.documentElement.setAttribute('data-night', 'on');
+    else document.documentElement.removeAttribute('data-night');
+    try { localStorage.setItem(NIGHT_KEY, on ? 'on' : 'off'); } catch (e) {}
+    if (nightBtn) nightBtn.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (themeMenu) themeMenu.setAttribute('aria-disabled', on ? 'true' : 'false');
+    applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');   // theme-color and chart
+  }
+
+  if (nightBtn) {
+    nightBtn.setAttribute('aria-checked', nightOn() ? 'true' : 'false');
+    if (themeMenu) themeMenu.setAttribute('aria-disabled', nightOn() ? 'true' : 'false');
+    nightBtn.addEventListener('click', function () { applyNight(!nightOn()); });
+  }
 
   if (themeMenu) {
     themeMenu.addEventListener('click', function (e) {

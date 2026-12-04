@@ -89,6 +89,7 @@ The menu's panel contains:
 | Setting | Description |
 |---|---|
 | **Theme** | Swatches for Classic, Light, Monochrome, Mission Blue, Sky, Neon, Daylight, Indigo, Copper and Gold (the same palettes and names as the Orbitly apps). A theme saved under its earlier name carries over. |
+| **Night mode** | Red on black for stargazing, like the Orbitly apps: no blue or green light, so dark-adapted eyes keep their sensitivity. It replaces the theme while on (the theme comes back when it's off) and covers everything on the page, the animated moon, flybys, emoji and chart included. |
 | **Distance units** | AU / km / mi — switches Solar System and Deep Space distances between Astronomical Units, kilometres and miles. Near-Earth values (Moon, stations, JWST) stay in km, or switch to miles. |
 | **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language. The translations are shared with the Orbitly Android app. |
 | **Flybys** | Switches for the animated moon's extras: **Planets** (the rocket's trips to the planets, Pluto and the space probes; tours and the catch tower carry on), **Satellites** (ISS, Tiangong, Hubble, Starlink and Kuiper passes) and **Sky events** (meteor showers and eclipses on their days). All on by default. |
