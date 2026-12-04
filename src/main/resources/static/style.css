@@ -816,14 +816,6 @@ header {
 
 .lock-btn:hover { color: var(--text-primary); }
 
-.settings-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.76rem;
-  color: var(--text-secondary);
-}
-
 /* ===== Install Button ===== */
 
 /* ===== Theme Toggle Button ===== */
@@ -903,28 +895,6 @@ header {
 .populate-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-/* ===== SSE Status Dot ===== */
-.sse-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: inline-block;
-  flex-shrink: 0;
-}
-
-.sse-dot.connected    { background: var(--accent-green); box-shadow: 0 0 6px var(--accent-green); }
-.sse-dot.disconnected { background: var(--accent-red);   box-shadow: 0 0 6px var(--accent-red); }
-.sse-dot.connecting   {
-  background: var(--accent-amber);
-  box-shadow: 0 0 6px var(--accent-amber);
-  animation: pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50%       { opacity: 0.35; }
 }
 
 /* ===== Card Grid ===== */
@@ -1465,24 +1435,6 @@ html[data-theme="mission"] header .menu-btn:hover {
   background: rgba(255, 255, 255, 0.12);
   box-shadow: none;
   color: #ffffff;
-}
-
-html[data-theme="monochrome"] .sse-dot.connected,
-html[data-theme="mission"] .sse-dot.connected {
-  background: #00c853;
-  box-shadow: 0 0 6px #00c853;
-}
-
-html[data-theme="monochrome"] .sse-dot.disconnected,
-html[data-theme="mission"] .sse-dot.disconnected {
-  background: #ff4444;
-  box-shadow: 0 0 6px #ff4444;
-}
-
-html[data-theme="monochrome"] .sse-dot.connecting,
-html[data-theme="mission"] .sse-dot.connecting {
-  background: #ffaa00;
-  box-shadow: 0 0 6px #ffaa00;
 }
 
 html[data-theme="sky"] header {

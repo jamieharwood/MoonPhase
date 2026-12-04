@@ -77,11 +77,10 @@ The dashboard is **enabled by default** and accessible at `http://localhost:8080
 
 ### Header
 
-The sticky header holds just two things:
+The sticky header holds just the menu:
 
 | Control | Description |
 |---|---|
-| **● Status dot** | Live connection indicator: green = connected, amber = connecting, red = disconnected. |
 | **☰ Menu** | Opens the settings panel (below). Settings apply straight away and leave it open; an action, a click outside or Escape closes it. |
 
 The menu's panel contains:
@@ -96,7 +95,6 @@ The menu's panel contains:
 | **Notifications** | Switch for browser notifications of aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). Shown where the browser supports them; to turn them off again, use the browser's site settings. |
 | **⇩ Install App** | Appears on supported browsers — installs the PWA to the desktop or home screen. |
 | **🔒 Advanced** | **↻ Refresh**, **Populate Past** and **Reset Data**, locked behind the admin key (see `ADMIN_API_KEY` below). Enter the key once to unlock them; the browser remembers it until **Lock** or until the server refuses it. |
-| **Status** | The live connection state, in words. |
 
 Choices are saved to `localStorage`.
 
