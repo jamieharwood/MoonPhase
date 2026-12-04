@@ -249,7 +249,7 @@ Every page load or refresh of the dashboard is recorded and, with the settings b
 | `theme`, `graphic`, `units`, `night`, `installed_app` | `dark`, `animated`, `km`, `false`, `true` | How the dashboard is used. |
 | `path` | `/` | |
 
-IP addresses are never sent to Grafana. Bots (crawlers, uptime monitors, `curl`) are not counted, and nothing is sent from a browser set to *Do Not Track* or *Global Privacy Control*. Each visit is also written to the application log (logger `orbitly.visits`).
+IP addresses are never sent to Grafana. Bots (crawlers, uptime monitors, `curl`) are not counted, and nothing is sent from a browser that sends *Global Privacy Control* (a legally recognised opt-out; Brave and DuckDuckGo send it by default). The older *Do Not Track* signal is not honoured. The page reports to the neutral path `/api/hello` because VPN apps' tracker blocking and ad blockers drop requests to analytics-looking paths. Each visit is also written to the application log (logger `orbitly.visits`).
 
 ### Setting it up
 
@@ -288,7 +288,7 @@ sum by (country, city) (count_over_time({service_name="orbitly"} | json [$__rang
 | `GET` | `/api/history/export?metric=X&limit=N` | Downloads history as a CSV file. `limit` must be 1–10000; omitting it returns the newest 10000 points (the cap), not the whole collection. |
 | `POST` | `/api/history/populate?days=N` | Backfills one snapshot per day for the past N days (`1`–`80000`, default 30), trimmed to 1900-01-01. Runs asynchronously. Returns 400 outside that range and 429 if a populate is already running. Repeated runs upsert by timestamp, so they do not insert duplicate rows. |
 | `DELETE` | `/api/history` | Deletes all stored snapshots. |
-| `POST` | `/api/visit` | Records a page load or refresh for [visitor analytics](#visitor-analytics); the dashboard calls it. Always `204`. |
+| `POST` | `/api/hello` | Records a page load or refresh for [visitor analytics](#visitor-analytics); the dashboard calls it. Always `204`. (`/api/visit`, the old name, is still accepted.) |
 
 ### Health response example
 

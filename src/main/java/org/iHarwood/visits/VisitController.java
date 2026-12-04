@@ -15,9 +15,13 @@ import java.time.Instant;
 import java.util.Map;
 
 /**
- * {@code POST /api/visit}: the dashboard reports each page load or refresh here; the record is
+ * {@code POST /api/hello}: the dashboard reports each page load or refresh here; the record is
  * logged and queued for Grafana Cloud Loki ({@link LokiShipper}). Always answers 204, so a
  * visitor never sees an error from analytics.
+ *
+ * <p>The path is deliberately neutral: tracker blockers (VPN apps' "threat protection", ad
+ * blockers) drop requests to analytics-looking paths such as {@code /api/visit}, which is still
+ * accepted for pages loaded before the rename.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -37,7 +41,7 @@ public class VisitController {
         this.json = json;
     }
 
-    @PostMapping("/api/visit")
+    @PostMapping({"/api/hello", "/api/visit"})
     public ResponseEntity<Void> visit(@RequestBody(required = false) String body, HttpServletRequest request) {
         if (!properties.isEnabled()) return ResponseEntity.noContent().build();
         Map<String, Object> fields = Map.of();
