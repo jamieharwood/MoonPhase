@@ -231,6 +231,49 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 
 ---
 
+## Visitor analytics
+
+Every page load or refresh of the dashboard is recorded and, with the settings below, sent to **Grafana Cloud** (Loki), where the included dashboard charts it.
+
+### What is recorded
+
+| Field | Example | Notes |
+|---|---|---|
+| `time` | `2026-12-04T10:15:30Z` | When the server received it (UTC). |
+| `event` | `load`, `reload`, `back_forward` | A new page load, a refresh, or the browser's back/forward. Also a Loki label. |
+| `visitor` | `3f9c0a1b7d2e4c58` | Anonymous ID for counting unique visitors: a hash of the IP address and browser with a random salt that changes every day and is never stored. No cookies; the same person gets a new ID the next day. |
+| `country`, `region`, `city`, `continent`, `timezone` | `GB`, `England`, `London`, `EU`, `Europe/London` | From Cloudflare (see below). `local` for visits from your own network. |
+| `browser`, `os`, `device` | `Chrome`, `Windows`, `desktop` | From the user agent; the full user agent is not kept. |
+| `referrer` | `google.com` | The referring site only, not the page or search terms. Empty for direct visits. |
+| `language`, `browser_timezone`, `screen`, `viewport` | `en-GB`, `Europe/London`, `1920x1080`, `1280x720` | From the browser. |
+| `theme`, `graphic`, `units`, `night`, `installed_app` | `dark`, `animated`, `km`, `false`, `true` | How the dashboard is used. |
+| `path` | `/` | |
+
+IP addresses are never sent to Grafana. Bots (crawlers, uptime monitors, `curl`) are not counted, and nothing is sent from a browser set to *Do Not Track* or *Global Privacy Control*. Each visit is also written to the application log (logger `orbitly.visits`).
+
+### Setting it up
+
+1. **Grafana Cloud credentials.** In the Grafana Cloud portal, open your stack's **Loki → Details**: note the **URL** (e.g. `https://logs-prod-012.grafana.net`) and the **User** (a number). Create an **access policy token** with the `logs:write` scope. Put them in `.env`:
+   ```
+   GRAFANA_LOKI_URL=https://logs-prod-012.grafana.net
+   GRAFANA_LOKI_USER=123456
+   GRAFANA_LOKI_API_KEY=glc_…
+   ```
+   The app batches visits and pushes them every 10 seconds; if Grafana is unreachable they wait in memory (up to 10,000) and go with the next successful push. Without these settings, visits are only logged.
+2. **Country and city from Cloudflare.** Visitors must reach the site through Cloudflare (the tunnel in `docker-compose.nas.yml`, or a proxied DNS record). Cloudflare adds the country to every request; for the **city, region and time zone**, turn on **Rules → Transform Rules → Managed Transforms → Add visitor location headers** for your domain.
+3. **The dashboard.** In Grafana: **Dashboards → New → Import**, upload [`grafana/orbitly-visitors-dashboard.json`](grafana/orbitly-visitors-dashboard.json) and pick your Grafana Cloud Logs data source. It shows visits, refreshes and unique visitors, visits over time, top countries, cities and referrers, browsers, systems, devices, languages, themes, installed-app use, and the latest visits.
+
+### Querying it yourself (LogQL)
+
+```logql
+# Visits per hour
+sum(count_over_time({service_name="orbitly"} [1h]))
+# Unique visitors today
+count(sum by (visitor) (count_over_time({service_name="orbitly"} | json visitor [1d])))
+# Visits by country and city
+sum by (country, city) (count_over_time({service_name="orbitly"} | json [$__range]))
+```
+
 ## REST API
 
 | Method | Endpoint | Description |
@@ -245,6 +288,7 @@ SPRING_MAIN_WEB-APPLICATION-TYPE=none
 | `GET` | `/api/history/export?metric=X&limit=N` | Downloads history as a CSV file. `limit` must be 1–10000; omitting it returns the newest 10000 points (the cap), not the whole collection. |
 | `POST` | `/api/history/populate?days=N` | Backfills one snapshot per day for the past N days (`1`–`80000`, default 30), trimmed to 1900-01-01. Runs asynchronously. Returns 400 outside that range and 429 if a populate is already running. Repeated runs upsert by timestamp, so they do not insert duplicate rows. |
 | `DELETE` | `/api/history` | Deletes all stored snapshots. |
+| `POST` | `/api/visit` | Records a page load or refresh for [visitor analytics](#visitor-analytics); the dashboard calls it. Always `204`. |
 
 ### Health response example
 
@@ -319,6 +363,8 @@ All configuration is via environment variables (or `application.properties`):
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | MongoDB connection URI, e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
+| `GRAFANA_LOKI_URL` / `GRAFANA_LOKI_USER` / `GRAFANA_LOKI_API_KEY` | _(none)_ | Grafana Cloud Loki URL, user ID and `logs:write` token for [visitor analytics](#visitor-analytics). Without all three, visits are only logged. |
+| `APP_VISITS_ENABLED` | `true` | Set `false` to record no visits at all. |
 | `ADMIN_API_KEY` | _(none)_ | The admin key for the menu's **Advanced** actions (`POST /api/refresh`, `POST /api/history/populate`, `DELETE /api/history`, which need `Authorization: Bearer <key>`). Only a salted PBKDF2 hash of the key is kept, in the MongoDB collection `admin_keys`: set the variable once, start the app so it stores the hash, then remove it. Without MongoDB the variable must stay set. With no key set up, the Advanced actions are refused. At start-up the log shows the key's length and fingerprint (`ADMIN_API_KEY received: 36 characters, fingerprint …`); check it is the key you meant with `printf %s '<key>' \| sha256sum \| cut -c1-8`. |
 | `APP_RATE_LIMIT_ENABLED` | `true` | Set to `false` to turn off the in-app per-client limit on `/api` and `/mcp`. |
 | `APP_RATE_LIMIT_API_CAPACITY` | `120` | Requests allowed per client per window on `/api/**`. A dashboard page is a handful of calls (data, one SSE connection, sky events, history); sky events refresh every 6 hours. |

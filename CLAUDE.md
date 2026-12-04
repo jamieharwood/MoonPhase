@@ -51,6 +51,8 @@ Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`,
 
 8. `HistoryService` — persists snapshots to MongoDB; only active when `app.history.enabled=true`. The `METRIC_EXTRACTORS` map is the single source of truth for which metrics are graphable — add new metrics there only.
 
+9. `visits/` — visitor analytics. `app.js` posts each page load/refresh (not with Do Not Track / GPC) to `POST /api/visit` (`VisitController`, always 204). `VisitRecord` builds the record: time, event (`load`/`reload`/`back_forward`), an anonymous daily-salted visitor ID (`VisitorIds`, salt in memory only), Cloudflare location headers (`CF-IPCountry`, `cf-ipcity`, …), browser/OS/device (`UserAgents`; bots dropped) and sanitised page fields. Never store or send IP addresses or full user agents. `LokiShipper` batches records to Grafana Cloud Loki's push API (stream `{service_name="orbitly", source="web", event=…}`, JSON line) every `app.visits.flush-ms`, keeping them in memory while Loki is down. `grafana/orbitly-visitors-dashboard.json` is the importable dashboard.
+
 ### Calculation modules (`MoonPhaseModule/`)
 
 Each module is a pure-static utility class with two method styles:
@@ -81,6 +83,7 @@ All config can be set via environment variables. Key ones:
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | If set, `/mcp` requires `Authorization: Bearer <key>` |
+| `GRAFANA_LOKI_URL` / `GRAFANA_LOKI_USER` / `GRAFANA_LOKI_API_KEY` | _(none)_ | Grafana Cloud Loki for visitor analytics (`visits/LokiShipper`); without all three, visits are only logged (`orbitly.visits` logger). `APP_VISITS_ENABLED=false` turns recording off |
 | `ADMIN_API_KEY` | _(none)_ | Seeds the admin key for `POST /api/refresh`, `POST /api/history/populate` and `DELETE /api/history` (`Authorization: Bearer <key>`, checked by `security/AdminAuthFilter`). `security/AdminKeyStore` keeps only a salted PBKDF2 hash (`AdminKeyHash`) in MongoDB `admin_keys` (`_id: "admin"`), read on every check; the variable can be removed once stored, and without MongoDB it is hashed in memory. No key anywhere = those actions answer 403. The dashboard's menu unlocks them in its Advanced section (`/api/admin/status`, `/api/admin/verify`) and keeps the key in local storage. Never commit a real key |
 | `APP_RATE_LIMIT_ENABLED` | `true` | Per-client limit on `/api` and `/mcp` (`security/RateLimitFilter`) |
 | `APP_RATE_LIMIT_API_CAPACITY` / `APP_RATE_LIMIT_API_WINDOW_SECONDS` | `120` / `60` | `/api/**` budget. 429 + `Retry-After` when exceeded |

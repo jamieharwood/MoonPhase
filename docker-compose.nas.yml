@@ -17,6 +17,10 @@ services:
       # - LONGITUDE=0.0
       - MCP_API_KEY=${MCP_API_KEY:-}                     # bearer token for /mcp; empty = open
       - ADMIN_API_KEY=${ADMIN_API_KEY:-}  # admin key for the Advanced actions; set once, its hash is kept in MongoDB
+      # Visitor analytics in Grafana Cloud Loki (all three, or visits are only logged)
+      - GRAFANA_LOKI_URL=${GRAFANA_LOKI_URL:-}
+      - GRAFANA_LOKI_USER=${GRAFANA_LOKI_USER:-}
+      - GRAFANA_LOKI_API_KEY=${GRAFANA_LOKI_API_KEY:-}
       # Per-client limit on /api and /mcp. Defaults: api 120/60s, mcp 60/60s. 429 carries Retry-After.
       # - APP_RATE_LIMIT_ENABLED=true
       # - APP_RATE_LIMIT_API_CAPACITY=120
