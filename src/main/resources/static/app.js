@@ -595,23 +595,6 @@
     if (populateLabel) populateLabel.textContent = t('w_populate');
   }
 
-  // ── SSE dot helpers ───────────────────────────────────────────────────────
-  function setDot(state) {
-    var dot = document.getElementById('sse-dot');
-    if (!dot) return;
-    dot.className = 'sse-dot ' + state;
-    var labels = { connected: 'w_sse_connected', disconnected: 'w_sse_disconnected', connecting: 'w_sse_connecting' };
-    dot.setAttribute('data-state', state);
-    dot.title = labels[state] ? t(labels[state]) : state;
-    var menuDot = document.getElementById('menu-status-dot');
-    var menuText = document.getElementById('menu-status-text');
-    if (menuDot) menuDot.className = 'sse-dot ' + state;
-    if (menuText) {
-      menuText.setAttribute('data-i18n', labels[state] || 'w_sse_connecting');
-      menuText.textContent = dot.title;
-    }
-  }
-
   // ── Load initial data (HTTP GET) ──────────────────────────────────────────
   function loadInitialData() {
     fetch('/api/data')
@@ -647,7 +630,6 @@
   }
 
   function connectSSE() {
-    setDot('connecting');
 
     sseSource = new EventSource('/api/events');
 
@@ -674,14 +656,12 @@
     });
 
     sseSource.onopen = function () {
-      setDot('connected');
       console.log('[SSE] Connected.');
     };
 
     sseSource.onerror = function () {
-      setDot('disconnected');
       console.warn('[SSE] Connection lost — browser will auto-reconnect.');
-      // EventSource reconnects automatically; update dot when it reopens
+      // EventSource reconnects automatically
     };
   }
 
@@ -1005,8 +985,6 @@
     if (THEMES[theme]) {
       if (themeCurrent) themeCurrent.textContent = t(THEMES[theme].label);
     }
-    var dot = document.getElementById('sse-dot');
-    if (dot && dot.getAttribute('data-state')) setDot(dot.getAttribute('data-state'));
     if (lastSnapshot) applySnapshot(lastSnapshot);
     renderSkyEvents();
     if (typeof loadHistory === 'function' && metricSelect) loadHistory(metricSelect.value);
