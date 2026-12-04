@@ -1995,10 +1995,12 @@
 
   // ── Visit analytics ───────────────────────────────────────────────────────
   // Report this page load or refresh to the server, which adds the time, an anonymous visitor
-  // ID and the visitor's country and city (from Cloudflare) and sends it to Grafana. No cookies,
-  // and nothing is sent when the browser asks not to be tracked.
+  // ID and the visitor's country and city (from Cloudflare) and sends it to Grafana. No cookies.
+  // Nothing is sent when the browser sends Global Privacy Control (a legally recognised opt-out);
+  // the older Do Not Track signal is not honoured. The neutral path keeps tracker blockers from
+  // dropping it.
   (function reportVisit() {
-    if (navigator.doNotTrack === '1' || window.doNotTrack === '1' || navigator.globalPrivacyControl === true) return;
+    if (navigator.globalPrivacyControl === true) return;
     var nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
     var type = nav ? nav.type : 'navigate';
     var html = document.documentElement;
@@ -2019,7 +2021,7 @@
       standalone: (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true
     };
     try {
-      fetch('/api/visit', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      fetch('/api/hello', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body), keepalive: true }).catch(function () {});
     } catch (e) { /* analytics must never break the page */ }
   })();
