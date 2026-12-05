@@ -4,6 +4,8 @@ Orbitly is a Java Spring Boot application that calculates astronomical data incl
 
 **Try it live: [getorbitly.app](https://getorbitly.app)**
 
+**Support Orbitly:** [GitHub Sponsors](https://github.com/sponsors/jamieharwood) · [Ko-fi](https://ko-fi.com/jamieharwood)
+
 ## Features
 
 The application performs the following calculations on a configurable schedule (default: once a day at 00:00 UTC):
