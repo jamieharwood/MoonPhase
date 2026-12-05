@@ -166,7 +166,7 @@ Requires MongoDB (see Configuration). Controls:
 The chart is a Chart.js line graph, updated automatically via SSE after each calculation cycle. If MongoDB is not configured, the card is hidden.
 
 #### Footer
-Shows the refresh schedule, when the data was last updated, and a "Get it from the Snap Store" badge linking to [snapcraft.io/orbitly](https://snapcraft.io/orbitly), the Orbitly desktop app (the dark badge on dark themes, the light one on Light, Mission Blue and Daylight).
+Shows the refresh schedule, when the data was last updated, a quiet "Support Orbitly on Ko-fi" link (opens in a new tab), and a "Get it from the Snap Store" badge linking to [snapcraft.io/orbitly](https://snapcraft.io/orbitly), the Orbitly desktop app (the dark badge on dark themes, the light one on Light, Mission Blue and Daylight). The Ko-fi link sits with the badge.
 
 ---
 
