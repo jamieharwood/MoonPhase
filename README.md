@@ -93,8 +93,9 @@ The menu's panel contains:
 | **Language** | English, German, Spanish, French or Portuguese. Defaults to the browser language. The translations are shared with the Orbitly Android app. |
 | **Flybys** | Switches for the animated moon's extras: **Planets** (the rocket's trips to the planets, Pluto and the space probes; tours and the catch tower carry on), **Satellites** (ISS, Tiangong, Hubble, Starlink and Kuiper passes) and **Sky events** (meteor showers and eclipses on their days). All on by default. |
 | **Notifications** | Switch for browser notifications of aurora storms and full moon events (see [Browser Notifications](#browser-notifications)). Shown where the browser supports them; to turn them off again, use the browser's site settings. |
-| **✉ Send feedback** | Opens an email to feedback@greenlarma.com in the visitor's mail app, with the subject "Orbitly feedback". |
 | **⇩ Install App** | Appears on supported browsers — installs the PWA to the desktop or home screen. |
+| **☕ Support Orbitly on Ko-fi** | Opens Orbitly's [Ko-fi page](https://ko-fi.com/F1F24JHIW) in a new tab. |
+| **✉ Send feedback** | Opens an email to feedback@greenlarma.com in the visitor's mail app, with the subject "Orbitly feedback". |
 | **🔒 Advanced** | **↻ Refresh**, **Populate Past** and **Reset Data**, locked behind the admin key (see `ADMIN_API_KEY` below). Enter the key once to unlock them; the browser remembers it until **Lock** or until the server refuses it. |
 
 Choices are saved to `localStorage`.
@@ -166,7 +167,7 @@ Requires MongoDB (see Configuration). Controls:
 The chart is a Chart.js line graph, updated automatically via SSE after each calculation cycle. If MongoDB is not configured, the card is hidden.
 
 #### Footer
-Shows the refresh schedule, when the data was last updated, a quiet "Support Orbitly on Ko-fi" link (opens in a new tab), and a "Get it from the Snap Store" badge linking to [snapcraft.io/orbitly](https://snapcraft.io/orbitly), the Orbitly desktop app (the dark badge on dark themes, the light one on Light, Mission Blue and Daylight). The Ko-fi link sits with the badge.
+Shows the refresh schedule, when the data was last updated, a Ko-fi "Buy Me a Coffee" badge (opens [ko-fi.com/F1F24JHIW](https://ko-fi.com/F1F24JHIW) in a new tab), and a "Get it from the Snap Store" badge linking to [snapcraft.io/orbitly](https://snapcraft.io/orbitly), the Orbitly desktop app (the dark badge on dark themes, the light one on Light, Mission Blue and Daylight). The two badges sit together.
 
 ---
 
