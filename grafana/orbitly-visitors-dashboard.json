@@ -23,7 +23,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "time": {
     "from": "now-7d",
     "to": "now"
@@ -277,7 +277,9 @@
         },
         "overrides": []
       },
-      "interval": "1d"
+      "interval": "1d",
+      "timeFrom": "30d",
+      "description": "One bar per completed UTC day (today's appears after midnight UTC; the Unique visitors total above includes today). Visitor IDs change daily, by design."
     },
     {
       "id": 7,
@@ -300,8 +302,8 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(20, sum by (country) (count_over_time({service_name=\"orbitly\"} | json country [$__range])))",
-          "queryType": "instant",
+          "expr": "sum by (country) (count_over_time({service_name=\"orbitly\"} | json country [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{country}}"
         }
       ],
@@ -311,7 +313,7 @@
         "showUnfilled": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         }
@@ -342,8 +344,8 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(20, sum by (city, country) (count_over_time({service_name=\"orbitly\"} | json city, country | city != \"\" [$__range])))",
-          "queryType": "instant",
+          "expr": "sum by (city, country) (count_over_time({service_name=\"orbitly\"} | json city, country | city != \"\" [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{city}}, {{country}}"
         }
       ],
@@ -353,7 +355,7 @@
         "showUnfilled": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         }
@@ -384,8 +386,8 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "topk(15, sum by (referrer) (count_over_time({service_name=\"orbitly\"} | json referrer | referrer != \"\" [$__range])))",
-          "queryType": "instant",
+          "expr": "sum by (referrer) (count_over_time({service_name=\"orbitly\"} | json referrer | referrer != \"\" [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{referrer}}"
         }
       ],
@@ -395,7 +397,7 @@
         "showUnfilled": true,
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         }
@@ -426,15 +428,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (browser) (count_over_time({service_name=\"orbitly\"} | json browser [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (browser) (count_over_time({service_name=\"orbitly\"} | json browser [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{browser}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -474,15 +476,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (os) (count_over_time({service_name=\"orbitly\"} | json os [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (os) (count_over_time({service_name=\"orbitly\"} | json os [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{os}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -522,15 +524,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (device) (count_over_time({service_name=\"orbitly\"} | json device [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (device) (count_over_time({service_name=\"orbitly\"} | json device [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{device}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -570,15 +572,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (theme) (count_over_time({service_name=\"orbitly\"} | json theme [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (theme) (count_over_time({service_name=\"orbitly\"} | json theme [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{theme}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -618,15 +620,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (language) (count_over_time({service_name=\"orbitly\"} | json language [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (language) (count_over_time({service_name=\"orbitly\"} | json language [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{language}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -666,15 +668,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (graphic) (count_over_time({service_name=\"orbitly\"} | json graphic [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (graphic) (count_over_time({service_name=\"orbitly\"} | json graphic [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{graphic}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -714,15 +716,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (installed_app) (count_over_time({service_name=\"orbitly\"} | json installed_app [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (installed_app) (count_over_time({service_name=\"orbitly\"} | json installed_app [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{installed_app}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
@@ -762,15 +764,15 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (night) (count_over_time({service_name=\"orbitly\"} | json night [$__range]))",
-          "queryType": "instant",
+          "expr": "sum by (night) (count_over_time({service_name=\"orbitly\"} | json night [$__interval]))",
+          "queryType": "range",
           "legendFormat": "{{night}}"
         }
       ],
       "options": {
         "reduceOptions": {
           "calcs": [
-            "lastNotNull"
+            "sum"
           ],
           "values": false
         },
