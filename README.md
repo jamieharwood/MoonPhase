@@ -2,6 +2,8 @@
 
 Orbitly is a Java Spring Boot application that calculates astronomical data including moon phases, planetary distances, light travel times, and solstice timings. It runs as a scheduled background task, pushes updates to an [Awtrix](https://awtrixdocs.blueforcer.de/) device, and optionally serves a live web dashboard accessible in any browser.
 
+**Try it live: [getorbitly.app](https://getorbitly.app)**
+
 ## Features
 
 The application performs the following calculations on a configurable schedule (default: once a day at 00:00 UTC):
@@ -67,7 +69,7 @@ Calculations are checked against [JPL Horizons](https://ssd.jpl.nasa.gov/horizon
 
 ## Web Dashboard
 
-Orbitly includes an optional live web dashboard that displays all computed metrics in a browser, updated in real time via Server-Sent Events (SSE) whenever the scheduled calculation cycle completes.
+Orbitly includes an optional live web dashboard that displays all computed metrics in a browser, updated in real time via Server-Sent Events (SSE) whenever the scheduled calculation cycle completes. The public instance runs at [https://getorbitly.app](https://getorbitly.app).
 
 ![Orbitly Dashboard](dashboard.png)
 
