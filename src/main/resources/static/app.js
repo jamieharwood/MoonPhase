@@ -1378,10 +1378,11 @@
     setText('moon-next-new', fmtMoonDate(data.nextNewMoon, (1 - phase) * SYNODIC_DAYS));
   }
 
+  // Animated is the default. The choice is saved only when the visitor picks one,
+  // so a visitor who never chose follows the default.
   function applyGraphic(mode) {
-    if (mode !== 'animated') mode = 'ascii';
+    if (mode !== 'ascii') mode = 'animated';
     document.documentElement.setAttribute('data-moon-graphic', mode);
-    try { localStorage.setItem(GRAPHIC_KEY, mode); } catch (e) {}
     document.querySelectorAll('.graphic-btn').forEach(function (btn) {
       btn.setAttribute('aria-pressed', btn.getAttribute('data-graphic') === mode ? 'true' : 'false');
     });
@@ -1390,10 +1391,11 @@
     if (asciiEl) asciiEl.setAttribute('aria-hidden', mode === 'animated' ? 'true' : 'false');
   }
 
-  applyGraphic(document.documentElement.getAttribute('data-moon-graphic') || 'ascii');
+  applyGraphic(document.documentElement.getAttribute('data-moon-graphic') || 'animated');
   document.querySelectorAll('.graphic-btn').forEach(function (btn) {
     btn.addEventListener('click', function () {
       applyGraphic(btn.getAttribute('data-graphic'));
+      try { localStorage.setItem(GRAPHIC_KEY, document.documentElement.getAttribute('data-moon-graphic')); } catch (e) {}
     });
   });
 

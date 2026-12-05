@@ -23,8 +23,14 @@
         if (['dark', 'light', 'monochrome', 'mission', 'sky', 'neon', 'daylight', 'indigo', 'copper', 'gold'].indexOf(t) === -1) t = 'dark';
         document.documentElement.setAttribute('data-theme', t);
         if (localStorage.getItem('orbitly.night') === 'on') document.documentElement.setAttribute('data-night', 'on');
-        var g = localStorage.getItem('moonphase-graphic') || 'ascii';
-        if (g !== 'animated') g = 'ascii';
+        // Until Animated became the default, every page load saved the graphic, so a saved
+        // 'ascii' was usually never chosen. Clear it once; choices made from now on stay.
+        if (!localStorage.getItem('moonphase-graphic-default')) {
+          localStorage.removeItem('moonphase-graphic');
+          localStorage.setItem('moonphase-graphic-default', 'animated');
+        }
+        var g = localStorage.getItem('moonphase-graphic') || 'animated';
+        if (g !== 'ascii') g = 'animated';
         document.documentElement.setAttribute('data-moon-graphic', g);
       } catch (e) {}
     })();
@@ -156,8 +162,8 @@
       <div class="moon-card-head">
         <h2 data-i18n="card_moon">&#127769; Moon Phase</h2>
         <div class="moon-graphic-switch" role="group" data-i18n-aria="w_moon_graphic" aria-label="Moon graphic">
-          <button type="button" class="graphic-btn" data-graphic="ascii" aria-pressed="true">ASCII</button>
-          <button type="button" class="graphic-btn" data-graphic="animated" aria-pressed="false" data-i18n="w_animated">Animated</button>
+          <button type="button" class="graphic-btn" data-graphic="ascii" aria-pressed="false">ASCII</button>
+          <button type="button" class="graphic-btn" data-graphic="animated" aria-pressed="true" data-i18n="w_animated">Animated</button>
         </div>
       </div>
       <div class="moon-hero">
@@ -393,6 +399,6 @@
   <script src="i18n.js?v=9"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=23"></script>
 </body>
 </html>
