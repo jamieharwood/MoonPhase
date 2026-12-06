@@ -23,7 +23,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "time": {
     "from": "now-7d",
     "to": "now"
@@ -792,6 +792,49 @@
       }
     },
     {
+      "id": 19,
+      "type": "bargauge",
+      "title": "Sites",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (host) (count_over_time({service_name=\"orbitly\"} | json host | host != \"\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Which address visitors came in on (visits recorded before the host field was added are left out)."
+    },
+    {
       "id": 18,
       "type": "logs",
       "title": "Latest visits",
@@ -801,7 +844,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 43,
         "w": 24,
         "h": 12
       },
@@ -812,7 +855,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "{service_name=\"orbitly\"} | json | line_format \"{{.event}}  {{.country}} {{.city}}  ·  {{.browser}} on {{.os}} ({{.device}})  ·  {{.screen}}  ·  {{.referrer}}\"",
+          "expr": "{service_name=\"orbitly\"} | json | line_format \"{{.host}}  {{.event}}  {{.country}} {{.city}}  ·  {{.browser}} on {{.os}} ({{.device}})  ·  {{.screen}}  ·  {{.referrer}}\"",
           "queryType": "range"
         }
       ],
