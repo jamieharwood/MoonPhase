@@ -251,6 +251,7 @@ Every page load or refresh of the dashboard is recorded and, with the settings b
 | `visitor` | `3f9c0a1b7d2e4c58` | Anonymous ID for counting unique visitors: a hash of the IP address and browser with a random salt that changes every day and is never stored. No cookies; the same person gets a new ID the next day. |
 | `country`, `region`, `city`, `continent`, `timezone` | `GB`, `England`, `London`, `EU`, `Europe/London` | From Cloudflare (see below). `local` for visits from your own network. |
 | `browser`, `os`, `device` | `Chrome`, `Windows`, `desktop` | From the user agent; the full user agent is not kept. |
+| `host` | `getorbitly.app` | The address the dashboard was opened on (lower case, no port or `www.`), so visits to different domains can be told apart. |
 | `referrer` | `google.com` | The referring site only, not the page or search terms. Empty for direct visits. |
 | `language`, `browser_timezone`, `screen`, `viewport` | `en-GB`, `Europe/London`, `1920x1080`, `1280x720` | From the browser. |
 | `theme`, `graphic`, `units`, `night`, `installed_app` | `dark`, `animated`, `km`, `false`, `true` | How the dashboard is used. |
@@ -268,7 +269,7 @@ IP addresses are never sent to Grafana. Bots (crawlers, uptime monitors, `curl`)
    ```
    The app batches visits and pushes them every 10 seconds; if Grafana is unreachable they wait in memory (up to 10,000) and go with the next successful push. Without these settings, visits are only logged.
 2. **Country and city from Cloudflare.** Visitors must reach the site through Cloudflare (the tunnel in `docker-compose.nas.yml`, or a proxied DNS record). Cloudflare adds the country to every request; for the **city, region and time zone**, turn on **Rules → Transform Rules → Managed Transforms → Add visitor location headers** for your domain.
-3. **The dashboard.** In Grafana: **Dashboards → New → Import**, upload [`grafana/orbitly-visitors-dashboard.json`](grafana/orbitly-visitors-dashboard.json) and pick your Grafana Cloud Logs data source. It shows visits, refreshes and unique visitors, visits over time, top countries, cities and referrers, browsers, systems, devices, languages, themes, installed-app use, and the latest visits.
+3. **The dashboard.** In Grafana: **Dashboards → New → Import**, upload [`grafana/orbitly-visitors-dashboard.json`](grafana/orbitly-visitors-dashboard.json) and pick your Grafana Cloud Logs data source. It shows visits, refreshes and unique visitors, visits over time, top countries, cities and referrers, which site (host) visitors used, browsers, systems, devices, languages, themes, installed-app use, and the latest visits.
 
 ### Querying it yourself (LogQL)
 
