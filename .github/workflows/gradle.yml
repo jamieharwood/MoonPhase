@@ -42,6 +42,9 @@ jobs:
     - name: Dashboard card controls
       run: node --test src/test/js/cards.test.mjs
 
+    - name: Solar system orrery
+      run: node --test src/test/js/orrery.test.mjs
+
     - name: Dashboard card layout
       run: node --test src/test/js/layout.test.mjs
 
