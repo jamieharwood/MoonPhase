@@ -3,8 +3,11 @@ package org.iHarwood.config;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
+
+import java.time.Duration;
 
 /**
  * Typed application configuration bound from {@code app.*} / {@code awtrix.*} properties.
@@ -28,6 +31,9 @@ public class AppProperties {
     private double longitude = 0.0;
 
     private final History history = new History();
+
+    /** NOAA space-weather feeds. Independent of {@link History}. */
+    private final Feeds feeds = new Feeds();
 
     public String getCron() {
         return cron;
@@ -57,6 +63,10 @@ public class AppProperties {
         return history;
     }
 
+    public Feeds getFeeds() {
+        return feeds;
+    }
+
     public static class History {
         private boolean enabled = false;
         /** Days of history to keep; 0 = unlimited. */
@@ -76,6 +86,70 @@ public class AppProperties {
 
         public void setRetentionDays(int retentionDays) {
             this.retentionDays = retentionDays;
+        }
+    }
+
+    /**
+     * In-memory NOAA feeds behind {@code /api/space-weather} and {@code /api/aurora/oval}.
+     * Turning history off does not turn these off. Durations use Spring's style ({@code 10m}, {@code 6h}).
+     */
+    public static class Feeds {
+        private boolean enabled = true;
+
+        /** How long {@code /api/space-weather} is fresh before a background refresh. */
+        @NotNull
+        private Duration spaceWeatherTtl = Duration.ofMinutes(10);
+
+        /** How long a failed refresh may keep serving the previous space-weather payload. */
+        @NotNull
+        private Duration spaceWeatherStale = Duration.ofHours(6);
+
+        /** How long {@code /api/aurora/oval} is fresh before a background refresh. */
+        @NotNull
+        private Duration auroraOvalTtl = Duration.ofMinutes(30);
+
+        /** How long a failed refresh may keep serving the previous aurora oval. */
+        @NotNull
+        private Duration auroraOvalStale = Duration.ofHours(6);
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public Duration getSpaceWeatherTtl() {
+            return spaceWeatherTtl;
+        }
+
+        public void setSpaceWeatherTtl(Duration spaceWeatherTtl) {
+            this.spaceWeatherTtl = spaceWeatherTtl;
+        }
+
+        public Duration getSpaceWeatherStale() {
+            return spaceWeatherStale;
+        }
+
+        public void setSpaceWeatherStale(Duration spaceWeatherStale) {
+            this.spaceWeatherStale = spaceWeatherStale;
+        }
+
+        public Duration getAuroraOvalTtl() {
+            return auroraOvalTtl;
+        }
+
+        public void setAuroraOvalTtl(Duration auroraOvalTtl) {
+            this.auroraOvalTtl = auroraOvalTtl;
+        }
+
+        public Duration getAuroraOvalStale() {
+            return auroraOvalStale;
+        }
+
+        public void setAuroraOvalStale(Duration auroraOvalStale) {
+            this.auroraOvalStale = auroraOvalStale;
         }
     }
 }

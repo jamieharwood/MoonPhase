@@ -366,6 +366,7 @@
     // Flash all cards
     ['card-moon', 'card-solar', 'card-earth', 'card-near', 'card-deep', 'card-events']
       .forEach(flashCard);
+    document.dispatchEvent(new CustomEvent('orbitly:snapshot', { detail: data }));
 
   }
 
@@ -990,6 +991,7 @@
     if (lastSnapshot) applySnapshot(lastSnapshot);
     renderSkyEvents();
     if (typeof loadHistory === 'function' && metricSelect) loadHistory(metricSelect.value);
+    document.dispatchEvent(new CustomEvent('orbitly:translated'));
   }
 
   var langSelect = document.getElementById('lang-select');
@@ -1147,16 +1149,17 @@
   }
 
   /**
-   * Ask our cached NOAA forecast. When NOAA is reachable, it decides: a quiet
-   * forecast does not fall back to the stale midnight Kp. When it is not, the
-   * snapshot Kp still alerts, once per UTC day.
+   * Ask the shared NOAA feed. A quiet forecast does not fall back to the midnight Kp.
+   * When the feed is missing, the snapshot Kp still alerts, once per UTC day.
+   * The alert is the tested G1+ window inside the feed payload, not a second endpoint.
    */
   function checkSpaceWeather(snapshotKp) {
     if (!notificationsEnabled || !notifySupported || Notification.permission !== 'granted') return;
     if (stormFetch) return;
     stormFetch = fetch('/api/space-weather', { headers: { 'Accept': 'application/json' } })
       .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (wx) {
+      .then(function (body) {
+        var wx = body && body.data && body.data.alert;
         if (wx && wx.available) {
           if (wx.storm && wx.windowStart) notifyStorm(wx.kp, wx.windowStart);
           return;

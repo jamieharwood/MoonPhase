@@ -21,6 +21,12 @@ services:
       # MongoDB historical data
       - APP_HISTORY_ENABLED=true
       - SPRING_DATA_MONGODB_URI=mongodb://moonphase-mongo:27017/moonphase
+      # NOAA space-weather strip. In memory only; history can stay off.
+      - FEEDS_ENABLED=${FEEDS_ENABLED:-true}
+      - FEEDS_SPACE_WEATHER_TTL=${FEEDS_SPACE_WEATHER_TTL:-10m}
+      - FEEDS_SPACE_WEATHER_STALE=${FEEDS_SPACE_WEATHER_STALE:-6h}
+      - FEEDS_AURORA_OVAL_TTL=${FEEDS_AURORA_OVAL_TTL:-30m}
+      - FEEDS_AURORA_OVAL_STALE=${FEEDS_AURORA_OVAL_STALE:-6h}
 
     ports:
       - "8081:8081"

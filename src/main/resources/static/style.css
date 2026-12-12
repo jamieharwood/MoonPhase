@@ -1679,3 +1679,144 @@ html[data-night="on"] .night-filter-red {
 html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
 
 .night-row { padding-top: 2px; }
+
+/* ===== Aurora and space weather ===== */
+.data-table td.swx-cell {
+  white-space: normal;
+  padding-top: 0.75rem;
+  color: var(--text-primary);
+}
+
+.swx-head,
+.swx-kp,
+.swx-axis,
+.swx-wind {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.swx-head { margin-bottom: 0.35rem; }
+
+.swx-kp,
+.swx-head { flex-wrap: wrap; }
+
+.swx-updated,
+.swx-attr,
+.swx-chance,
+.swx-wind-note,
+.swx-axis {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.swx-updated {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.swx-kp {
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+
+.swx-kp .val {
+  color: var(--text-primary);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.swx-g {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  text-align: right;
+}
+
+.swx-bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 52px;
+  border-bottom: 1px solid var(--border);
+}
+
+.swx-slot {
+  flex: 1 1 0;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.swx-bar {
+  display: block;
+  width: 100%;
+  background: var(--text-secondary);
+  opacity: 0.55;
+}
+
+.swx-bar[data-level="active"] {
+  background: var(--accent-amber);
+  opacity: 0.9;
+}
+
+.swx-bar[data-level="g1"] { background: var(--accent-red); opacity: 0.5; }
+.swx-bar[data-level="g2"] { background: var(--accent-red); opacity: 0.65; }
+.swx-bar[data-level="g3"] { background: var(--accent-red); opacity: 0.8; }
+.swx-bar[data-level="g4"] { background: var(--accent-red); opacity: 0.9; }
+.swx-bar[data-level="g5"] { background: var(--accent-red); opacity: 1; }
+
+.swx-bar[data-kind="estimated"],
+.swx-bar[data-kind="predicted"] {
+  outline: 1px dashed var(--text-secondary);
+  outline-offset: -1px;
+}
+
+.swx-now {
+  position: absolute;
+  top: 0;
+  bottom: -3px;
+  width: 1px;
+  background: var(--text-glow);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.swx-axis { margin-top: 0.2rem; }
+
+.swx-wind {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 0.35rem 0.9rem;
+  margin-top: 0.55rem;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.swx-wind b {
+  color: var(--text-primary);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.swx-wind-note { letter-spacing: 0.03em; }
+
+.swx-chance,
+.swx-attr {
+  margin: 0.4rem 0 0;
+}
+
+.swx.is-delayed .swx-bars { opacity: 0.4; }
+
+@media (prefers-reduced-motion: reduce) {
+  .swx-bar,
+  .swx-now,
+  .swx { transition: none; animation: none; }
+}
+
+@media (max-width: 480px) {
+  .swx-bars { gap: 1px; height: 44px; }
+  .swx-wind { gap: 0.25rem 0.7rem; }
+}

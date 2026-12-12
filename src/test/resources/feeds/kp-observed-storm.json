@@ -1,0 +1,128 @@
+[
+  {
+    "time_tag": "2026-05-09T00:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T03:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T06:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T09:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T12:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T15:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T18:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-09T21:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T00:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T03:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T06:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T09:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T12:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T15:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T18:00:00",
+    "Kp": 6.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-10T21:00:00",
+    "Kp": 8.67,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-11T00:00:00",
+    "Kp": 7.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-11T03:00:00",
+    "Kp": 5.0,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-11T06:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-11T09:00:00",
+    "Kp": 2.33,
+    "a_running": 12,
+    "station_count": 8
+  },
+  {
+    "time_tag": "2026-05-11T12:00:00",
+    "Kp": 4.67,
+    "a_running": 12,
+    "station_count": 8
+  }
+]

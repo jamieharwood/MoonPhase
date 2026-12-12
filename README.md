@@ -367,6 +367,9 @@ All configuration is via environment variables (or `application.properties`):
 | `SPRING_MAIN_WEB-APPLICATION-TYPE` | `servlet` | Set to `none` to disable the web dashboard |
 | `APP_HISTORY_ENABLED` | `false` | Set to `true` to enable MongoDB history storage |
 | `APP_HISTORY_RETENTION_DAYS` | `0` | Days of history to retain (0 = keep all). Older snapshots are purged nightly at 03:00 UTC. |
+| `FEEDS_ENABLED` | `true` | NOAA space-weather strip (`GET /api/space-weather`, `GET /api/aurora/oval`). In memory only, so it works with history turned off. Set `false` to remove the routes. |
+| `FEEDS_SPACE_WEATHER_TTL` / `FEEDS_SPACE_WEATHER_STALE` | `10m` / `6h` | How long the Kp, G-scale and solar-wind feed stays fresh, and how long a failed refresh may keep serving the previous payload. |
+| `FEEDS_AURORA_OVAL_TTL` / `FEEDS_AURORA_OVAL_STALE` | `30m` / `6h` | Same, for the downsampled Ovation aurora oval. |
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | MongoDB connection URI, e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
