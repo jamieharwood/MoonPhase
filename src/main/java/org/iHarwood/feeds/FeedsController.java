@@ -12,13 +12,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * Read-only JSON for the dashboard's space-weather strip, solar activity card, and upcoming
- * launches. The envelope is the same for every feed: {@code data}, {@code fetchedAt},
- * {@code stale}, {@code attribution}. These routes are not part of the snapshot, history, or MCP APIs.
+ * Read-only JSON for the dashboard's space-weather strip, solar activity card, upcoming
+ * launches, station elements, close approaches, and bright comets. The envelope is the same
+ * for every feed: {@code data}, {@code fetchedAt}, {@code stale}, {@code attribution}. These
+ * routes are not part of the snapshot, history, or MCP APIs.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -29,22 +31,37 @@ public class FeedsController {
     static final String LAUNCH_ATTRIBUTION = "Launch data by The Space Devs";
     static final String SOLAR_ATTRIBUTION = "Solar data by NOAA SWPC";
     static final String SOLAR_ATTRIBUTION_DONKI = "Solar data by NOAA SWPC & NASA DONKI";
+    static final String SATELLITE_ATTRIBUTION = "Orbital elements by CelesTrak";
+    static final String ASTEROID_ATTRIBUTION = "Close-approach data by NASA/JPL CNEOS";
+    static final String COMET_ATTRIBUTION = "Comet observations by COBS";
 
     /** {@code GET /api/launches} when {@code limit} is omitted. */
     static final int LAUNCH_LIMIT_DEFAULT = 8;
     static final int LAUNCH_LIMIT_MIN = 1;
     static final int LAUNCH_LIMIT_MAX = 10;
 
+    /** {@code GET /api/asteroids} when {@code max} is omitted, and the clamp around that default. */
+    static final int ASTEROID_MAX_DEFAULT = 8;
+    static final int ASTEROID_MAX_MIN = 1;
+    static final int ASTEROID_MAX_MAX = 20;
+
     private final SpaceWeatherFeed feed;
     private final LaunchesFeed launches;
     private final SolarActivityFeed solar;
+    private final SatelliteElementsFeed satellites;
+    private final AsteroidsFeed asteroids;
+    private final CometsFeed comets;
     private final AppProperties.Feeds feeds;
 
     public FeedsController(SpaceWeatherFeed feed, LaunchesFeed launches, SolarActivityFeed solar,
+                           SatelliteElementsFeed satellites, AsteroidsFeed asteroids, CometsFeed comets,
                            AppProperties properties) {
         this.feed = feed;
         this.launches = launches;
         this.solar = solar;
+        this.satellites = satellites;
+        this.asteroids = asteroids;
+        this.comets = comets;
         this.feeds = properties.getFeeds();
     }
 
@@ -89,12 +106,61 @@ public class FeedsController {
                 feeds.getLaunchesTtl(), LAUNCH_ATTRIBUTION);
     }
 
+    /**
+     * Elements for the allow-listed stations. {@code ids} defaults to ISS, Tiangong and Hubble.
+     * A catalog number outside that list is rejected and is never fetched.
+     */
+    @GetMapping(value = "/api/satellites/elements", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> satelliteElements(
+            @RequestParam(value = "ids", required = false) String ids) {
+        final List<Integer> wanted;
+        try {
+            wanted = SatelliteElementsFeed.parseIds(ids);
+        } catch (IllegalArgumentException rejected) {
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).build();
+        }
+        Optional<FeedCache.Snapshot<SatelliteElements>> snapshot = satellites.elements();
+        if (snapshot.isEmpty()) {
+            return ResponseEntity.status(503).cacheControl(CacheControl.noStore()).build();
+        }
+        FeedCache.Snapshot<SatelliteElements> value = snapshot.get();
+        SatelliteElements selected = value.value().select(wanted);
+        if (selected.satellites().isEmpty()) {
+            return ResponseEntity.status(503).cacheControl(CacheControl.noStore()).build();
+        }
+        return envelope(Optional.of(new FeedCache.Snapshot<>(selected, value.fetchedAt(), value.stale())),
+                feeds.getSatelliteElementsTtl(), SATELLITE_ATTRIBUTION);
+    }
+
+    /**
+     * Upcoming close approaches. {@code max} defaults to 8 and is clamped to 1–20.
+     * Approaches that have already passed are left out of {@code data}.
+     */
+    @GetMapping(value = "/api/asteroids", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> asteroids(@RequestParam(value = "max", required = false) Integer max) {
+        return envelope(asteroids.approaches(clampAsteroidMax(max)), feeds.getAsteroidsTtl(), ASTEROID_ATTRIBUTION);
+    }
+
+    /** Active comets at or brighter than {@code app.feeds.comets.max-mag}, brightest first. */
+    @GetMapping(value = "/api/comets", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> comets() {
+        return envelope(comets.bright(), feeds.getCometsTtl(), COMET_ATTRIBUTION);
+    }
+
     /** Missing, tiny, and oversized limits become a value in {@code 1..10}. */
     static int clampLaunchLimit(Integer limit) {
         if (limit == null || limit < LAUNCH_LIMIT_MIN) {
             return limit == null ? LAUNCH_LIMIT_DEFAULT : LAUNCH_LIMIT_MIN;
         }
         return Math.min(limit, LAUNCH_LIMIT_MAX);
+    }
+
+    /** Missing, tiny, and oversized counts become a value in {@code 1..20}. */
+    static int clampAsteroidMax(Integer max) {
+        if (max == null || max < ASTEROID_MAX_MIN) {
+            return max == null ? ASTEROID_MAX_DEFAULT : ASTEROID_MAX_MIN;
+        }
+        return Math.min(max, ASTEROID_MAX_MAX);
     }
 
     private static <T> ResponseEntity<Map<String, Object>> envelope(Optional<FeedCache.Snapshot<T>> snapshot, Duration ttl,
