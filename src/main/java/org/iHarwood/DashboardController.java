@@ -72,6 +72,7 @@ public class DashboardController {
         }
         return ResponseEntity.ok(snapshot);
     }
+
     /**
      * Manual refresh — rate-limited to one concurrent execution.
      * Returns 429 if a refresh is already in progress.

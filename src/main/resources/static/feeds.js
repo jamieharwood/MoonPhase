@@ -8,7 +8,7 @@
   var MAX_BACKOFF_MS = 2 * 60 * 60 * 1000;
   var MIN_RETRY_MS = 30 * 1000;
   var DELAY_MS = 3 * 60 * 60 * 1000;
-  var LOCATION_KEY = 'orbitly-location';
+  var LOCATION_EVENT = 'orbitly:location-changed';
 
   function tr(key) {
     if (!window.I18n) return key;
@@ -143,8 +143,6 @@
     return 'observed';
   }
 
-  var locationOverride = null;
-
   function normalizeLocation(raw) {
     if (!raw || typeof raw !== 'object') return null;
     var lat = raw.latitude != null ? raw.latitude : raw.lat;
@@ -160,9 +158,12 @@
   }
 
   function readLocation() {
-    if (locationOverride) return normalizeLocation(locationOverride);
+    if (window.OrbitlyLocation && typeof OrbitlyLocation.get === 'function') {
+      var saved = OrbitlyLocation.get();
+      return saved ? { lat: saved.lat, lon: saved.lon } : null;
+    }
     try {
-      var raw = localStorage.getItem(LOCATION_KEY);
+      var raw = localStorage.getItem('orbitly.location');
       if (!raw) return null;
       return normalizeLocation(JSON.parse(raw));
     } catch (e) {
@@ -334,15 +335,10 @@
     if (!document.getElementById('space-weather')) return;
     poll('/api/space-weather', { onData: onWeather, onError: onWeatherError });
     poll('/api/aurora/oval', { intervalMs: 30 * 60 * 1000, onData: onOval, onError: function () { renderChance(); } });
-    window.addEventListener('orbitly:location-changed', function (event) {
-      locationOverride = event.detail || null;
-      renderChance();
-    });
+    window.addEventListener(LOCATION_EVENT, function () { renderChance(); });
     window.addEventListener('storage', function (event) {
-      if (event.key === LOCATION_KEY) {
-        locationOverride = null;
-        renderChance();
-      }
+      var key = window.OrbitlyLocation ? OrbitlyLocation.STORAGE_KEY : 'orbitly.location';
+      if (event.key === key) renderChance();
     });
     document.addEventListener('orbitly:snapshot', render);
     document.addEventListener('orbitly:translated', render);

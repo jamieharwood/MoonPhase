@@ -1,5 +1,7 @@
 package org.iHarwood.feeds;
 
+import org.iHarwood.MoonPhaseModule.GeomagneticForecast;
+
 import java.util.List;
 
 /**
@@ -26,8 +28,12 @@ public final class SpaceWeatherReport {
      */
     public record SolarWind(String timeTag, Double bzGsm, Double bt, Double speed, Double density) {}
 
-    /** Recent observed Kp, the forecast bars, the G-scale, and the latest solar wind. */
-    public record Report(List<KpPoint> kp, Geomagnetic gScale, SolarWind solarWind) {}
+    /**
+     * Recent observed Kp, the forecast bars, the G-scale, the latest solar wind, and the
+     * G1+ storm alert the dashboard notification reads. {@code alert} uses the full forecast,
+     * not only the 24 bars on the strip.
+     */
+    public record Report(List<KpPoint> kp, Geomagnetic gScale, SolarWind solarWind, GeomagneticForecast.Alert alert) {}
 
     /**
      * Ovation aurora grid downsampled to {@code stepDegrees}. Each point is

@@ -1,5 +1,6 @@
 package org.iHarwood.feeds;
 
+import org.iHarwood.MoonPhaseModule.GeomagneticForecast;
 import org.iHarwood.config.AppProperties;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -23,7 +24,9 @@ class FeedsControllerTest {
         SpaceWeatherReport.Report report = new SpaceWeatherReport.Report(
                 List.of(new SpaceWeatherReport.KpPoint("2026-05-11T12:00:00Z", 4.7, "observed", "G1", true)),
                 new SpaceWeatherReport.Geomagnetic("1", "minor", List.of()),
-                new SpaceWeatherReport.SolarWind("2026-05-11T12:25:00Z", -5.5, 4.2, 640.0, 12.4));
+                new SpaceWeatherReport.SolarWind("2026-05-11T12:25:00Z", -5.5, 4.2, 640.0, 12.4),
+                new GeomagneticForecast.Alert(
+                        true, true, 1, 5.0, true, "2026-05-11T12:00:00Z", "2026-05-11T15:00:00Z"));
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(report, Instant.parse("2026-05-11T12:30:00Z"), true)));
@@ -43,6 +46,7 @@ class FeedsControllerTest {
         assertTrue(json.contains("\"bzGsm\":-5.5"), json);
         assertTrue(json.contains("\"gScale\""), json);
         assertTrue(json.contains("\"current\":true"), json);
+        assertTrue(json.contains("\"storm\":true"), json);
         assertTrue(json.contains("Space weather data by NOAA SWPC"), json);
         assertEquals(300, FeedsController.halfTtlSeconds(new AppProperties().getFeeds().getSpaceWeatherTtl()));
     }

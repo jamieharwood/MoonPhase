@@ -1,7 +1,7 @@
 {
   "name": "Orbitly",
   "short_name": "Orbitly",
-  "description": "Live astronomical dashboard — moon phases, planetary distances, and more",
+  "description": "Orbitly — almost live night sky dashboard: moon phases, planetary distances, and more",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#030a1a",

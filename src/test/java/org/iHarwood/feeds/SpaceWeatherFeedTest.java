@@ -68,6 +68,9 @@ class SpaceWeatherFeedTest {
         assertEquals(640.2, wind.speed(), 0.001);
         assertEquals(12.4, wind.density(), 0.001);
         assertEquals("2026-05-11T12:25:00Z", wind.timeTag());
+        assertTrue(report.alert().available());
+        assertTrue(report.alert().storm());
+        assertTrue(report.alert().gScale() >= 1);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package org.iHarwood.feeds;
 
+import org.iHarwood.MoonPhaseModule.GeomagneticForecast;
 import org.iHarwood.config.AppProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -130,7 +131,8 @@ public class SpaceWeatherFeed {
         readKp(points, tree(forecastJson), true);
         readKp(points, tree(observedJson), false);
         List<SpaceWeatherReport.KpPoint> window = window(new ArrayList<>(points.values()), now);
-        return new SpaceWeatherReport.Report(window, readScales(tree(scalesJson)), readWind(tree(magJson), tree(windJson)));
+        GeomagneticForecast.Alert alert = GeomagneticForecast.parse(scalesJson, forecastJson, now);
+        return new SpaceWeatherReport.Report(window, readScales(tree(scalesJson)), readWind(tree(magJson), tree(windJson)), alert);
     }
 
     static SpaceWeatherReport.AuroraOval parseOval(String json) {
