@@ -139,7 +139,7 @@ test('the card, sources and cache are wired', () => {
   assert.match(css, /grid-template-rows:\s*repeat\(5,/);
   assert.match(css, /#tides-distance[\s\S]*flex-direction:\s*column/);
   assert.match(src, /tides-distance-km/);
-  assert.match(worker, /orbitly-v48/);
+  assert.match(worker, /orbitly-v49/);
   const location = fs.readFileSync(new URL('location.js', root), 'utf8');
   assert.match(location, /parsed\.name/);
   assert.equal(worker.includes("'/tides.js'"), true);

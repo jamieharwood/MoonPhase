@@ -309,6 +309,121 @@
   }
 
   /**
+   * Camera zoom. 1 is the view the card opens on. The minimum frames Neptune
+   * with margin. The maximum spreads Mercury through Mars across the card.
+   */
+  var ZOOM_MIN = 0.52;
+  var ZOOM_MAX = 4.5;
+  var ZOOM_DEFAULT = 1;
+  /* One Firefox line is about a third of a Chrome notch (deltaY ≈ 100px). */
+  var WHEEL_LINE_PX = 33;
+  var WHEEL_PAGE_PX = 800;
+  /* A single event cannot slam the camera from the outer system to the inner. */
+  var WHEEL_PIXEL_CAP = 280;
+  var WHEEL_GAIN = 0.00115;
+
+  function clampZoom(zoom) {
+    return clamp(zoom, ZOOM_MIN, ZOOM_MAX);
+  }
+
+  function resetZoom() {
+    return ZOOM_DEFAULT;
+  }
+
+  /**
+   * Wheel delta in CSS pixels. deltaMode 0 is pixels, 1 is lines, 2 is pages.
+   * Trackpad pinch-zoom arrives as a pixel wheel with ctrlKey; the same scale
+   * keeps a notch and a stream of small deltas proportional.
+   */
+  function normalizeWheelDelta(deltaY, deltaMode) {
+    var mode = deltaMode | 0;
+    var pixels = +deltaY || 0;
+    if (mode === 1) pixels *= WHEEL_LINE_PX;
+    else if (mode === 2) pixels *= WHEEL_PAGE_PX;
+    return pixels;
+  }
+
+  /**
+   * Next zoom after a wheel event. Positive deltaY (wheel down, or a trackpad
+   * pinch closing) zooms out. Equal pixel distances are equal factors.
+   */
+  function wheelZoom(zoom, deltaY, deltaMode) {
+    var pixels = normalizeWheelDelta(deltaY, deltaMode);
+    if (pixels > WHEEL_PIXEL_CAP) pixels = WHEEL_PIXEL_CAP;
+    else if (pixels < -WHEEL_PIXEL_CAP) pixels = -WHEEL_PIXEL_CAP;
+    if (!pixels) return clampZoom(zoom);
+    return clampZoom(clampZoom(zoom) * Math.exp(-pixels * WHEEL_GAIN));
+  }
+
+  /** Distance between two pointer positions, in CSS pixels. */
+  function pointerSpan(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  /**
+   * Two-finger pinch. Spreading the fingers (distance > startDistance) zooms in.
+   * A missing distance keeps the zoom where the gesture started.
+   */
+  function pinchZoom(startZoom, startDistance, distance) {
+    var start = clampZoom(startZoom);
+    if (!(startDistance > 0) || !(distance > 0)) return start;
+    return clampZoom(start * (distance / startDistance));
+  }
+
+  /**
+   * Drag anchor for the finger that remains after a pinch. Angles stay as they
+   * are, and the origin is that finger's current point, so the next delta
+   * starts at zero and the camera does not jump. moved is set so lifting the
+   * finger is not a tap.
+   */
+  function handoffDrag(pointer, azimuth, tilt) {
+    return {
+      x: pointer.x,
+      y: pointer.y,
+      moved: true,
+      az: azimuth,
+      tilt: tilt
+    };
+  }
+
+  /**
+   * Stage pixels per scaled astronomical unit.
+   * Inner mode wins over the maximized framing, matching the card's buttons.
+   */
+  function viewUnit(minSide, mode, zoom, showAll) {
+    var base = 0.4;
+    if (mode === 'inner') base = 0.44;
+    else if (showAll) base = 0.33;
+    return minSide * base * clampZoom(zoom);
+  }
+
+  /**
+   * Planet discs stay near their un-zoomed size: a little larger when the
+   * orbits open up, never a blob, and never a speck when the system is small.
+   */
+  function markerZoomScale(zoom) {
+    var s = Math.pow(clampZoom(zoom), 0.12);
+    if (s < 0.88) s = 0.88;
+    if (s > 1.32) s = 1.32;
+    return s;
+  }
+
+  /**
+   * Sun disc in CSS pixels. At zoom 1 this is the original cap (5..14).
+   * Further zoom raises the cap a little so the Sun stays the focus.
+   */
+  function sunCoreRadius(unit, zoom) {
+    var z = clampZoom(zoom);
+    var cap = 14 * Math.pow(z, 0.22);
+    if (cap < 12) cap = 12;
+    if (cap > 22) cap = 22;
+    var core = unit * 0.055;
+    if (core < 5) core = 5;
+    if (core > cap) core = cap;
+    return core;
+  }
+
+  /**
    * Tilted view of ecliptic coordinates.
    * tilt 0 is top-down. Screen y is positive downward, matching a canvas.
    */
@@ -589,6 +704,19 @@
     scalePoint: scalePoint,
     project: project,
     applyPointerDrag: applyPointerDrag,
+    ZOOM_MIN: ZOOM_MIN,
+    ZOOM_MAX: ZOOM_MAX,
+    ZOOM_DEFAULT: ZOOM_DEFAULT,
+    clampZoom: clampZoom,
+    resetZoom: resetZoom,
+    normalizeWheelDelta: normalizeWheelDelta,
+    wheelZoom: wheelZoom,
+    pointerSpan: pointerSpan,
+    pinchZoom: pinchZoom,
+    handoffDrag: handoffDrag,
+    viewUnit: viewUnit,
+    markerZoomScale: markerZoomScale,
+    sunCoreRadius: sunCoreRadius,
     sunward: sunward,
     elongationOf: elongationOf,
     visibilityKind: visibilityKind,
