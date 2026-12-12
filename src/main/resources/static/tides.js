@@ -3,6 +3,8 @@
  * The curve, distances and phase dates come from GET /api/tides
  * (equilibrium tide on the lunar ephemeris). This file only draws them.
  * Play, pause and the scrubber move through that calculated month.
+ * A saved location gets the equilibrium high and low for the scrubbed instant.
+ * The clock times follow longitude; latitude only scales the semidiurnal range.
  */
 (function () {
   'use strict';
@@ -121,6 +123,194 @@
     return { kind: towardHigh ? 'high' : 'low', hours: best / HOUR_ANGLE_DEG_PER_HOUR };
   }
 
+  /** −1 at low water, +1 at high water. */
+  function relativeLevel(hourAngleDeg) {
+    return Math.cos(2 * normalizeDeg(hourAngleDeg) * Math.PI / 180);
+  }
+
+  /** 0 at low water, 1 at high water. */
+  function relativeHeight(hourAngleDeg) {
+    return (relativeLevel(hourAngleDeg) + 1) / 2;
+  }
+
+  /** Semidiurnal equilibrium range, cos²(latitude). 1 at the equator, 0 at the poles. */
+  function semidiurnalFactor(latitudeDeg) {
+    var c = Math.cos(latitudeDeg * Math.PI / 180);
+    return c * c;
+  }
+
+  /**
+   * Hours until targetDeg. strictFuture skips an angle we are already on,
+   * so the next high after a high is the following bulge.
+   */
+  function hoursUntilAngle(hourAngleDeg, targetDeg, strictFuture) {
+    var delta = forwardDeg(hourAngleDeg, targetDeg);
+    if (strictFuture && delta < 1e-4) delta = 360;
+    return delta / HOUR_ANGLE_DEG_PER_HOUR;
+  }
+
+  /** Next high and next low strictly after this hour angle, in hours. */
+  function nextHighAndLow(hourAngleDeg) {
+    return {
+      highHours: Math.min(
+        hoursUntilAngle(hourAngleDeg, 0, true),
+        hoursUntilAngle(hourAngleDeg, 180, true)),
+      lowHours: Math.min(
+        hoursUntilAngle(hourAngleDeg, 90, true),
+        hoursUntilAngle(hourAngleDeg, 270, true))
+    };
+  }
+
+  function resolvedZone(timeZone) {
+    if (timeZone) return timeZone;
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    } catch (e) {
+      return 'UTC';
+    }
+  }
+
+  function zonedParts(ms, timeZone) {
+    var fmt = new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    var bag = { year: 1970, month: 1, day: 1, hour: 0, minute: 0, second: 0 };
+    fmt.formatToParts(new Date(ms)).forEach(function (part) {
+      if (Object.prototype.hasOwnProperty.call(bag, part.type)) bag[part.type] = Number(part.value);
+    });
+    if (bag.hour === 24) bag.hour = 0;
+    return bag;
+  }
+
+  function zoneOffsetMs(ms, timeZone) {
+    var p = zonedParts(ms, timeZone);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - ms;
+  }
+
+  /** [start, end) of the civil day containing epochMillis, in milliseconds. */
+  function localDayBounds(epochMillis, timeZone) {
+    var zone = resolvedZone(timeZone);
+    try {
+      return dayBoundsIn(epochMillis, zone);
+    } catch (e) {
+      return dayBoundsIn(epochMillis, 'UTC');
+    }
+  }
+
+  function dayBoundsIn(epochMillis, zone) {
+    var p = zonedParts(epochMillis, zone);
+    var midnight = Date.UTC(p.year, p.month - 1, p.day, 0, 0, 0);
+    var start = midnight - zoneOffsetMs(midnight, zone);
+    start = midnight - zoneOffsetMs(start, zone);
+    var next = Date.UTC(p.year, p.month - 1, p.day + 1, 0, 0, 0);
+    var end = next - zoneOffsetMs(next, zone);
+    end = next - zoneOffsetMs(end, zone);
+    return { start: start, end: end };
+  }
+
+  /**
+   * Equilibrium highs and lows on the civil day of epochMillis.
+   * Hour angle advances at the mean lunar rate. Not a harbour prediction.
+   */
+  function localDayTides(hourAngleDeg, epochMillis, timeZone) {
+    var bounds = localDayBounds(epochMillis, timeZone);
+    var period = 360 / HOUR_ANGLE_DEG_PER_HOUR;
+    var events = [];
+    function collect(kind, targets) {
+      for (var i = 0; i < targets.length; i++) {
+        var first = hoursUntilAngle(hourAngleDeg, targets[i], false);
+        for (var k = -3; k <= 3; k++) {
+          var hours = first + k * period;
+          var ms = Math.round(epochMillis + hours * 3600000);
+          if (ms >= bounds.start && ms < bounds.end) events.push({ kind: kind, epochMillis: ms });
+        }
+      }
+    }
+    collect('high', [0, 180]);
+    collect('low', [90, 270]);
+    events.sort(function (a, b) { return a.epochMillis - b.epochMillis; });
+    var unique = [];
+    for (var n = 0; n < events.length; n++) {
+      var prev = unique[unique.length - 1];
+      if (prev && events[n].kind === prev.kind && events[n].epochMillis - prev.epochMillis < 60000) continue;
+      unique.push(events[n]);
+    }
+    var upcoming = nextHighAndLow(hourAngleDeg);
+    return {
+      start: bounds.start,
+      end: bounds.end,
+      hour: hourAngleDeg,
+      epochMillis: epochMillis,
+      events: unique,
+      state: localTideState(hourAngleDeg),
+      height: relativeHeight(hourAngleDeg),
+      level: relativeLevel(hourAngleDeg),
+      nextHighMillis: Math.round(epochMillis + upcoming.highHours * 3600000),
+      nextLowMillis: Math.round(epochMillis + upcoming.lowHours * 3600000)
+    };
+  }
+
+  /** Day's highs and lows, plus the next high or low when it falls on another date. */
+  function tideList(day) {
+    var events = day.events.map(function (event) {
+      return { kind: event.kind, epochMillis: event.epochMillis, upcoming: false };
+    });
+    function ensure(kind, ms) {
+      for (var i = 0; i < events.length; i++) {
+        if (events[i].kind === kind && Math.abs(events[i].epochMillis - ms) < 120000) return;
+      }
+      events.push({ kind: kind, epochMillis: ms, upcoming: true });
+    }
+    ensure('high', day.nextHighMillis);
+    ensure('low', day.nextLowMillis);
+    events.sort(function (a, b) { return a.epochMillis - b.epochMillis; });
+    return events;
+  }
+
+  /**
+   * Slider clock in the user's locale and time zone.
+   * Returns { date, time, text } with text like "Mon, 14 Dec 2026 · 18:30".
+   */
+  function formatSliderWhen(epochMillis, locale, timeZone) {
+    if (!isFinite(epochMillis)) return { date: '', time: '', text: '' };
+    var dateOpts = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
+    var timeOpts = { hour: '2-digit', minute: '2-digit' };
+    if (timeZone) {
+      dateOpts.timeZone = timeZone;
+      timeOpts.timeZone = timeZone;
+    }
+    try {
+      var date = new Date(epochMillis).toLocaleDateString(locale || undefined, dateOpts);
+      var time = new Date(epochMillis).toLocaleTimeString(locale || undefined, timeOpts);
+      return { date: date, time: time, text: date + ' · ' + time };
+    } catch (e) {
+      return { date: '', time: '', text: '' };
+    }
+  }
+
+  /** Date, state and the day's tides for one scrubbed instant at a longitude. */
+  function sliderReadout(epochMillis, longitudeDeg, moonLongitudeDeg, locale, timeZone) {
+    var zone = resolvedZone(timeZone);
+    var hour = lunarHourAngleDeg(longitudeDeg, moonLongitudeDeg, epochMillis);
+    var day = localDayTides(hour, epochMillis, zone);
+    return {
+      when: formatSliderWhen(epochMillis, locale, zone),
+      state: day.state,
+      height: day.height,
+      events: day.events,
+      nextHighMillis: day.nextHighMillis,
+      nextLowMillis: day.nextLowMillis,
+      list: tideList(day)
+    };
+  }
+
   /**
    * Place label. A saved name wins; otherwise decimal degrees with hemisphere letters.
    * letters is { n, s, e, w }. formatNumber defaults to two decimal places.
@@ -195,7 +385,16 @@
     localTideState: localTideState,
     nextTideExtremum: nextTideExtremum,
     formatPlace: formatPlace,
-    scenePalette: scenePalette
+    scenePalette: scenePalette,
+    relativeLevel: relativeLevel,
+    relativeHeight: relativeHeight,
+    semidiurnalFactor: semidiurnalFactor,
+    nextHighAndLow: nextHighAndLow,
+    localDayTides: localDayTides,
+    tideList: tideList,
+    formatSliderWhen: formatSliderWhen,
+    sliderReadout: sliderReadout,
+    hourAngleDegPerHour: HOUR_ANGLE_DEG_PER_HOUR
   };
   if (typeof window !== 'undefined') window.OrbitlyTides = api;
   if (typeof document === 'undefined' || !document.querySelector) return;
@@ -232,13 +431,20 @@
   var raf = 0;
   var lastTs = 0;
   var chartKey = '';
+  var placeCurveKey = '';
   var plot = null;
+  var placePlot = null;
   var colors = null;
 
   var card, canvas, chart, scrub, playBtn, playLabel, playIcon, nowBtn, retryBtn;
   var regimeEl, indexEl, markerEl, barEl, whenEl, statusEl;
   var siderealEl, synodicEl, springEl, neapEl, distanceEl, phaseEl;
-  var localText, localBtn;
+  var localBtn, placePanel, placeTitle, placeState, placeLevel, placeDay, placeTimes, placeCurve, placeSmall;
+
+  function invalidateCharts() {
+    chartKey = '';
+    placeCurveKey = '';
+  }
 
   function boot() {
     card = document.getElementById('card-tides');
@@ -263,8 +469,15 @@
     neapEl = document.getElementById('tides-next-neap');
     distanceEl = document.getElementById('tides-distance');
     phaseEl = document.getElementById('tides-phase');
-    localText = document.getElementById('tides-local-text');
     localBtn = document.getElementById('tides-location');
+    placePanel = document.getElementById('tides-place');
+    placeTitle = document.getElementById('tides-place-title');
+    placeState = document.getElementById('tides-place-state');
+    placeLevel = document.getElementById('tides-place-level');
+    placeDay = document.getElementById('tides-place-day');
+    placeTimes = document.getElementById('tides-place-times');
+    placeCurve = document.getElementById('tides-place-curve');
+    placeSmall = document.getElementById('tides-place-small');
 
     if (playBtn) playBtn.addEventListener('click', function () { setPlaying(!playing); });
     if (localBtn) localBtn.addEventListener('click', openLocationSettings);
@@ -280,24 +493,35 @@
     document.addEventListener('orbitly:translated', onTranslate);
     window.addEventListener('orbitly:location-changed', function () { paint(); });
     document.addEventListener('orbitly:card-layout', function () {
-      chartKey = '';
+      invalidateCharts();
       paint();
       startLoop();
     });
     document.addEventListener('orbitly:night', function () {
-      chartKey = '';
+      invalidateCharts();
       paint();
     });
+    if (window.MutationObserver && document.documentElement) {
+      var themeWatch = new MutationObserver(function () {
+        invalidateCharts();
+        paint();
+      });
+      themeWatch.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme']
+      });
+    }
     document.addEventListener('visibilitychange', onVisible);
     if (window.ResizeObserver) {
       var observer = new ResizeObserver(function () {
-        chartKey = '';
+        invalidateCharts();
         paint();
       });
       observer.observe(canvas.parentNode || canvas);
       observer.observe(chart);
+      if (placeCurve) observer.observe(placeCurve);
     }
-    window.addEventListener('resize', function () { chartKey = ''; paint(); });
+    window.addEventListener('resize', function () { invalidateCharts(); paint(); });
     setStatus('waiting');
     paint();
     load(true);
@@ -314,7 +538,7 @@
   }
 
   function onTranslate() {
-    chartKey = '';
+    invalidateCharts();
     syncPlayButton();
     paint();
   }
@@ -336,7 +560,7 @@
         if (!body || !Array.isArray(body.samples) || body.samples.length < 2) throw new Error('shape');
         report = body;
         if (snap || !playing) fraction = clamp(Number(body.nowFraction) || 0, 0, 1);
-        chartKey = '';
+        invalidateCharts();
         setStatus('ready');
         document.dispatchEvent(new CustomEvent('orbitly:feed', {
           detail: { url: '/api/tides', body: body }
@@ -983,10 +1207,16 @@
     dot.setAttribute('cy', y);
   }
 
+  function atNow() {
+    if (!report) return false;
+    return Math.abs(fraction - (Number(report.nowFraction) || 0)) <= 0.0015;
+  }
+
   function writeReadouts() {
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(fraction * 1000));
     var sample = report ? sampleAt(fraction) : null;
     writeLocal(sample);
+    if (nowBtn) nowBtn.classList.toggle('is-return', !!sample && !atNow());
     if (!sample) return;
     if (regimeEl) {
       regimeEl.textContent = tr('tides_regime_' + sample.regime) + ' · ' + tr('tides_align_' + sample.alignment);
@@ -995,8 +1225,11 @@
     if (indexEl) indexEl.textContent = tr('tides_force', sample.amplitude);
     if (markerEl) markerEl.style.left = ((sample.alignmentScore + 1) / 2 * 100) + '%';
     if (barEl) barEl.setAttribute('aria-label', tr('tides_bar', tr('tides_align_' + sample.alignment)));
-    if (whenEl) whenEl.textContent = clock(sample.epochMillis);
-    if (scrub) scrub.setAttribute('aria-valuetext', clock(sample.epochMillis));
+    var when = formatSliderWhen(sample.epochMillis, lang());
+    var whenText = when.text;
+    if (whenText && atNow()) whenText = whenText + ' · ' + tr('tides_now');
+    if (whenEl) whenEl.textContent = whenText;
+    if (scrub) scrub.setAttribute('aria-valuetext', whenText);
     if (siderealEl) siderealEl.textContent = tr('tides_days', report.siderealDays);
     if (synodicEl) synodicEl.textContent = tr('tides_days', report.synodicDays);
     if (springEl) springEl.textContent = day(report.nextSpring);
@@ -1010,37 +1243,191 @@
   }
 
   function writeLocal(sample) {
-    if (!localText || !localBtn) return;
+    if (!localBtn || !placePanel) return;
     var loc = readLocation();
     if (!loc) {
       localBtn.hidden = false;
-      localText.textContent = '';
-      localText.removeAttribute('title');
+      placePanel.hidden = true;
+      drawPlaceCurve(null);
       return;
     }
     localBtn.hidden = true;
+    placePanel.hidden = false;
     var place = placeLabel(loc);
-    var at = placeAt(sample, loc);
-    localText.title = tr('tides_disclaimer_tip');
+    if (placeTitle) placeTitle.textContent = tr('tides_place_for', place);
+    if (placeSmall) placeSmall.hidden = !(semidiurnalFactor(loc.lat) < 0.12);
+    var at = sample && isFinite(sample.epochMillis) ? placeAt(sample, loc) : null;
     if (!at) {
-      localText.textContent = place;
+      if (placeState) {
+        placeState.textContent = '—';
+        placeState.removeAttribute('data-state');
+      }
+      if (placeLevel) placeLevel.textContent = '';
+      if (placeDay) placeDay.textContent = '';
+      fillTimes([], 0);
+      drawPlaceCurve(null);
       return;
     }
-    var nextKey = at.next.kind === 'high' ? 'tides_next_high' : 'tides_next_low';
-    localText.textContent = tr('tides_local', place, tr('tides_local_' + at.state), tr(nextKey, at.next.hours));
+    var zone = resolvedZone();
+    var tideDay = localDayTides(at.hour, sample.epochMillis, zone);
+    var when = formatSliderWhen(sample.epochMillis, lang(), zone);
+    if (placeState) {
+      placeState.textContent = tr('tides_state_' + tideDay.state);
+      placeState.setAttribute('data-state', tideDay.state);
+    }
+    if (placeLevel) placeLevel.textContent = tr('tides_place_level', tideDay.height * 100);
+    if (placeDay) placeDay.textContent = when.date;
+    if (placeTimes) placeTimes.setAttribute('aria-label', tr('tides_place_times'));
+    fillTimes(tideList(tideDay), sample.epochMillis);
+    if (placeCurve) {
+      placeCurve.setAttribute('aria-label', tr('tides_place_curve', place, tr('tides_state_' + tideDay.state), when.text));
+    }
+    drawPlaceCurve(tideDay);
+  }
+
+  function fillTimes(events, nowMs) {
+    if (!placeTimes) return;
+    while (placeTimes.firstChild) placeTimes.removeChild(placeTimes.firstChild);
+    var nextIndex = -1;
+    for (var i = 0; i < events.length; i++) {
+      if (events[i].epochMillis >= nowMs - 60 * 1000) {
+        nextIndex = i;
+        break;
+      }
+    }
+    events.forEach(function (event, index) {
+      var li = document.createElement('li');
+      li.className = 'tides-place-time';
+      if (Math.abs(event.epochMillis - nowMs) <= 25 * 60 * 1000) li.classList.add('is-current');
+      else if (index === nextIndex) li.classList.add('is-next');
+      if (event.upcoming) li.classList.add('is-upcoming');
+      var kind = document.createElement('span');
+      kind.className = 'tides-place-kind';
+      kind.textContent = tr(event.kind === 'high' ? 'tides_place_high' : 'tides_place_low');
+      var when = document.createElement('time');
+      when.className = 'tides-place-clock';
+      when.dateTime = new Date(event.epochMillis).toISOString();
+      var clockLabel = formatSliderWhen(event.epochMillis, lang());
+      when.textContent = event.upcoming ? clockLabel.text : clockLabel.time;
+      li.appendChild(kind);
+      li.appendChild(when);
+      placeTimes.appendChild(li);
+    });
+  }
+
+  function drawPlaceCurve(day) {
+    if (!placeCurve || !colors) return;
+    if (!day) {
+      placeCurveKey = '';
+      while (placeCurve.firstChild) placeCurve.removeChild(placeCurve.firstChild);
+      placePlot = null;
+      return;
+    }
+    var w = Math.max(10, placeCurve.clientWidth || 0);
+    var h = Math.max(10, placeCurve.clientHeight || 0);
+    if (w < 12 || h < 12) return;
+    var key = w + 'x' + h + ':' + colors.lunar + ':' + colors.solar + ':' + colors.text + ':' + (nightOn() ? 'n' : 'd');
+    if (key !== placeCurveKey) {
+      placeCurveKey = key;
+      buildPlaceCurve(w, h);
+    }
+    if (!placePlot) return;
+    var span = Math.max(1, day.end - day.start);
+    placePlot.start = day.start;
+    placePlot.span = span;
+    var d = '';
+    var steps = 48;
+    for (var i = 0; i <= steps; i++) {
+      var t = day.start + span * i / steps;
+      var hours = (t - day.epochMillis) / 3600000;
+      var height = relativeHeight(day.hour + hours * HOUR_ANGLE_DEG_PER_HOUR);
+      var x = placePlot.padL + (t - day.start) / span * placePlot.plotW;
+      var y = placePlot.padT + (1 - height) * placePlot.plotH;
+      d += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2) + ' ';
+    }
+    var path = placeCurve.querySelector('#tides-place-path');
+    if (path) path.setAttribute('d', d);
+    var dots = placeCurve.querySelector('#tides-place-dots');
+    if (dots) {
+      while (dots.firstChild) dots.removeChild(dots.firstChild);
+      day.events.forEach(function (event) {
+        if (event.epochMillis < day.start || event.epochMillis >= day.end) return;
+        var hours = (event.epochMillis - day.epochMillis) / 3600000;
+        var height = relativeHeight(day.hour + hours * HOUR_ANGLE_DEG_PER_HOUR);
+        var x = placePlot.padL + (event.epochMillis - day.start) / span * placePlot.plotW;
+        var y = placePlot.padT + (1 - height) * placePlot.plotH;
+        dots.appendChild(svgEl('circle', {
+          cx: x.toFixed(2),
+          cy: y.toFixed(2),
+          r: '2.2',
+          fill: event.kind === 'high' ? colors.lunar : colors.solar
+        }));
+      });
+    }
+    var head = placeCurve.querySelector('#tides-place-marker');
+    var dot = placeCurve.querySelector('#tides-place-dot');
+    if (!head || !dot) return;
+    var mx = placePlot.padL + (day.epochMillis - day.start) / span * placePlot.plotW;
+    var my = placePlot.padT + (1 - day.height) * placePlot.plotH;
+    head.setAttribute('x1', mx);
+    head.setAttribute('x2', mx);
+    head.setAttribute('y1', placePlot.padT);
+    head.setAttribute('y2', placePlot.padT + placePlot.plotH);
+    dot.setAttribute('cx', mx);
+    dot.setAttribute('cy', my);
+  }
+
+  function buildPlaceCurve(w, h) {
+    while (placeCurve.firstChild) placeCurve.removeChild(placeCurve.firstChild);
+    placeCurve.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    var padL = 2;
+    var padR = 2;
+    var padT = 8;
+    var padB = 8;
+    placePlot = {
+      padL: padL,
+      padT: padT,
+      plotW: Math.max(1, w - padL - padR),
+      plotH: Math.max(1, h - padT - padB),
+      start: 0,
+      span: 1
+    };
+    var mid = padT + placePlot.plotH / 2;
+    placeCurve.appendChild(svgEl('line', {
+      x1: padL, x2: padL + placePlot.plotW, y1: mid, y2: mid,
+      stroke: colors.muted, 'stroke-dasharray': '2 3', 'stroke-width': '1'
+    }));
+    var path = svgEl('path', {
+      id: 'tides-place-path',
+      d: '',
+      fill: 'none',
+      stroke: colors.lunar,
+      'stroke-width': '1.75',
+      'stroke-linejoin': 'round',
+      'stroke-linecap': 'round'
+    });
+    placeCurve.appendChild(path);
+    var dots = svgEl('g', { id: 'tides-place-dots' });
+    placeCurve.appendChild(dots);
+    placeCurve.appendChild(svgEl('line', {
+      id: 'tides-place-marker',
+      y1: padT,
+      y2: padT + placePlot.plotH,
+      stroke: colors.text,
+      'stroke-width': '1.25'
+    }));
+    placeCurve.appendChild(svgEl('circle', {
+      id: 'tides-place-dot',
+      r: '3.1',
+      fill: colors.text,
+      stroke: colors.lunar,
+      'stroke-width': '1'
+    }));
   }
 
   function shortDate(ms) {
     try {
       return new Date(ms).toLocaleDateString(lang(), { month: 'short', day: 'numeric' });
-    } catch (e) { return ''; }
-  }
-
-  function clock(ms) {
-    try {
-      return new Date(ms).toLocaleString(lang(), {
-        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
-      });
     } catch (e) { return ''; }
   }
 

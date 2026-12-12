@@ -4,10 +4,15 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TidalMechanicsTest {
@@ -176,6 +181,74 @@ class TidalMechanicsTest {
         assertTrue(Duration.between(when.toInstant(), spring).toDays() <= 16);
         assertTrue(Duration.between(when.toInstant(), neap).toDays() <= 9);
         assertFalse(spring.equals(neap));
+    }
+
+    @Test
+    void sliderInstantsFormatToTheLocalClock() {
+        DateTimeFormatter london = DateTimeFormatter.ofPattern("EEE d MMM uuuu · HH:mm", Locale.UK)
+                .withZone(ZoneId.of("Europe/London"));
+        DateTimeFormatter newYork = DateTimeFormatter.ofPattern("EEE d MMM uuuu · HH:mm", Locale.UK)
+                .withZone(ZoneId.of("America/New_York"));
+        assertEquals("Mon 14 Dec 2026 · 18:30", london.format(Instant.parse("2026-12-14T18:30:00Z")));
+        assertEquals("Wed 16 Dec 2026 · 18:30", london.format(Instant.parse("2026-12-16T18:30:00Z")));
+        assertNotEquals(
+                london.format(Instant.parse("2026-12-14T18:30:00Z")),
+                london.format(Instant.parse("2026-12-16T18:30:00Z")));
+        assertEquals("Sun 13 Dec 2026 · 22:00", newYork.format(Instant.parse("2026-12-14T03:00:00Z")));
+    }
+
+    @Test
+    void savedLocationHighAndLowFollowTheSlider() {
+        ZoneId london = ZoneId.of("Europe/London");
+        double lat = 51.3607;
+        double lon = 1.0261;
+        long evening = Instant.parse("2026-12-14T18:30:00Z").toEpochMilli();
+        double jd = evening / 86_400_000.0 + 2440587.5;
+        double moonLon = DateUtils.normalizeAngle(lon + TidalMechanics.greenwichSiderealDeg(jd));
+
+        TidalMechanics.LocalPlace here = TidalMechanics.localPlace(lat, lon, moonLon, evening, london);
+        assertEquals(0.0, here.hourAngleDeg(), 1e-6);
+        assertEquals("high", here.state());
+        assertEquals(1.0, here.relativeHeight(), 1e-9);
+        assertEquals(Math.pow(Math.cos(Math.toRadians(lat)), 2), here.semidiurnalFactor(), 1e-12);
+        assertTrue(here.semidiurnalFactor() > 0.3 && here.semidiurnalFactor() < 0.5);
+        assertEquals("low", here.upcoming().low().kind());
+        assertTrue(here.upcoming().low().hoursAhead() > 6.0 && here.upcoming().low().hoursAhead() < 6.4);
+        assertTrue(here.upcoming().high().hoursAhead() > here.upcoming().low().hoursAhead());
+
+        long dayStart = Instant.parse("2026-12-14T00:00:00Z").toEpochMilli();
+        long dayEnd = Instant.parse("2026-12-15T00:00:00Z").toEpochMilli();
+        assertFalse(here.dayTides().isEmpty());
+        long highs = 0;
+        long lows = 0;
+        boolean highNow = false;
+        for (TidalMechanics.DayTide tide : here.dayTides()) {
+            assertTrue(tide.epochMillis() >= dayStart && tide.epochMillis() < dayEnd, String.valueOf(tide.epochMillis()));
+            if (tide.kind().equals("high")) highs++;
+            if (tide.kind().equals("low")) lows++;
+            if (tide.kind().equals("high") && Math.abs(tide.epochMillis() - evening) < 60_000) highNow = true;
+        }
+        assertTrue(highNow);
+        assertTrue(highs >= 1 && highs <= 2);
+        assertTrue(lows >= 1 && lows <= 2);
+
+        long later = Instant.parse("2026-12-16T18:30:00Z").toEpochMilli();
+        double laterJd = later / 86_400_000.0 + 2440587.5;
+        MoonEphemeris.Position movedMoon = MoonEphemeris.at(laterJd);
+        TidalMechanics.LocalPlace moved = TidalMechanics.localPlace(
+                lat, lon, movedMoon.moonLon(), later, london);
+        assertNotEquals(here.dayTides().getFirst().epochMillis(), moved.dayTides().getFirst().epochMillis());
+        assertTrue(moved.dayTides().getFirst().epochMillis() >= Instant.parse("2026-12-16T00:00:00Z").toEpochMilli());
+        assertTrue(moved.dayTides().getLast().epochMillis() < Instant.parse("2026-12-17T00:00:00Z").toEpochMilli());
+
+        assertEquals("low", TidalMechanics.localTideState(90));
+        assertEquals(0.0, TidalMechanics.relativeHeight(90), 1e-12);
+        assertEquals(0.5, TidalMechanics.relativeHeight(45), 1e-12);
+        assertEquals("falling", TidalMechanics.localTideState(45));
+        assertEquals("rising", TidalMechanics.localTideState(135));
+        assertEquals(0.0, TidalMechanics.semidiurnalFactor(90), 1e-12);
+        assertThrows(IllegalArgumentException.class,
+                () -> TidalMechanics.localPlace(91, lon, moonLon, evening, london));
     }
 
     private static boolean nearZero(double elongation) {
