@@ -49,7 +49,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css?v=26">
-  <link rel="stylesheet" href="tides.css?v=3">
+  <link rel="stylesheet" href="tides.css?v=4">
   <link rel="stylesheet" href="orrery.css?v=2">
   <link rel="stylesheet" href="meteor-showers.css?v=4">
   <link rel="stylesheet" href="tour.css?v=3">
@@ -259,12 +259,23 @@
             <p class="tides-regime" id="tides-regime">—</p>
             <p class="tides-index"><span data-i18n="tides_index">Tidal index</span> <b id="tides-index">—</b></p>
           </div>
-          <p class="tides-local" id="tides-local">
+          <div class="tides-place" id="tides-local">
             <button type="button" class="tides-local-btn" id="tides-location" hidden>
-              <span data-i18n="tides_local_add">Add a location to see your place in the tides.</span>
+              <span data-i18n="tides_local_add">Set a location to see tides for that place.</span>
             </button>
-            <span id="tides-local-text"></span>
-          </p>
+            <div class="tides-place-panel" id="tides-place" hidden>
+              <h3 class="tides-place-title" id="tides-place-title"></h3>
+              <div class="tides-place-readout">
+                <p class="tides-place-state" id="tides-place-state">—</p>
+                <p class="tides-place-level" id="tides-place-level"></p>
+              </div>
+              <svg id="tides-place-curve" class="tides-place-curve" role="img" data-i18n-aria="tides_place_curve_idle" aria-label="Relative tide through the selected day"></svg>
+              <p class="tides-place-day" id="tides-place-day"></p>
+              <ol class="tides-place-times" id="tides-place-times"></ol>
+              <p class="tides-place-small" id="tides-place-small" hidden data-i18n="tides_place_small">Semidiurnal range is small at this latitude. Times are still the equilibrium estimate.</p>
+              <p class="tides-place-note" data-i18n="tides_place_note" data-i18n-title="tides_place_note_tip" title="Astronomical equilibrium tide from the Moon's hour angle at this place. Not a tide-gauge reading. Bays and the seafloor shift the time in a harbour.">Equilibrium estimate for this longitude, not a harbour reading. Coasts and the seafloor can shift the time.</p>
+            </div>
+          </div>
           <div class="tides-bar" id="tides-bar" role="img">
             <span data-i18n="tides_align_quadrature">Quadrature</span>
             <div class="tides-bar-track"><div class="tides-bar-marker" id="tides-bar-marker"></div></div>
@@ -738,7 +749,7 @@
   <script src="passes.js?v=1"></script>
   <script src="launches.js?v=1"></script>
   <script src="small-bodies.js?v=1"></script>
-  <script src="tides.js?v=3"></script>
+  <script src="tides.js?v=4"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
   <script src="cards.js?v=5"></script>

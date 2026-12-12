@@ -99,19 +99,127 @@ html[data-night="on"] {
   font-weight: 600;
 }
 
-.tides-local {
+.tides-place {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tides-place-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.55rem 0.65rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--text-glow) 32%, transparent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-deep) 72%, transparent);
+}
+
+.tides-place-title {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.35;
   color: var(--text-primary);
 }
 
+.tides-place-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.tides-place-state {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-glow);
+}
+
+.tides-place-state[data-state="falling"] { color: var(--tide-solar); }
+.tides-place-state[data-state="low"] { color: var(--text-secondary); }
+
+.tides-place-level {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  text-align: end;
+  color: var(--text-secondary);
+}
+
+.tides-place-curve {
+  display: block;
+  width: 100%;
+  height: 64px;
+}
+
+.tides-place-day {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.tides-place-times {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.28rem 0.75rem;
+}
+
+.tides-place-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+
+.tides-place-kind {
+  color: var(--text-secondary);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-size: 0.62rem;
+}
+
+.tides-place-time.is-current .tides-place-clock,
+.tides-place-time.is-next .tides-place-clock {
+  color: var(--text-glow);
+}
+
+.tides-place-time.is-upcoming { grid-column: 1 / -1; }
+
+.tides-place-small,
+.tides-place-note {
+  margin: 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: var(--text-secondary);
+}
+
 .tides-local-btn {
-  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  line-height: 1.4;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--text-glow);
+  color: var(--text-secondary);
   background: none;
   border: 0;
   padding: 0;
@@ -288,10 +396,21 @@ html[data-night="on"] {
 }
 
 .tides-when {
-  margin: 0;
+  margin: -0.2rem 0 0;
+  min-height: 1.25em;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--text-secondary);
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.tides-btn.is-return {
+  color: var(--text-primary);
+  border-color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-glow) 16%, transparent);
 }
 
 .tides-status {
@@ -337,6 +456,8 @@ html[data-night="on"] {
 #card-tides.is-maximized .tides-panel { min-height: 0; }
 #card-tides.is-maximized .tides-stats { display: grid; }
 #card-tides.is-maximized .tides-chart { height: 200px; }
+#card-tides.is-maximized .tides-place-curve { height: 96px; }
+#card-tides.is-maximized .tides-when { font-size: 1.05rem; }
 #card-tides.is-maximized .tides-regime { font-size: 1.35rem; }
 #card-tides.is-maximized .tides-stats dd { font-size: 1rem; }
 #card-tides.is-maximized .tides-explain-more { display: block; }
@@ -387,3 +508,25 @@ html[data-night="on"] .tides-swatch-neap {
 }
 
 html[data-night="on"] .tides-scrub { accent-color: #bdbdbd; }
+
+html[data-night="on"] .tides-place-panel {
+  border-color: #3c3c3c;
+  background: #101010;
+}
+
+html[data-night="on"] .tides-place-state,
+html[data-night="on"] .tides-place-time.is-current .tides-place-clock,
+html[data-night="on"] .tides-place-time.is-next .tides-place-clock {
+  color: #d4d4d4;
+}
+
+html[data-night="on"] .tides-place-state[data-state="falling"],
+html[data-night="on"] .tides-place-state[data-state="low"] {
+  color: #8f8f8f;
+}
+
+html[data-night="on"] .tides-btn.is-return {
+  background: transparent;
+  color: #d4d4d4;
+  border-color: #8f8f8f;
+}
