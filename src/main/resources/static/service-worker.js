@@ -32,6 +32,8 @@ var PRECACHE = [
   '/orrery.css',
   '/cards.js',
   '/layout.js',
+  '/tour.js',
+  '/tour.css',
   '/manifest.json',
   '/robots.txt',
   '/sitemap.xml',
