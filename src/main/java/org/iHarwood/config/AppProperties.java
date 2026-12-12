@@ -90,7 +90,7 @@ public class AppProperties {
     }
 
     /**
-     * In-memory NOAA feeds behind {@code /api/space-weather} and {@code /api/aurora/oval}.
+     * In-memory feeds behind {@code /api/space-weather}, {@code /api/aurora/oval}, and {@code /api/launches}.
      * Turning history off does not turn these off. Durations use Spring's style ({@code 10m}, {@code 6h}).
      */
     public static class Feeds {
@@ -111,6 +111,14 @@ public class AppProperties {
         /** How long a failed refresh may keep serving the previous aurora oval. */
         @NotNull
         private Duration auroraOvalStale = Duration.ofHours(6);
+
+        /** How long {@code /api/launches} is fresh before a background refresh. */
+        @NotNull
+        private Duration launchesTtl = Duration.ofMinutes(30);
+
+        /** How long a failed refresh may keep serving the previous launch list. */
+        @NotNull
+        private Duration launchesStale = Duration.ofHours(6);
 
         public boolean isEnabled() {
             return enabled;
@@ -150,6 +158,22 @@ public class AppProperties {
 
         public void setAuroraOvalStale(Duration auroraOvalStale) {
             this.auroraOvalStale = auroraOvalStale;
+        }
+
+        public Duration getLaunchesTtl() {
+            return launchesTtl;
+        }
+
+        public void setLaunchesTtl(Duration launchesTtl) {
+            this.launchesTtl = launchesTtl;
+        }
+
+        public Duration getLaunchesStale() {
+            return launchesStale;
+        }
+
+        public void setLaunchesStale(Duration launchesStale) {
+            this.launchesStale = launchesStale;
         }
     }
 }

@@ -48,7 +48,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
   <header>
@@ -344,6 +344,10 @@
         <tbody id="craft-tbody"></tbody>
       </table>
       <p class="card-note" id="iss-crew-note" hidden></p>
+      <p class="next-crew" id="next-crew" hidden>
+        <span class="next-crew-kicker" data-i18n="launch_next_crew">Next crewed flight</span>
+        <span id="next-crew-text"></span>
+      </p>
     </section>
 
     <!-- Deep Space -->
@@ -385,6 +389,16 @@
         <p class="meteor-note" id="meteor-noloc" hidden></p>
       </div>
       <ul class="sky-list" id="sky-list"></ul>
+    </section>
+
+    <!-- Upcoming launches. Hidden until the feed has something to show. -->
+    <section class="card" id="card-launches" hidden>
+      <h2 data-i18n="card_launches">&#128640; Upcoming launches</h2>
+      <ul class="launch-list" id="launch-list" data-i18n-aria="launch_list_label" aria-label="Upcoming launches"></ul>
+      <div class="launch-foot">
+        <p id="launch-updated" class="launch-updated"></p>
+        <p id="launch-attr" class="launch-attr" data-i18n="launch_attribution">Launch data by The Space Devs</p>
+      </div>
     </section>
 
     <!-- Historical Graph -->
@@ -493,12 +507,13 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=14"></script>
+  <script src="i18n.js?v=15"></script>
   <script src="location.js?v=1"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="tonight.js?v=1"></script>
   <script src="meteors.js?v=1"></script>
   <script src="feeds.js?v=2"></script>
+  <script src="launches.js?v=1"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
   <script src="app.js?v=25"></script>

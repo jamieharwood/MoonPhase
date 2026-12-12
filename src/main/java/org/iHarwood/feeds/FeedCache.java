@@ -15,8 +15,9 @@ import java.util.function.Supplier;
  * After that, and until the stale-if-error window ends, the previous value is served with
  * {@code stale=true} while at most one refresh runs. Concurrent callers share that refresh.
  * A failed refresh keeps the previous value until the stale window ends, and is not retried
- * until a short cooldown has passed. The cache holds nothing on disk, so it works with
- * MongoDB history turned off.
+ * until a short cooldown has passed. A loader may throw {@link HoldOff} to ask for a longer
+ * wait, which is how a throttled upstream (HTTP 429) is honoured. The cache holds nothing
+ * on disk, so it works with MongoDB history turned off.
  *
  * @param <T> the parsed feed value
  */
@@ -24,6 +25,27 @@ public final class FeedCache<T> {
 
     /** How long to wait after a failed refresh before calling upstream again. */
     static final Duration FAILURE_COOLDOWN = Duration.ofSeconds(30);
+
+    /**
+     * A loader throws this when upstream asked us not to call again yet. The cache serves
+     * the previous value (if it is still inside the stale window) and does not call the
+     * loader until {@code retryAfter} has elapsed.
+     */
+    public static final class HoldOff extends RuntimeException {
+        private final Duration retryAfter;
+
+        public HoldOff(Duration retryAfter) {
+            super("upstream hold-off");
+            if (retryAfter == null || retryAfter.isNegative() || retryAfter.isZero()) {
+                throw new IllegalArgumentException("retryAfter must be positive");
+            }
+            this.retryAfter = retryAfter;
+        }
+
+        public Duration retryAfter() {
+            return retryAfter;
+        }
+    }
 
     /**
      * A cached value. {@code stale} is true when the fresh TTL has passed and the value is
@@ -107,6 +129,18 @@ public final class FeedCache<T> {
         return !now.isBefore(retryNotBefore);
     }
 
+    /** {@link HoldOff} (including when wrapped) sets the wait. Anything else uses the short cooldown. */
+    private static Duration cooldownFor(Throwable failed) {
+        Throwable current = failed;
+        while (current != null) {
+            if (current instanceof HoldOff hold) {
+                return hold.retryAfter();
+            }
+            current = current.getCause();
+        }
+        return FAILURE_COOLDOWN;
+    }
+
     private CompletableFuture<Snapshot<T>> start() {
         while (true) {
             CompletableFuture<Snapshot<T>> existing = inFlight.get();
@@ -138,7 +172,7 @@ public final class FeedCache<T> {
             retryNotBefore = Instant.EPOCH;
             created.complete(snap);
         } catch (Throwable failed) {
-            retryNotBefore = clock.instant().plus(FAILURE_COOLDOWN);
+            retryNotBefore = clock.instant().plus(cooldownFor(failed));
             created.completeExceptionally(failed);
         } finally {
             inFlight.compareAndSet(created, null);
