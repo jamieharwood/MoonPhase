@@ -253,6 +253,11 @@
 
     // Moon
     setText('moon-phase-name',  phaseLabel(data.moonPhaseName));
+    var phaseNode = document.getElementById('moon-phase-name');
+    if (phaseNode) {
+      if (data.moonPhaseName) phaseNode.setAttribute('data-phase', String(data.moonPhaseName).toLowerCase());
+      else phaseNode.removeAttribute('data-phase');
+    }
     setText('moon-illumination', data.moonIlluminationPercent != null ? data.moonIlluminationPercent + '%' : '—');
     setText('moon-distance',    fmtNearKm(data.moonDistanceKm));
     renderMoonBadges(data);
