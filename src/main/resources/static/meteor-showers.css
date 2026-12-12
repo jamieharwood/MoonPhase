@@ -48,6 +48,140 @@
   outline-offset: 2px;
 }
 
+/* Compass stays on the night canvas, in every theme. */
+.radiant-compass {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  box-sizing: border-box;
+  max-width: calc(100% - 5.4rem);
+  margin: 0;
+  padding: 0.28rem 0.55rem 0.28rem 0.28rem;
+  border: 1px solid rgba(186, 210, 226, 0.28);
+  border-radius: 999px;
+  background: rgba(3, 8, 16, 0.88);
+  color: #eef4f8;
+  pointer-events: none;
+}
+
+.radiant-compass[hidden] { display: none; }
+
+.radiant-compass-dial {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 auto;
+  display: block;
+}
+
+.radiant-compass-ring {
+  fill: rgba(4, 10, 18, 0.35);
+  stroke: rgba(198, 218, 232, 0.5);
+  stroke-width: 1.25;
+}
+
+.radiant-compass-mark {
+  stroke: rgba(210, 224, 236, 0.55);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.radiant-compass-mark.is-n { stroke: #fff; stroke-width: 1.6; }
+
+.radiant-compass-tick {
+  fill: rgba(226, 236, 244, 0.82);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.radiant-compass-tick.is-n { fill: #fff; font-size: 11px; }
+
+.radiant-compass-needle {
+  fill: #e7f6ff;
+  filter: drop-shadow(0 0 3px rgba(170, 220, 255, 0.95));
+}
+
+.radiant-compass-hub { fill: #f7fbff; }
+
+.radiant-compass-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.18rem;
+  min-width: 0;
+}
+
+.radiant-compass-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.02rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.radiant-compass-bearing,
+.radiant-compass-alt,
+.radiant-compass-look {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radiant-compass-bearing {
+  color: #f7fbff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.radiant-compass-alt,
+.radiant-compass-look {
+  color: rgba(214, 226, 236, 0.82);
+  font-size: 0.66rem;
+}
+
+.radiant-compass[data-up="false"] .radiant-compass-alt {
+  color: #e2c27a;
+}
+
+.radiant-compass-phone {
+  pointer-events: auto;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0.22rem 0.4rem;
+  border: 1px solid rgba(190, 210, 225, 0.4);
+  border-radius: 999px;
+  background: rgba(8, 14, 24, 0.55);
+  color: rgba(236, 244, 250, 0.92);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.radiant-compass-phone[hidden] { display: none; }
+
+.radiant-compass-phone:hover,
+.radiant-compass-phone:focus-visible { color: #fff; border-color: rgba(230, 242, 250, 0.75); }
+
+.radiant-compass-phone:focus-visible {
+  outline: 1px solid rgba(255, 255, 255, 0.75);
+  outline-offset: 2px;
+}
+
+.radiant-bearing[data-up="true"] { color: var(--text-primary); }
+.radiant-bearing[data-up="false"] { color: var(--accent-amber); }
+
 .radiant-sketch,
 .radiant-attr,
 .radiant-note,
@@ -182,6 +316,23 @@
 #card-radiant.is-maximized .radiant-line,
 #card-radiant.is-maximized .radiant-tip,
 #card-radiant.is-maximized .radiant-moon { font-size: 0.92rem; }
+
+#card-radiant.is-maximized .radiant-compass {
+  top: 0.7rem;
+  left: 0.7rem;
+  gap: 0.7rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.4rem;
+}
+
+#card-radiant.is-maximized .radiant-compass-dial {
+  width: 104px;
+  height: 104px;
+}
+
+#card-radiant.is-maximized .radiant-compass-bearing { font-size: 1.05rem; }
+#card-radiant.is-maximized .radiant-compass-alt,
+#card-radiant.is-maximized .radiant-compass-look { font-size: 0.84rem; }
+#card-radiant.is-maximized .radiant-compass-phone { font-size: 0.72rem; }
 
 @media (min-width: 860px) {
   #card-radiant.is-maximized { overflow: hidden; }

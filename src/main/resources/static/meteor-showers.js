@@ -1,8 +1,9 @@
 /* Active meteor showers and a sketch of each radiant.
  * Polls /api/meteor-showers. Streaks follow the zenithal hourly rate.
  * They are a drawing, not a count of meteors overhead.
+ * A saved location turns the radiant into a compass bearing in this browser.
  */
-(function () {
+(function (root) {
   'use strict';
 
   var POLL_MS = 30 * 60 * 1000;
@@ -21,6 +22,10 @@
   var viewH = 0;
   var canvas = null;
   var ctx = null;
+  var compassMemo = null;
+  var phoneOn = false;
+  var phoneHeading = null;
+  var compassTimer = 0;
 
   function tr(key) {
     if (!window.I18n) return key;
@@ -59,6 +64,195 @@
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
       return ((t ^ t >>> 14) >>> 0) / 4294967296;
     };
+  }
+
+  /* Compass: right ascension and declination, at a place and a UTC instant,
+   * become azimuth, altitude and a 16-point label. Azimuth is degrees clockwise
+   * from true north. The 8-point names are the dial and the horizon ticks. */
+  var DIR16 = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+  var DIR8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+  function wrap360(deg) {
+    if (!Number.isFinite(deg)) return NaN;
+    var x = deg % 360;
+    return x < 0 ? x + 360 : x;
+  }
+
+  /** Shortest signed turn from `center` to `azimuth`, east positive (to the right when facing center). */
+  function signedDelta(azimuth, center) {
+    return wrap360(azimuth - center + 180) - 180;
+  }
+
+  function displayDeg(azimuthDeg) {
+    var rounded = Math.round(wrap360(azimuthDeg));
+    return rounded === 360 ? 0 : rounded;
+  }
+
+  function cardinal16(azimuthDeg) {
+    var az = wrap360(azimuthDeg);
+    if (!Number.isFinite(az)) return null;
+    return DIR16[Math.round(az / 22.5) % 16];
+  }
+
+  function cardinal8(azimuthDeg) {
+    var az = wrap360(azimuthDeg);
+    if (!Number.isFinite(az)) return null;
+    return DIR8[Math.round(az / 45) % 8];
+  }
+
+  function dirLabel(code) {
+    if (!code) return '';
+    var key = 'rad_dir_' + String(code).toLowerCase();
+    var text = tr(key);
+    return text === key ? code : text;
+  }
+
+  /** Mean solar clock at a longitude, HH:MM. Approximate, and enough for a rise hint. */
+  function clockAtLongitude(date, lon) {
+    if (!(date instanceof Date) || !Number.isFinite(date.getTime()) || !Number.isFinite(lon)) return '';
+    var shifted = new Date(date.getTime() + lon * 4 * 60 * 1000);
+    var h = shifted.getUTCHours();
+    var m = shifted.getUTCMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function nextRise(Astronomy, when, observer, raHours, decDeg) {
+    var start = when.getTime();
+    if (!Number.isFinite(start)) return null;
+    var step = 5 * 60 * 1000;
+    var prevAlt;
+    try {
+      prevAlt = Astronomy.Horizon(when, observer, raHours, decDeg, 'normal').altitude;
+    } catch (e) {
+      return null;
+    }
+    var prevT = start;
+    var limit = start + 24 * 60 * 60 * 1000;
+    for (var t = start + step; t <= limit; t += step) {
+      var alt;
+      try {
+        alt = Astronomy.Horizon(new Date(t), observer, raHours, decDeg, 'normal').altitude;
+      } catch (e2) {
+        return null;
+      }
+      if (prevAlt < 0 && alt >= 0) {
+        var frac = prevAlt === alt ? 0 : prevAlt / (prevAlt - alt);
+        var ms = prevT + frac * (t - prevT);
+        var hor;
+        try {
+          hor = Astronomy.Horizon(new Date(ms), observer, raHours, decDeg, 'normal');
+        } catch (e3) {
+          return null;
+        }
+        var az = wrap360(hor.azimuth);
+        var azDeg = displayDeg(az);
+        return {
+          time: new Date(ms),
+          azimuth: az,
+          azimuthDeg: azDeg,
+          cardinal: cardinal16(azDeg)
+        };
+      }
+      prevAlt = alt;
+      prevT = t;
+    }
+    return null;
+  }
+
+  /**
+   * Azimuth, altitude and cardinal label for a radiant.
+   * `up` follows the rounded altitude, so 0° counts as above the horizon.
+   * When the radiant is below, `rise` is the next climb through the horizon
+   * in the coming day, or null when it stays down.
+   */
+  function bearing(Astronomy, when, lat, lon, raHours, decDeg) {
+    if (!Astronomy || !(when instanceof Date) || !Number.isFinite(when.getTime())) return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+    if (!Number.isFinite(raHours) || !Number.isFinite(decDeg) || decDeg < -90 || decDeg > 90) return null;
+    var observer = new Astronomy.Observer(lat, lon, 0);
+    var hor;
+    try {
+      hor = Astronomy.Horizon(when, observer, raHours, decDeg, 'normal');
+    } catch (e) {
+      return null;
+    }
+    if (!hor || !Number.isFinite(hor.azimuth) || !Number.isFinite(hor.altitude)) return null;
+    var azimuth = wrap360(hor.azimuth);
+    var altitude = hor.altitude;
+    var azimuthDeg = displayDeg(azimuth);
+    var altitudeDeg = Math.round(altitude);
+    var up = altitudeDeg >= 0;
+    var rise = up ? null : nextRise(Astronomy, when, observer, raHours, decDeg);
+    return {
+      azimuth: azimuth,
+      altitude: altitude,
+      azimuthDeg: azimuthDeg,
+      altitudeDeg: altitudeDeg,
+      cardinal: cardinal16(azimuthDeg),
+      cardinal8: cardinal8(azimuthDeg),
+      up: up,
+      rise: rise,
+      staysDown: !up && !rise
+    };
+  }
+
+  /**
+   * Azimuth window along the canvas horizon, centered on the radiant.
+   * `scalePxPerRad` is the chart's horizontal scale (pixels per tangent-plane radian).
+   * The full width is 2 * atan(halfWidth / scale), so the ticks match the sketch.
+   */
+  function horizonSpan(centerAzimuthDeg, widthPx, scalePxPerRad) {
+    var center = wrap360(centerAzimuthDeg);
+    if (!Number.isFinite(center)) return null;
+    var halfPx = Math.max(0, Number(widthPx) || 0) / 2;
+    var scale = Number(scalePxPerRad);
+    var halfRad = (Number.isFinite(scale) && scale > 1 && halfPx > 0)
+      ? Math.atan(halfPx / scale)
+      : Math.PI / 3;
+    return { center: center, halfDeg: halfRad * 180 / Math.PI };
+  }
+
+  /** Cardinal and 15° ticks inside a horizon span. `u` is -1 at the left edge and +1 at the right. */
+  function horizonTicks(span) {
+    if (!span || !Number.isFinite(span.center) || !Number.isFinite(span.halfDeg) || span.halfDeg <= 1) return [];
+    var ticks = [];
+    for (var az = 0; az < 360; az += 15) {
+      var delta = signedDelta(az, span.center);
+      if (Math.abs(delta) > span.halfDeg - 0.01) continue;
+      var major = az % 45 === 0;
+      ticks.push({
+        azimuth: az,
+        delta: delta,
+        u: delta / span.halfDeg,
+        major: major,
+        code: major ? DIR8[az / 45] : null,
+        center: false
+      });
+    }
+    ticks.push({ azimuth: span.center, delta: 0, u: 0, major: false, code: null, center: true });
+    return ticks;
+  }
+
+  /** Short HUD lines and the one-line status, in the active language. */
+  function phrases(fix, t, clockText) {
+    if (!fix || typeof t !== 'function') return null;
+    var dir = t('rad_dir_' + String(fix.cardinal || '').toLowerCase());
+    var bearingText = t('rad_bearing', dir, fix.azimuthDeg);
+    var altText = t('rad_alt', fix.altitudeDeg);
+    var look;
+    var status;
+    if (fix.up) {
+      look = t('rad_look', dir);
+      status = t('rad_face', dir, fix.azimuthDeg, fix.altitudeDeg);
+    } else if (fix.rise) {
+      var riseDir = t('rad_dir_' + String(fix.rise.cardinal || '').toLowerCase());
+      look = t('rad_look_rise', riseDir);
+      status = t('rad_below_rises', riseDir, clockText || '');
+    } else {
+      look = t('rad_look_down');
+      status = t('rad_below_stays');
+    }
+    return { bearing: bearingText, alt: altText, look: look, status: status, cardinal: dir };
   }
 
   function showers() {
@@ -163,6 +357,7 @@
     }
     return {
       radiant: place(radiantT),
+      scale: scale,
       stars: raw.map(function (star) {
         var p = place(star.t);
         return { name: star.name, mag: star.mag, x: p.x, y: p.y };
@@ -201,7 +396,7 @@
       - Math.sin(x * 0.0037) * viewH * 0.018;
   }
 
-  function drawHorizon() {
+  function drawHorizon(ticks) {
     ctx.beginPath();
     ctx.moveTo(0, viewH);
     var steps = 40;
@@ -222,9 +417,53 @@
     ctx.strokeStyle = 'rgba(190, 202, 216, 0.28)';
     ctx.lineWidth = 1;
     ctx.stroke();
+    if (!ticks || !ticks.length) return;
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.font = '500 10px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    var lastLabel = -999;
+    ticks.forEach(function (tick) {
+      var x = viewW * 0.5 + tick.u * (viewW * 0.5 - 16);
+      if (x < 8 || x > viewW - 8) return;
+      var y = horizonY(x);
+      var tall = tick.center ? 11 : (tick.major ? 7 : 4);
+      ctx.strokeStyle = tick.center ? 'rgba(220, 236, 248, 0.7)' : 'rgba(190, 206, 220, 0.38)';
+      ctx.beginPath();
+      ctx.moveTo(x, y - 1);
+      ctx.lineTo(x, y - tall);
+      ctx.stroke();
+      if (!tick.label) return;
+      if (x - lastLabel < 28) return;
+      lastLabel = x;
+      ctx.fillStyle = 'rgba(214, 226, 236, 0.62)';
+      ctx.fillText(tick.label, x, y - tall - 2);
+    });
+    ctx.restore();
   }
 
-  function drawLabels(stars) {
+  /** Canvas-space box of the compass pill, so star names can step out from under it. */
+  function compassAvoid() {
+    var box = document.getElementById('radiant-compass');
+    if (!box || box.hidden || !canvas) return null;
+    var frame = canvas.getBoundingClientRect();
+    var rect = box.getBoundingClientRect();
+    if (!frame.width || !rect.width) return null;
+    return {
+      left: rect.left - frame.left - 6,
+      top: rect.top - frame.top - 4,
+      right: rect.right - frame.left + 10,
+      bottom: rect.bottom - frame.top + 6
+    };
+  }
+
+  function labelHits(avoid, left, right, y, size) {
+    if (!avoid) return false;
+    return left < avoid.right && right > avoid.left && (y + size / 2) > avoid.top && (y - size / 2) < avoid.bottom;
+  }
+
+  function drawLabels(stars, avoid) {
     var size = viewW > 720 ? 14 : 12;
     ctx.font = '500 ' + size + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textBaseline = 'middle';
@@ -238,10 +477,11 @@
       var anchor = rightSide ? star.x + 8 : star.x - 8;
       var left = rightSide ? anchor : anchor - width;
       var y = star.y;
+      if (labelHits(avoid, left, left + width, y, size)) y = avoid.bottom + size * 0.65;
       var guard = 0;
-      while (guard < 6 && placed.some(function (p) {
+      while (guard < 8 && (labelHits(avoid, left, left + width, y, size) || placed.some(function (p) {
         return Math.abs(p.y - y) < size && left < p.right && left + width > p.left;
-      })) {
+      }))) {
         y += size;
         guard++;
       }
@@ -306,6 +546,16 @@
       return;
     }
     var plot = project(shower);
+    var fix = compassFor(shower);
+    var span = fix && plot.scale ? horizonSpan(fix.azimuth, viewW, plot.scale) : null;
+    var ticks = span ? horizonTicks(span).map(function (tick) {
+      return {
+        u: tick.u,
+        major: tick.major,
+        center: tick.center,
+        label: tick.code ? dirLabel(tick.code) : ''
+      };
+    }) : null;
     drawMeteors(plot.radiant);
     plot.stars.forEach(function (star) {
       var alpha = star.mag < 1.4 ? 1 : star.mag < 2.4 ? 0.92 : 0.78;
@@ -323,8 +573,8 @@
     ctx.beginPath();
     ctx.arc(plot.radiant.x, plot.radiant.y, 1.5, 0, Math.PI * 2);
     ctx.fill();
-    drawLabels(plot.stars);
-    drawHorizon();
+    drawLabels(plot.stars, compassAvoid());
+    drawHorizon(ticks);
   }
 
   function spawn(shower) {
@@ -421,6 +671,252 @@
     node.setAttribute('data-rating', rating || '');
   }
 
+  function readLocation() {
+    if (root.OrbitlyLocation && typeof root.OrbitlyLocation.get === 'function') return root.OrbitlyLocation.get();
+    return null;
+  }
+
+  function compassFor(shower) {
+    var loc = readLocation();
+    if (!shower || !loc || !root.Astronomy) return null;
+    var ra = Number(shower.radiantRaHours);
+    var dec = Number(shower.radiantDecDeg);
+    if (!Number.isFinite(ra) || !Number.isFinite(dec)) return null;
+    var minute = Math.floor(Date.now() / 60000);
+    var key = [shower.id, loc.lat, loc.lon, minute, ra, dec].join('|');
+    if (compassMemo && compassMemo.key === key) return compassMemo.fix;
+    var fix = bearing(root.Astronomy, new Date(), loc.lat, loc.lon, ra, dec);
+    compassMemo = { key: key, fix: fix };
+    return fix;
+  }
+
+  function phoneCompassAvailable() {
+    if (typeof window === 'undefined' || !window.DeviceOrientationEvent) return false;
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var touch = navigator.maxTouchPoints > 0;
+    // iOS exposes requestPermission on phones and iPads. Desktop Chrome does too,
+    // so a touch point or a coarse pointer is what marks a device that can face a heading.
+    var ios = typeof DeviceOrientationEvent.requestPermission === 'function';
+    if (ios) return !!(touch || coarse);
+    return !!(coarse && touch);
+  }
+
+  function svgEl(name, attrs) {
+    var node = document.createElementNS('http://www.w3.org/2000/svg', name);
+    if (attrs) {
+      Object.keys(attrs).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    }
+    return node;
+  }
+
+  function ensureBearingLine() {
+    if (document.getElementById('radiant-bearing')) return;
+    var detail = document.getElementById('radiant-detail');
+    if (!detail) return;
+    var line = document.createElement('p');
+    line.id = 'radiant-bearing';
+    line.className = 'radiant-line radiant-bearing';
+    line.hidden = true;
+    var after = document.getElementById('radiant-constellation');
+    if (after && after.parentNode === detail) detail.insertBefore(line, after.nextSibling);
+    else detail.insertBefore(line, detail.firstChild);
+    var note = document.createElement('p');
+    note.id = 'radiant-compass-noloc';
+    note.className = 'radiant-note';
+    note.hidden = true;
+    detail.insertBefore(note, line.nextSibling);
+  }
+
+  function ensureCompass() {
+    var frame = canvas && canvas.parentNode;
+    if (!frame || document.getElementById('radiant-compass')) return;
+    var box = document.createElement('div');
+    box.id = 'radiant-compass';
+    box.className = 'radiant-compass';
+    box.hidden = true;
+
+    var dial = svgEl('svg', {
+      class: 'radiant-compass-dial',
+      viewBox: '0 0 120 120',
+      'aria-hidden': 'true'
+    });
+    dial.appendChild(svgEl('circle', { cx: '60', cy: '60', r: '54', class: 'radiant-compass-ring' }));
+    var rose = svgEl('g', { id: 'radiant-compass-rose' });
+    DIR8.forEach(function (code, i) {
+      var ang = i * Math.PI / 4;
+      var c = Math.sin(ang);
+      var s = -Math.cos(ang);
+      var mark = svgEl('line', {
+        x1: String(60 + c * 46),
+        y1: String(60 + s * 46),
+        x2: String(60 + c * 52),
+        y2: String(60 + s * 52),
+        class: 'radiant-compass-mark' + (code === 'N' ? ' is-n' : '')
+      });
+      rose.appendChild(mark);
+      var text = svgEl('text', {
+        x: String(60 + c * 36),
+        y: String(60 + s * 36),
+        'text-anchor': 'middle',
+        'dominant-baseline': 'central',
+        class: 'radiant-compass-tick' + (code === 'N' ? ' is-n' : ''),
+        'data-dir': code
+      });
+      text.textContent = code;
+      rose.appendChild(text);
+    });
+    dial.appendChild(rose);
+    var needle = svgEl('g', { id: 'radiant-compass-needle' });
+    needle.appendChild(svgEl('polygon', {
+      points: '60,16 67,64 60,56 53,64',
+      class: 'radiant-compass-needle'
+    }));
+    needle.appendChild(svgEl('circle', { cx: '60', cy: '64', r: '2.2', class: 'radiant-compass-hub' }));
+    dial.appendChild(needle);
+    box.appendChild(dial);
+
+    var copy = document.createElement('div');
+    copy.className = 'radiant-compass-copy';
+    var readout = document.createElement('div');
+    readout.className = 'radiant-compass-readout';
+    readout.setAttribute('aria-hidden', 'true');
+    ['bearing', 'alt', 'look'].forEach(function (part) {
+      var p = document.createElement('p');
+      p.id = 'radiant-compass-' + part;
+      p.className = 'radiant-compass-' + part;
+      readout.appendChild(p);
+    });
+    copy.appendChild(readout);
+
+    var phone = document.createElement('button');
+    phone.type = 'button';
+    phone.id = 'radiant-compass-phone';
+    phone.className = 'radiant-compass-phone';
+    phone.hidden = true;
+    phone.setAttribute('aria-pressed', 'false');
+    phone.addEventListener('click', onPhoneClick);
+    copy.appendChild(phone);
+    box.appendChild(copy);
+
+    var motion = document.getElementById('radiant-motion');
+    if (motion && motion.parentNode === frame) frame.insertBefore(box, motion);
+    else frame.appendChild(box);
+  }
+
+  function setRotate(node, deg) {
+    if (!node || !Number.isFinite(deg)) return;
+    node.setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' 60 60)');
+  }
+
+  function paintPhoneButton() {
+    var btn = document.getElementById('radiant-compass-phone');
+    if (!btn) return;
+    btn.hidden = !phoneCompassAvailable();
+    btn.setAttribute('aria-pressed', phoneOn ? 'true' : 'false');
+    btn.textContent = tr(phoneOn ? 'rad_compass_north' : 'rad_compass_align');
+    btn.setAttribute('aria-label', tr(phoneOn ? 'rad_compass_north_aria' : 'rad_compass_align_aria'));
+  }
+
+  function paintCompass() {
+    ensureBearingLine();
+    ensureCompass();
+    var box = document.getElementById('radiant-compass');
+    var line = document.getElementById('radiant-bearing');
+    var note = document.getElementById('radiant-compass-noloc');
+    var shower = current();
+    var fix = shower ? compassFor(shower) : null;
+    paintPhoneButton();
+    if (!shower || !fix) {
+      if (box) box.hidden = true;
+      if (line) {
+        line.hidden = true;
+        line.textContent = '';
+      }
+      if (note) {
+        var showNote = !!(shower && !readLocation());
+        note.hidden = !showNote;
+        note.textContent = showNote ? tr('rad_compass_noloc') : '';
+      }
+      return;
+    }
+    var loc = readLocation();
+    var clock = fix.rise ? clockAtLongitude(fix.rise.time, loc ? loc.lon : NaN) : '';
+    var copy = phrases(fix, tr, clock);
+    if (note) note.hidden = true;
+    if (line && copy) {
+      line.hidden = false;
+      line.textContent = copy.status;
+      line.setAttribute('data-up', fix.up ? 'true' : 'false');
+    }
+    if (!box || !copy) return;
+    box.hidden = false;
+    box.setAttribute('data-up', fix.up ? 'true' : 'false');
+    var bearingNode = document.getElementById('radiant-compass-bearing');
+    var altNode = document.getElementById('radiant-compass-alt');
+    var lookNode = document.getElementById('radiant-compass-look');
+    if (bearingNode) bearingNode.textContent = copy.bearing;
+    if (altNode) altNode.textContent = copy.alt;
+    if (lookNode) lookNode.textContent = copy.look;
+    document.querySelectorAll('.radiant-compass-tick').forEach(function (node) {
+      node.textContent = dirLabel(node.getAttribute('data-dir'));
+    });
+    var face = phoneOn && phoneHeading != null ? phoneHeading : 0;
+    setRotate(document.getElementById('radiant-compass-rose'), -face);
+    setRotate(document.getElementById('radiant-compass-needle'), fix.azimuth - face);
+  }
+
+  function onPhoneOrient(event) {
+    if (!phoneOn || !event) return;
+    var absolute = event.absolute === true || typeof event.webkitCompassHeading === 'number';
+    if (!absolute) return;
+    var heading = null;
+    if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
+      heading = wrap360(event.webkitCompassHeading);
+    } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
+      heading = wrap360(360 - event.alpha);
+    }
+    if (heading == null) return;
+    if (phoneHeading != null && Math.abs(signedDelta(heading, phoneHeading)) < 0.4) return;
+    phoneHeading = heading;
+    paintCompass();
+  }
+
+  function startPhone() {
+    if (phoneOn || typeof window === 'undefined') return;
+    phoneOn = true;
+    phoneHeading = null;
+    window.addEventListener('deviceorientationabsolute', onPhoneOrient, true);
+    window.addEventListener('deviceorientation', onPhoneOrient, true);
+    paintPhoneButton();
+    paintCompass();
+  }
+
+  function stopPhone() {
+    phoneOn = false;
+    phoneHeading = null;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('deviceorientationabsolute', onPhoneOrient, true);
+      window.removeEventListener('deviceorientation', onPhoneOrient, true);
+    }
+    paintPhoneButton();
+    paintCompass();
+  }
+
+  function onPhoneClick() {
+    if (phoneOn) {
+      stopPhone();
+      return;
+    }
+    var sensor = window.DeviceOrientationEvent;
+    if (sensor && typeof sensor.requestPermission === 'function') {
+      sensor.requestPermission().then(function (state) {
+        if (state === 'granted') startPhone();
+      }).catch(function () {});
+      return;
+    }
+    startPhone();
+  }
+
   function renderList(shower) {
     var list = document.getElementById('radiant-list');
     if (!list) return;
@@ -463,6 +959,7 @@
     if (!shower) {
       if (detail) detail.hidden = true;
       if (empty) empty.hidden = report ? true : empty.hidden;
+      paintCompass();
       draw();
       return;
     }
@@ -489,6 +986,7 @@
     setText('radiant-tip', hint === hintKey ? '' : hint);
     renderList(shower);
     paintMotion();
+    paintCompass();
     draw();
   }
 
@@ -507,6 +1005,7 @@
     var empty = document.getElementById('radiant-empty');
     if (detail) detail.hidden = true;
     if (empty) empty.hidden = false;
+    paintCompass();
     draw();
   }
 
@@ -575,6 +1074,22 @@
       paintMotion();
       render();
     });
+    window.addEventListener('orbitly:location-changed', function () {
+      compassMemo = null;
+      paintCompass();
+      draw();
+    });
+    ensureBearingLine();
+    ensureCompass();
+    paintPhoneButton();
+    if (!compassTimer) {
+      compassTimer = window.setInterval(function () {
+        if (!cardShown()) return;
+        compassMemo = null;
+        paintCompass();
+        draw();
+      }, 60000);
+    }
     fit();
     draw();
     if (window.OrbitlyFeeds) {
@@ -590,6 +1105,23 @@
     }
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
-  else bind();
-})();
+  var api = {
+    wrap360: wrap360,
+    signedDelta: signedDelta,
+    cardinal16: cardinal16,
+    cardinal8: cardinal8,
+    bearing: bearing,
+    horizonSpan: horizonSpan,
+    horizonTicks: horizonTicks,
+    clockAtLongitude: clockAtLongitude,
+    phrases: phrases
+  };
+
+  root.OrbitlyRadiantCompass = api;
+  if (typeof module === 'object' && module.exports && typeof document === 'undefined') module.exports = api;
+
+  if (typeof document !== 'undefined' && document.getElementById) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+    else bind();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);

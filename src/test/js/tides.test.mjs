@@ -72,7 +72,7 @@ test('the card, sources and cache are wired', () => {
   assert.match(html, /id="tides-now"/);
   assert.match(html, /tides\.js\?v=/);
   assert.match(html, /tides\.css\?v=/);
-  assert.match(worker, /orbitly-v43/);
+  assert.match(worker, /orbitly-v44/);
   assert.equal(worker.includes("'/tides.js'"), true);
   assert.equal(worker.includes("'/tides.css'"), true);
   assert.equal(/real-?time|moonphase/i.test(src), false);
