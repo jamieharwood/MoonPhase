@@ -37,6 +37,11 @@ public class SnapshotDocument {
     private double voyager1HelioDistanceAu;
     private double voyager2HelioDistanceAu;
     private double moonDistanceKm;
+    /**
+     * Equilibrium tidal index. Boxed: documents stored before this field existed read
+     * {@code null}, and {@link HistoryService} recalculates it from the timestamp.
+     */
+    private Double tidalIndex;
     private double earthSpeedKmPerSec;
     private double earthSpeedKmPerHour;
     private double voyager1DistanceAu;
@@ -82,6 +87,7 @@ public class SnapshotDocument {
         doc.voyager1HelioDistanceAu = s.voyager1HelioDistanceAu();
         doc.voyager2HelioDistanceAu = s.voyager2HelioDistanceAu();
         doc.moonDistanceKm = s.moonDistanceKm();
+        doc.tidalIndex = s.tidalIndex();
         doc.earthSpeedKmPerSec = s.earthSpeedKmPerSec();
         doc.earthSpeedKmPerHour = s.earthSpeedKmPerHour();
         doc.voyager1DistanceAu = s.voyager1DistanceAu();
@@ -121,6 +127,7 @@ public class SnapshotDocument {
     public double getVoyager1HelioDistanceAu() { return voyager1HelioDistanceAu; }
     public double getVoyager2HelioDistanceAu() { return voyager2HelioDistanceAu; }
     public double getMoonDistanceKm() { return moonDistanceKm; }
+    public Double getTidalIndex() { return tidalIndex; }
     public double getEarthSpeedKmPerSec() { return earthSpeedKmPerSec; }
     public double getEarthSpeedKmPerHour() { return earthSpeedKmPerHour; }
     public double getVoyager1DistanceAu() { return voyager1DistanceAu; }

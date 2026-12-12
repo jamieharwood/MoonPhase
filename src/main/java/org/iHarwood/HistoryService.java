@@ -1,6 +1,7 @@
 package org.iHarwood;
 
 import org.bson.Document;
+import org.iHarwood.MoonPhaseModule.TidalMechanics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,6 +59,7 @@ public class HistoryService {
             Map.entry("moonIlluminationPercent",  d -> d.getMoonIlluminationPercent()),
             Map.entry("moonAgeDays",              d -> d.getMoonAgeDays()),
             Map.entry("moonDistanceKm",           SnapshotDocument::getMoonDistanceKm),
+            Map.entry("tidalIndex",               HistoryService::tidalIndexOf),
             Map.entry("daysUntilFullMoon",        d -> d.getDaysUntilFullMoon()),
             Map.entry("sunDistanceAu",            SnapshotDocument::getSunDistanceAu),
             Map.entry("mercuryDistanceAu",        SnapshotDocument::getMercuryDistanceAu),
@@ -300,6 +302,16 @@ public class HistoryService {
             logger.warn("Failed to aggregate monthly history from MongoDB: {}", e.getMessage());
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * The stored tidal index, or for a snapshot saved before it was recorded, the same
+     * calculation at its timestamp. It depends only on the instant, so the two agree.
+     */
+    static double tidalIndexOf(SnapshotDocument doc) {
+        Double stored = doc.getTidalIndex();
+        if (stored != null) return stored;
+        return doc.getTimestamp() == null ? 0.0 : TidalMechanics.tidalIndex(doc.getTimestamp());
     }
 
     private double extractMetric(SnapshotDocument doc, String metric) {

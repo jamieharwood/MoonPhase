@@ -194,6 +194,9 @@ public class CalculationOrchestrator {
         double moonDistKm = MoonDistance.distanceKmNow();
         double[] moonRange = MoonDistance.minMaxDistanceKmNow();
         sb.moonDistanceKm(moonDistKm);
+        double tidalIndex = TidalMechanics.tidalIndexNow();
+        sb.tidalIndex(tidalIndex);
+        logger.info("Equilibrium tidal index: {}", String.format("%.3f", tidalIndex));
         logger.info("Current Moon distance: {}", MoonDistance.formatDistanceKm(moonDistKm));
         logDistanceBar(null, moonDistKm, moonRange[0], moonRange[1], 0);
         logger.info("{}        {}        {}",
@@ -368,6 +371,7 @@ public class CalculationOrchestrator {
         sb.earthAxialTiltDegrees(EarthAxialTilt.tiltDegrees(target));
         // Moon distance
         sb.moonDistanceKm(MoonDistance.distanceKm(target));
+        sb.tidalIndex(TidalMechanics.tidalIndex(target));
         // Light travel times from reused distances
         sb.lightTimeSunToEarth(LightTravelTime.formatTravelTime(sunDistAu));
         sb.lightTimeSunToMercury(LightTravelTime.formatTravelTime(mercuryHelio));

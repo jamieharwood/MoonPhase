@@ -18,6 +18,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TidalMechanicsTest {
 
     @Test
+    void tidalIndexMatchesTheReportCurve() {
+        ZonedDateTime when = ZonedDateTime.parse("2026-12-12T12:00:00Z");
+        TidalMechanics.Report report = TidalMechanics.report(when);
+        assertEquals(report.current().amplitude(), TidalMechanics.tidalIndex(when), 1e-9);
+        for (TidalMechanics.Sample sample : report.samples()) {
+            assertEquals(sample.amplitude(),
+                    TidalMechanics.tidalIndex(Instant.ofEpochMilli(sample.epochMillis())), 1e-6);
+        }
+    }
+
+    @Test
+    void tidalIndexRunsFromNeapToSpringOverAMonth() {
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        double lo = Double.POSITIVE_INFINITY;
+        double hi = Double.NEGATIVE_INFINITY;
+        for (int hour = 0; hour < 30 * 24; hour += 6) {
+            double index = TidalMechanics.tidalIndex(start.plus(Duration.ofHours(hour)));
+            lo = Math.min(lo, index);
+            hi = Math.max(hi, index);
+        }
+        assertTrue(lo > 0.3 && lo < 0.75, "neap " + lo);
+        assertTrue(hi > 1.3 && hi < 1.9, "spring " + hi);
+    }
+
+    @Test
     void meanDistancesAreTheUnitOfTheIndex() {
         assertEquals(1.0, TidalMechanics.lunarForce(TidalMechanics.MEAN_MOON_DISTANCE_KM), 1e-12);
         assertEquals(TidalMechanics.SOLAR_TO_LUNAR,
