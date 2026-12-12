@@ -691,14 +691,21 @@
     else draw();
   }
 
-  function focus(i) {
-    var next = E.selectItem({ paused: paused }, i, items.length);
+  function focus(i, options) {
+    var pauseNow = !!(options && options.pause);
+    var next = E.selectItem({ paused: pauseNow || paused }, i, items.length);
     index = next.index;
     paused = next.paused;
     cycleElapsed = next.cycleElapsed;
-    flybyElapsed = 0;
-    fadeElapsed = 0;
+    // A list click holds the object at its published miss distance.
+    flybyElapsed = pauseNow ? E.CYCLE_MS / 2 : 0;
+    fadeElapsed = pauseNow ? E.FADE_MS : 0;
     sync();
+    if (pauseNow && !drag && !pinch) {
+      draw();
+      stopLoop();
+      return;
+    }
     if (offscreenFlag) draw();
     else ensureLoop();
     draw();

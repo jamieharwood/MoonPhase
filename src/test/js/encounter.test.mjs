@@ -285,13 +285,13 @@ test('the close-approach view is wired for drag, zoom, cycling, and night mode',
   assert.match(html, /encounter-math\.js\?v=/);
   assert.match(html, /encounter\.js\?v=/);
   assert.match(html, /encounter\.css\?v=/);
-  assert.match(worker, /orbitly-v52/);
+  assert.match(worker, /orbitly-v53/);
   for (const asset of ['/encounter.js', '/encounter-math.js', '/encounter.css']) {
     assert.match(worker, new RegExp(asset.replace('/', '\\/')));
   }
   assert.match(bodies, /OrbitlyEncounter\.setApproaches/);
   assert.match(bodies, /small-body-select/);
-  assert.match(bodies, /OrbitlyEncounter\.focus/);
+  assert.match(bodies, /OrbitlyEncounter\.focus\(\s*index,\s*\{\s*pause:\s*true\s*\}\s*\)/);
 
   for (const file of ['encounter.js', 'encounter-math.js', 'encounter.css']) {
     const text = read(file);
@@ -312,4 +312,311 @@ test('encounter strings exist in every language without banned claims', () => {
     assert.match(I18n.t('enc_index', 1, 4), /1/);
     assert.match(I18n.t('enc_progress', 2, 5), /2/);
   }
+});
+
+function classTokens(el) {
+  return String(el.className || '').split(/\s+/).filter(Boolean);
+}
+
+function bootEncounterPage() {
+  const ids = new Map();
+  const queue = [];
+  let nextFrame = 1;
+  let clock = 0;
+  const listeners = {};
+
+  function walk(node, visit) {
+    const kids = node._children || [];
+    for (const child of kids) {
+      if (!child || child.nodeType === 3) continue;
+      visit(child);
+      walk(child, visit);
+    }
+  }
+
+  function matches(el, sel) {
+    if (sel.charAt(0) === '.') return classTokens(el).includes(sel.slice(1));
+    if (sel.charAt(0) === '#') return el.id === sel.slice(1);
+    return String(el.tagName || '').toLowerCase() === sel.toLowerCase();
+  }
+
+  function queryAll(root, selector) {
+    let nodes = [root];
+    for (const part of selector.trim().split(/\s+/)) {
+      const next = [];
+      for (const node of nodes) {
+        walk(node, (el) => {
+          if (matches(el, part)) next.push(el);
+        });
+      }
+      nodes = next;
+    }
+    return nodes;
+  }
+
+  function createElement(tag) {
+    const el = {
+      nodeType: 1,
+      tagName: String(tag).toUpperCase(),
+      id: '',
+      className: '',
+      hidden: false,
+      disabled: false,
+      style: {},
+      parentNode: null,
+      clientWidth: 0,
+      clientHeight: 0,
+      width: 0,
+      height: 0,
+      _children: [],
+      _attrs: {},
+      _on: {},
+      _text: ''
+    };
+    Object.defineProperty(el, 'childNodes', { get() { return el._children; } });
+    Object.defineProperty(el, 'textContent', {
+      get() {
+        if (el._children.length) return el._children.map((child) => child.textContent || '').join('');
+        return el._text || '';
+      },
+      set(value) {
+        el._text = value == null ? '' : String(value);
+        el._children = [];
+      }
+    });
+    el.classList = {
+      contains(name) { return classTokens(el).includes(name); },
+      toggle(name, force) {
+        const has = classTokens(el).includes(name);
+        const on = force === undefined ? !has : !!force;
+        const tokens = classTokens(el).filter((token) => token !== name);
+        if (on) tokens.push(name);
+        el.className = tokens.join(' ');
+        return on;
+      },
+      add(name) { this.toggle(name, true); },
+      remove(name) { this.toggle(name, false); }
+    };
+    el.setAttribute = (key, value) => {
+      el._attrs[key] = String(value);
+      if (key === 'id') {
+        if (el.id && ids.get(el.id) === el) ids.delete(el.id);
+        el.id = String(value);
+        ids.set(el.id, el);
+      }
+    };
+    el.getAttribute = (key) => (Object.prototype.hasOwnProperty.call(el._attrs, key) ? el._attrs[key] : null);
+    el.removeAttribute = (key) => { delete el._attrs[key]; };
+    el.addEventListener = (type, fn) => {
+      (el._on[type] || (el._on[type] = [])).push(fn);
+    };
+    el.appendChild = (child) => {
+      if (child && typeof child === 'object') child.parentNode = el;
+      el._children.push(child);
+      return child;
+    };
+    el.querySelector = (sel) => queryAll(el, sel)[0] || null;
+    el.querySelectorAll = (sel) => queryAll(el, sel);
+    el.getBoundingClientRect = () => ({
+      x: 8, y: 8, top: 8, left: 8, bottom: 420, right: 360, width: 352, height: 412
+    });
+    el.click = () => {
+      for (const fn of el._on.click || []) {
+        fn({ type: 'click', currentTarget: el, target: el, preventDefault() {}, stopPropagation() {} });
+      }
+    };
+    return el;
+  }
+
+  const document = {
+    readyState: 'complete',
+    hidden: false,
+    _children: [],
+    createElement,
+    createTextNode(text) {
+      return { nodeType: 3, textContent: text == null ? '' : String(text), parentNode: null };
+    },
+    getElementById(id) { return ids.get(id) || null; },
+    addEventListener(type, fn) {
+      (listeners[type] || (listeners[type] = [])).push(fn);
+    },
+    querySelectorAll(sel) { return queryAll(document, sel); }
+  };
+  const html = createElement('html');
+  const body = createElement('body');
+  html.appendChild(body);
+  document._children = [html];
+  document.documentElement = html;
+  document.body = body;
+
+  function mount(parent, tag, id) {
+    const el = createElement(tag);
+    if (id) el.setAttribute('id', id);
+    parent.appendChild(el);
+    return el;
+  }
+
+  const card = mount(body, 'section', 'card-asteroids');
+  card.hidden = true;
+  const encounter = mount(card, 'div', 'encounter');
+  encounter.hidden = true;
+  const stage = mount(encounter, 'div');
+  stage.clientWidth = 0;
+  stage.clientHeight = 0;
+  mount(stage, 'canvas', 'encounter-canvas');
+  mount(encounter, 'p', 'encounter-name');
+  mount(encounter, 'dd', 'encounter-when');
+  mount(encounter, 'dd', 'encounter-miss');
+  mount(encounter, 'dd', 'encounter-speed');
+  mount(encounter, 'dd', 'encounter-size');
+  mount(encounter, 'dd', 'encounter-passage');
+  mount(encounter, 'p', 'encounter-index');
+  const controls = mount(encounter, 'div');
+  mount(controls, 'button', 'encounter-prev');
+  const play = mount(controls, 'button', 'encounter-play');
+  play.textContent = 'Pause';
+  play.setAttribute('aria-pressed', 'true');
+  mount(controls, 'button', 'encounter-next');
+  mount(encounter, 'span', 'encounter-progress-fill');
+  mount(card, 'ul', 'asteroid-list');
+  mount(card, 'p', 'asteroid-updated');
+
+  const context = {
+    console,
+    Math,
+    Date,
+    Number,
+    Object,
+    Array,
+    Map,
+    Intl,
+    isFinite,
+    document,
+    navigator: { language: 'en', languages: ['en'] },
+    localStorage: { getItem() { return null; }, setItem() {} },
+    innerWidth: 1280,
+    innerHeight: 800,
+    devicePixelRatio: 1,
+    setInterval() { return 1; },
+    clearInterval() {},
+    requestAnimationFrame(fn) {
+      const id = nextFrame++;
+      queue.push({ id, fn });
+      return id;
+    },
+    cancelAnimationFrame(id) {
+      const at = queue.findIndex((job) => job.id === id);
+      if (at >= 0) queue.splice(at, 1);
+    },
+    addEventListener() {},
+    performance: { now() { return clock; } }
+  };
+  context.window = context;
+  context.globalThis = context;
+  context.OrbitlyFeeds = {
+    poll(url, opts) {
+      if (String(url).indexOf('asteroids') < 0) return;
+      const base = Date.now();
+      opts.onData({
+        fetchedAt: base,
+        data: {
+          approaches: [
+            { name: '2026 AA', time: new Date(base + 86400000).toISOString(), distanceLd: 3.2, speedKmS: 9.5, sizeMinKm: 0.03, sizeMaxKm: 0.08 },
+            { name: '2026 BB', time: new Date(base + 2 * 86400000).toISOString(), distanceLd: 0.42, speedKmS: 14.2, sizeMinKm: 0.12, sizeMaxKm: 0.2 },
+            { name: '2026 CC', time: new Date(base + 3 * 86400000).toISOString(), distanceLd: 8.1, speedKmS: 6.4, sizeMinKm: 0.01, sizeMaxKm: 0.04 }
+          ]
+        }
+      });
+    },
+    updatedAgo() { return ''; }
+  };
+  vm.createContext(context);
+  for (const file of ['i18n.js', 'encounter-math.js', 'encounter.js', 'small-bodies.js']) {
+    vm.runInContext(read(file), context, { filename: file });
+  }
+
+  function runFrames(ms) {
+    const start = clock;
+    let guard = 0;
+    while (queue.length && clock - start < ms && guard < 20000) {
+      const job = queue.shift();
+      job.fn(clock);
+      clock += 20;
+      guard++;
+    }
+  }
+
+  return {
+    document,
+    view: context.OrbitlyEncounter,
+    runFrames,
+    name() { return document.getElementById('encounter-name').textContent; },
+    play() { return document.getElementById('encounter-play'); },
+    rows() { return document.querySelectorAll('#asteroid-list .small-body-select'); }
+  };
+}
+
+test('clicking a close-approach row selects it and pauses cycling until play', () => {
+  const page = bootEncounterPage();
+  const view = page.view;
+  const play = page.play();
+  assert.equal(view.getState().count, 3);
+  assert.equal(view.getState().index, 0);
+  assert.equal(view.getState().paused, false);
+  assert.equal(page.name(), '2026 AA');
+  assert.equal(play.textContent, 'Pause');
+  assert.equal(play.getAttribute('aria-pressed'), 'true');
+
+  page.runFrames(8000);
+  assert.equal(view.getState().index, 1, 'elapsed ' + view.getState().cycleElapsed);
+  assert.equal(view.getState().paused, false);
+  assert.equal(page.name(), '2026 BB');
+
+  page.document.getElementById('encounter-next').click();
+  assert.equal(view.getState().index, 2);
+  assert.equal(view.getState().paused, false);
+  assert.equal(page.name(), '2026 CC');
+  assert.equal(play.textContent, 'Pause');
+  assert.equal(play.getAttribute('aria-pressed'), 'true');
+
+  const picks = page.rows();
+  assert.equal(picks.length, 3);
+  picks[0].click();
+
+  function assertLocked(index, objectName) {
+    const state = view.getState();
+    assert.equal(state.index, index);
+    assert.equal(state.paused, true);
+    assert.equal(state.cycleElapsed, 0);
+    assert.equal(page.name(), objectName);
+    const rows = page.document.querySelectorAll('#asteroid-list .small-body-row');
+    assert.equal(rows.length, 3);
+    rows.forEach((row, i) => {
+      assert.equal(row.classList.contains('is-active'), i === index);
+      assert.equal(row.querySelector('.small-body-select').getAttribute('aria-current'), i === index ? 'true' : null);
+    });
+    assert.equal(play.textContent, 'Play');
+    assert.equal(play.getAttribute('aria-pressed'), 'false');
+  }
+
+  assertLocked(0, '2026 AA');
+  page.runFrames(8000);
+  assertLocked(0, '2026 AA');
+
+  page.document.getElementById('encounter-next').click();
+  assertLocked(1, '2026 BB');
+  page.runFrames(8000);
+  assertLocked(1, '2026 BB');
+
+  play.click();
+  assert.equal(view.getState().paused, false);
+  assert.equal(view.getState().index, 1);
+  assert.equal(play.textContent, 'Pause');
+  assert.equal(play.getAttribute('aria-pressed'), 'true');
+  page.runFrames(8000);
+  assert.equal(view.getState().index, 2);
+  assert.equal(view.getState().paused, false);
+  assert.equal(page.name(), '2026 CC');
+  assert.equal(play.textContent, 'Pause');
+  assert.equal(play.getAttribute('aria-pressed'), 'true');
 });

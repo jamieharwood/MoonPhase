@@ -121,7 +121,7 @@
     select.type = 'button';
     select.className = 'small-body-select';
     select.addEventListener('click', function () {
-      if (window.OrbitlyEncounter) OrbitlyEncounter.focus(index);
+      if (window.OrbitlyEncounter) OrbitlyEncounter.focus(index, { pause: true });
     });
 
     var name = document.createElement('div');
