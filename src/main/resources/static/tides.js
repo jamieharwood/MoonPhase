@@ -46,10 +46,97 @@
   }
 
   function lerpAngle(a, b, t) {
+    if (!isFinite(a) || !isFinite(b)) return NaN;
     var d = b - a;
     if (d > 180) d -= 360;
     if (d < -180) d += 360;
     return (a + d * t + 360) % 360;
+  }
+
+  function normalizeDeg(deg) {
+    return ((deg % 360) + 360) % 360;
+  }
+
+  /**
+   * Greenwich mean sidereal time in degrees. Same polynomial as
+   * TidalMechanics.greenwichSiderealDeg — keep the coefficients together.
+   */
+  function gmstDeg(epochMillis) {
+    var jd = epochMillis / 86400000 + 2440587.5;
+    var t = (jd - 2451545.0) / 36525;
+    return normalizeDeg(280.46061837
+      + 360.98564736629 * (jd - 2451545.0)
+      + 0.000387933 * t * t
+      - (t * t * t) / 38710000);
+  }
+
+  /** East longitude of the meridian the Moon is on. */
+  function sublunarLongitudeDeg(moonLongitudeDeg, epochMillis) {
+    return normalizeDeg(moonLongitudeDeg - gmstDeg(epochMillis));
+  }
+
+  /** 0° and 180° are the lunar bulges; 90° and 270° are the lows between them. */
+  function lunarHourAngleDeg(longitudeDeg, moonLongitudeDeg, epochMillis) {
+    return normalizeDeg(longitudeDeg - sublunarLongitudeDeg(moonLongitudeDeg, epochMillis));
+  }
+
+  /** Diagram angle counterclockwise from the Sun. Hour angle 0 faces the Moon. */
+  function markerAngleDeg(elongationDeg, hourAngleDeg) {
+    return normalizeDeg(elongationDeg + hourAngleDeg);
+  }
+
+  /** Diagram angle of the prime meridian, counterclockwise from the Sun. */
+  function greenwichAngleDeg(sunLongitudeDeg, epochMillis) {
+    return normalizeDeg(gmstDeg(epochMillis) - sunLongitudeDeg);
+  }
+
+  var NEAR_TIDE = Math.cos(Math.PI / 4);
+  /** Degrees of lunar hour angle per hour: sidereal spin minus the Moon's mean motion. */
+  var HOUR_ANGLE_DEG_PER_HOUR = (360.98564736629 - 360 / 27.321661) / 24;
+
+  /** high, low, rising, or falling. Near an extremum within 22.5° of hour angle. */
+  function localTideState(hourAngleDeg) {
+    var rad = 2 * normalizeDeg(hourAngleDeg) * Math.PI / 180;
+    var level = Math.cos(rad);
+    // 1e-9 keeps the 22.5° boundary inclusive when cos(45°) is not exact.
+    if (level >= NEAR_TIDE - 1e-9) return 'high';
+    if (level <= -NEAR_TIDE + 1e-9) return 'low';
+    return Math.sin(rad) < 0 ? 'rising' : 'falling';
+  }
+
+  function forwardDeg(from, to) {
+    return normalizeDeg(to - from);
+  }
+
+  /** Next bulge the hour angle is heading toward: { kind: 'high'|'low', hours }. */
+  function nextTideExtremum(hourAngleDeg) {
+    var state = localTideState(hourAngleDeg);
+    var towardHigh = state === 'low' || state === 'rising';
+    var targets = towardHigh ? [0, 180] : [90, 270];
+    var best = 360;
+    for (var i = 0; i < targets.length; i++) {
+      var delta = forwardDeg(hourAngleDeg, targets[i]);
+      if (delta < best) best = delta;
+    }
+    return { kind: towardHigh ? 'high' : 'low', hours: best / HOUR_ANGLE_DEG_PER_HOUR };
+  }
+
+  /**
+   * Place label. A saved name wins; otherwise decimal degrees with hemisphere letters.
+   * letters is { n, s, e, w }. formatNumber defaults to two decimal places.
+   */
+  function formatPlace(lat, lon, name, letters, formatNumber) {
+    var trimmed = name == null ? '' : String(name).replace(/\s+/g, ' ').trim();
+    if (trimmed) return trimmed.slice(0, 80);
+    var fmt = formatNumber || function (n) { return Math.abs(n).toFixed(2); };
+    return coordLabel(lat, letters.n, letters.s, fmt) + ', ' + coordLabel(lon, letters.e, letters.w, fmt);
+  }
+
+  function coordLabel(value, positive, negative, formatNumber) {
+    var text = formatNumber(value) + '°';
+    if (value > 0) return text + positive;
+    if (value < 0) return text + negative;
+    return text;
   }
 
   var api = {
@@ -57,7 +144,15 @@
     alignmentOf: alignmentOf,
     phaseKey: phaseKey,
     distanceClass: distanceClass,
-    lerpAngle: lerpAngle
+    lerpAngle: lerpAngle,
+    gmstDeg: gmstDeg,
+    sublunarLongitudeDeg: sublunarLongitudeDeg,
+    lunarHourAngleDeg: lunarHourAngleDeg,
+    markerAngleDeg: markerAngleDeg,
+    greenwichAngleDeg: greenwichAngleDeg,
+    localTideState: localTideState,
+    nextTideExtremum: nextTideExtremum,
+    formatPlace: formatPlace
   };
   if (typeof window !== 'undefined') window.OrbitlyTides = api;
   if (typeof document === 'undefined' || !document.querySelector) return;
@@ -88,15 +183,9 @@
     return window.I18n && I18n.lang ? I18n.lang : undefined;
   }
 
-  var reduced = false;
-  try {
-    reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  } catch (e) { reduced = false; }
-
   var report = null;
   var fraction = 0;
   var playing = false;
-  var spin = 0;
   var raf = 0;
   var lastTs = 0;
   var chartKey = '';
@@ -106,6 +195,7 @@
   var card, canvas, chart, scrub, playBtn, playLabel, playIcon, nowBtn, retryBtn;
   var regimeEl, indexEl, markerEl, barEl, whenEl, statusEl;
   var siderealEl, synodicEl, springEl, neapEl, distanceEl, phaseEl;
+  var localText, localBtn;
 
   function boot() {
     card = document.getElementById('card-tides');
@@ -130,8 +220,11 @@
     neapEl = document.getElementById('tides-next-neap');
     distanceEl = document.getElementById('tides-distance');
     phaseEl = document.getElementById('tides-phase');
+    localText = document.getElementById('tides-local-text');
+    localBtn = document.getElementById('tides-location');
 
     if (playBtn) playBtn.addEventListener('click', function () { setPlaying(!playing); });
+    if (localBtn) localBtn.addEventListener('click', openLocationSettings);
     if (nowBtn) nowBtn.addEventListener('click', goNow);
     if (retryBtn) retryBtn.addEventListener('click', function () { load(true); });
     if (scrub) {
@@ -142,6 +235,7 @@
       });
     }
     document.addEventListener('orbitly:translated', onTranslate);
+    window.addEventListener('orbitly:location-changed', function () { paint(); });
     document.addEventListener('orbitly:card-layout', function () {
       chartKey = '';
       paint();
@@ -249,8 +343,7 @@
   }
 
   function startLoop() {
-    if (raf || document.hidden || hiddenCard()) return;
-    if (reduced && !playing) return;
+    if (raf || document.hidden || hiddenCard() || !playing) return;
     lastTs = 0;
     raf = window.requestAnimationFrame(frame);
   }
@@ -264,16 +357,54 @@
 
   function frame(ts) {
     raf = 0;
-    if (document.hidden || hiddenCard()) return;
+    if (document.hidden || hiddenCard() || !playing) return;
     var dt = lastTs ? Math.min(50, ts - lastTs) : 16;
     lastTs = ts;
-    if (playing) {
-      fraction += dt / MONTH_MS;
-      if (fraction >= 1) fraction -= 1;
-    }
-    if (!reduced) spin += dt * 0.00022;
+    fraction += dt / MONTH_MS;
+    if (fraction >= 1) fraction -= 1;
     paint();
-    if (playing || !reduced) raf = window.requestAnimationFrame(frame);
+    raf = window.requestAnimationFrame(frame);
+  }
+
+  function readLocation() {
+    if (!window.OrbitlyLocation || typeof OrbitlyLocation.get !== 'function') return null;
+    var loc = OrbitlyLocation.get();
+    if (!loc || !isFinite(loc.lat) || !isFinite(loc.lon)) return null;
+    return loc;
+  }
+
+  function openLocationSettings(event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    var menu = document.getElementById('menu-dropdown');
+    var menuBtn = document.getElementById('menu-btn');
+    if (menu && menu.hidden && menuBtn) menuBtn.click();
+    var section = document.getElementById('location-setting');
+    if (section && section.scrollIntoView) section.scrollIntoView({ block: 'nearest' });
+    var use = document.getElementById('location-use');
+    if (use && use.focus) use.focus();
+  }
+
+  function hemiLetters() {
+    return {
+      n: tr('tides_hem_n'),
+      s: tr('tides_hem_s'),
+      e: tr('tides_hem_e'),
+      w: tr('tides_hem_w')
+    };
+  }
+
+  function placeLabel(loc) {
+    var fmt = function (n) {
+      try {
+        return Math.abs(n).toLocaleString(lang(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      } catch (e) {
+        return Math.abs(n).toFixed(2);
+      }
+    };
+    return formatPlace(loc.lat, loc.lon, loc.name, hemiLetters(), fmt);
   }
 
   function sampleAt(f) {
@@ -298,7 +429,20 @@
       alignment: alignmentOf(score),
       phaseKey: phaseKey(elong),
       distanceClass: distanceClass(mix(a.moonDistanceKm, b.moonDistanceKm, t)),
-      epochMillis: mix(a.epochMillis, b.epochMillis, t)
+      epochMillis: mix(a.epochMillis, b.epochMillis, t),
+      moonLongitudeDeg: lerpAngle(a.moonLongitudeDeg, b.moonLongitudeDeg, t),
+      sunLongitudeDeg: lerpAngle(a.sunLongitudeDeg, b.sunLongitudeDeg, t)
+    };
+  }
+
+  function placeAt(sample, loc) {
+    if (!sample || !loc || !isFinite(sample.moonLongitudeDeg) || !isFinite(sample.sunLongitudeDeg)) return null;
+    var hour = lunarHourAngleDeg(loc.lon, sample.moonLongitudeDeg, sample.epochMillis);
+    return {
+      hour: hour,
+      marker: markerAngleDeg(sample.elongationDeg, hour),
+      state: localTideState(hour),
+      next: nextTideExtremum(hour)
     };
   }
 
@@ -341,6 +485,8 @@
     ctx.globalAlpha = 1;
 
     var sample = report ? sampleAt(fraction) : idleSample();
+    var here = readLocation();
+    var place = placeAt(sample, here);
     var margin = 16;
     var sunPad = 26;
     var orbitR = Math.min((w - margin * 2 - sunPad) / 2.2, (h - margin * 2) / 2.15);
@@ -359,16 +505,27 @@
     drawSun(ctx, cx, cy, orbitR, earthR, moonR, w);
     drawBulge(ctx, cx, cy, earthR, -theta, sample.lunarForce, 0.2, colors.lunar, 0.55);
     drawBulge(ctx, cx, cy, earthR, 0, sample.solarForce, 0.34, colors.solar, 0.7);
-    drawEarth(ctx, cx, cy, earthR * 0.92);
+    var greenwich = isFinite(sample.sunLongitudeDeg) && isFinite(sample.epochMillis)
+      ? greenwichAngleDeg(sample.sunLongitudeDeg, sample.epochMillis) : 0;
+    drawEarth(ctx, cx, cy, earthR * 0.92, greenwich);
+    if (place) drawPlace(ctx, cx, cy, earthR * 0.92, place.marker);
     drawPull(ctx, cx, cy, theta, moonOrbit, earthR, moonR, sample.lunarForce);
     if (sample.alignment === 'quadrature') drawRightAngle(ctx, cx, cy, earthR, -theta);
     drawMoon(ctx, cx + moonOrbit * Math.cos(theta), cy - moonOrbit * Math.sin(theta), moonR, sample.elongationDeg / 360);
 
     if (!playing) {
-      canvas.setAttribute('aria-label', report
-        ? tr('tides_canvas', tr('tides_regime_' + sample.regime), tr('tides_align_' + sample.alignment),
-            tr(sample.phaseKey), sample.moonDistanceKm)
-        : tr('tides_canvas_idle'));
+      if (report && place) {
+        canvas.setAttribute('aria-label', tr('tides_canvas_at',
+          tr('tides_regime_' + sample.regime), tr('tides_align_' + sample.alignment),
+          tr(sample.phaseKey), sample.moonDistanceKm,
+          placeLabel(here), tr('tides_local_' + place.state)));
+      } else if (report) {
+        canvas.setAttribute('aria-label', tr('tides_canvas',
+          tr('tides_regime_' + sample.regime), tr('tides_align_' + sample.alignment),
+          tr(sample.phaseKey), sample.moonDistanceKm));
+      } else {
+        canvas.setAttribute('aria-label', tr('tides_canvas_idle'));
+      }
     }
   }
 
@@ -443,7 +600,7 @@
     ctx.restore();
   }
 
-  function drawEarth(ctx, cx, cy, radius) {
+  function drawEarth(ctx, cx, cy, radius, greenwichDeg) {
     ctx.save();
     ctx.translate(cx, cy);
     var globe = ctx.createRadialGradient(-radius * 0.32, -radius * 0.38, radius * 0.15, 0, 0, radius);
@@ -458,13 +615,13 @@
     ctx.strokeStyle = colors.lunar;
     ctx.globalAlpha = 0.4;
     ctx.lineWidth = 1;
-    ctx.rotate(spin);
-    var i;
-    for (i = 0; i < 12; i++) {
-      ctx.rotate(Math.PI / 12);
+    var g = (greenwichDeg || 0) * Math.PI / 180;
+    var lon;
+    for (lon = 0; lon < 180; lon += 30) {
+      var a = g + lon * Math.PI / 180;
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(radius, 0);
+      ctx.moveTo(Math.cos(a) * radius, -Math.sin(a) * radius);
+      ctx.lineTo(-Math.cos(a) * radius, Math.sin(a) * radius);
       ctx.stroke();
     }
     ctx.restore();
@@ -490,6 +647,33 @@
     ctx.fillStyle = shine;
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPlace(ctx, cx, cy, radius, angleDeg) {
+    var a = angleDeg * Math.PI / 180;
+    var ux = Math.cos(a);
+    var uy = -Math.sin(a);
+    var head = radius + 2;
+    ctx.save();
+    ctx.strokeStyle = '#fff6d8';
+    ctx.fillStyle = '#fff6d8';
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + ux * radius * 0.78, cy + uy * radius * 0.78);
+    ctx.lineTo(cx + ux * head, cy + uy * head);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + ux * head, cy + uy * head, 3.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#1b1406';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + ux * head, cy + uy * head, 1.4, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffb703';
     ctx.fill();
     ctx.restore();
   }
@@ -607,8 +791,9 @@
     chart.setAttribute('aria-label', tr('tides_chart'));
     var padL = 4;
     var padR = 4;
-    var padT = 8;
-    var padB = 16;
+    var labeled = h >= 96;
+    var padT = labeled ? 18 : 8;
+    var padB = labeled ? 26 : 16;
     var plotW = Math.max(1, w - padL - padR);
     var plotH = Math.max(1, h - padT - padB);
     plot = { padL: padL, padT: padT, plotW: plotW, plotH: plotH, lo: 0.4, hi: 1.6, n: 2 };
@@ -661,22 +846,30 @@
       'stroke-linejoin': 'round', 'stroke-linecap': 'round'
     }));
 
+    var peakI = -1;
+    var troughI = -1;
     samples.forEach(function (sample, i) {
       if (i === 0 || i === samples.length - 1) return;
       var prev = samples[i - 1].amplitude;
       var next = samples[i + 1].amplitude;
       var peak = sample.regime === 'spring' && sample.amplitude >= prev && sample.amplitude >= next;
       var trough = sample.regime === 'neap' && sample.amplitude <= prev && sample.amplitude <= next;
+      if (peak && (peakI < 0 || sample.amplitude > samples[peakI].amplitude)) peakI = i;
+      if (trough && (troughI < 0 || sample.amplitude < samples[troughI].amplitude)) troughI = i;
       if (!peak && !trough) return;
       var dot = svgEl('circle', {
         cx: xAt(i), cy: yAt(sample.amplitude), r: peak ? 2.6 : 2.2,
         fill: peak ? colors.lunar : colors.solar
       });
       var title = document.createElementNS(SVG_NS, 'title');
-      title.textContent = tr(sample.phaseKey);
+      title.textContent = tr(peak ? 'tides_legend_spring' : 'tides_legend_neap') + ' · ' + tr(sample.phaseKey);
       dot.appendChild(title);
       chart.appendChild(dot);
     });
+    if (labeled) {
+      if (peakI >= 0) chartCue(xAt(peakI), 12, tr('tides_legend_spring'), colors.lunar);
+      if (troughI >= 0) chartCue(xAt(troughI), h - 14, tr('tides_legend_neap'), colors.solar);
+    }
 
     [0, samples.length - 1].forEach(function (i) {
       var label = document.createElementNS(SVG_NS, 'text');
@@ -701,6 +894,20 @@
     }));
   }
 
+  function chartCue(x, y, text, fill) {
+    var label = document.createElementNS(SVG_NS, 'text');
+    var left = x < 36;
+    var right = plot && x > plot.padL + plot.plotW - 36;
+    label.setAttribute('x', x);
+    label.setAttribute('y', Math.max(9, y));
+    label.setAttribute('fill', fill);
+    label.setAttribute('font-size', '9');
+    label.setAttribute('font-family', 'Courier New, Courier, monospace');
+    label.setAttribute('text-anchor', left ? 'start' : right ? 'end' : 'middle');
+    label.textContent = text;
+    chart.appendChild(label);
+  }
+
   function placePlayhead() {
     if (!plot || !report) return;
     var head = chart.querySelector('#tides-playhead');
@@ -717,8 +924,9 @@
 
   function writeReadouts() {
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(fraction * 1000));
-    if (!report) return;
-    var sample = sampleAt(fraction);
+    var sample = report ? sampleAt(fraction) : null;
+    writeLocal(sample);
+    if (!sample) return;
     if (regimeEl) {
       regimeEl.textContent = tr('tides_regime_' + sample.regime) + ' · ' + tr('tides_align_' + sample.alignment);
       regimeEl.setAttribute('data-regime', sample.regime);
@@ -738,6 +946,27 @@
         : sample.distanceClass === 'apogee' ? tr('tides_apogee') : tr('tides_mean');
       distanceEl.textContent = tr('tides_km', sample.moonDistanceKm) + ' · ' + word;
     }
+  }
+
+  function writeLocal(sample) {
+    if (!localText || !localBtn) return;
+    var loc = readLocation();
+    if (!loc) {
+      localBtn.hidden = false;
+      localText.textContent = '';
+      localText.removeAttribute('title');
+      return;
+    }
+    localBtn.hidden = true;
+    var place = placeLabel(loc);
+    var at = placeAt(sample, loc);
+    localText.title = tr('tides_disclaimer_tip');
+    if (!at) {
+      localText.textContent = place;
+      return;
+    }
+    var nextKey = at.next.kind === 'high' ? 'tides_next_high' : 'tides_next_low';
+    localText.textContent = tr('tides_local', place, tr('tides_local_' + at.state), tr(nextKey, at.next.hours));
   }
 
   function shortDate(ms) {
