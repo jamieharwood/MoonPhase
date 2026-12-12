@@ -142,10 +142,54 @@
 }
 
 .radiant-compass-alt,
-.radiant-compass-look {
+.radiant-compass-look,
+.radiant-compass-sensor {
   color: rgba(214, 226, 236, 0.82);
   font-size: 0.66rem;
 }
+
+.radiant-compass-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  max-width: 100%;
+  color: #d7dee6;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+}
+
+.radiant-compass-head[hidden] { display: none; }
+
+.radiant-compass-head span:last-child {
+  min-width: 0;
+  white-space: normal;
+}
+
+.radiant-compass-dot {
+  flex: 0 0 auto;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: #9aa3ad;
+}
+
+.radiant-compass.is-tracking .radiant-compass-dot {
+  background: #c5ced6;
+  box-shadow: 0 0 0 3px rgba(170, 180, 190, 0.28);
+}
+
+.radiant-compass-sensor {
+  margin: 0;
+  max-width: 14rem;
+  white-space: normal;
+  line-height: 1.35;
+}
+
+.radiant-compass-sensor[hidden] { display: none; }
 
 .radiant-compass[data-up="false"] .radiant-compass-alt {
   color: #e2c27a;
@@ -177,6 +221,22 @@
 .radiant-compass-phone:focus-visible {
   outline: 1px solid rgba(255, 255, 255, 0.75);
   outline-offset: 2px;
+}
+
+.radiant-compass.is-prompt {
+  max-width: calc(100% - 4.2rem);
+  align-items: flex-start;
+}
+
+.radiant-compass-phone.is-prompt {
+  padding: 0.42rem 0.72rem;
+  border-color: rgba(214, 222, 230, 0.72);
+  background: rgba(12, 16, 22, 0.92);
+  color: #e4eaef;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  white-space: normal;
+  text-align: center;
 }
 
 .radiant-bearing[data-up="true"] { color: var(--text-primary); }
@@ -331,8 +391,11 @@
 
 #card-radiant.is-maximized .radiant-compass-bearing { font-size: 1.05rem; }
 #card-radiant.is-maximized .radiant-compass-alt,
-#card-radiant.is-maximized .radiant-compass-look { font-size: 0.84rem; }
+#card-radiant.is-maximized .radiant-compass-look,
+#card-radiant.is-maximized .radiant-compass-head,
+#card-radiant.is-maximized .radiant-compass-sensor { font-size: 0.84rem; }
 #card-radiant.is-maximized .radiant-compass-phone { font-size: 0.72rem; }
+#card-radiant.is-maximized .radiant-compass-phone.is-prompt { font-size: 0.84rem; padding: 0.5rem 0.85rem; }
 
 @media (min-width: 860px) {
   #card-radiant.is-maximized { overflow: hidden; }
@@ -415,7 +478,17 @@ html[data-night="on"] .radiant-compass-hub { fill: #e4e4e4; }
 html[data-night="on"] .radiant-compass-bearing { color: #e0e0e0; }
 
 html[data-night="on"] .radiant-compass-alt,
-html[data-night="on"] .radiant-compass-look { color: rgba(176, 176, 176, 0.9); }
+html[data-night="on"] .radiant-compass-look,
+html[data-night="on"] .radiant-compass-sensor { color: rgba(176, 176, 176, 0.9); }
+
+html[data-night="on"] .radiant-compass-head { color: #c8c8c8; }
+
+html[data-night="on"] .radiant-compass-dot { background: #8a8a8a; box-shadow: none; }
+
+html[data-night="on"] .radiant-compass.is-tracking .radiant-compass-dot {
+  background: #bdbdbd;
+  box-shadow: none;
+}
 
 html[data-night="on"] .radiant-compass[data-up="false"] .radiant-compass-alt { color: #b0b0b0; }
 
@@ -432,5 +505,11 @@ html[data-night="on"] .radiant-compass-phone:focus-visible {
 }
 
 html[data-night="on"] .radiant-compass-phone:focus-visible { outline-color: rgba(216, 216, 216, 0.75); }
+
+html[data-night="on"] .radiant-compass-phone.is-prompt {
+  border-color: #6a6a6a;
+  background: rgba(0, 0, 0, 0.72);
+  color: #d0d0d0;
+}
 
 html[data-night="on"] .radiant-pick:hover { background: rgba(255, 255, 255, 0.05); }
