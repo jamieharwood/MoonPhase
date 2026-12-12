@@ -111,8 +111,42 @@ test('every dashboard card has sources, https links, and translations', () => {
 
 test('service worker precaches the card controls', () => {
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v55/);
+  assert.match(worker, /orbitly-v56/);
   assert.equal(worker.includes("'/cards.js'"), true);
   assert.equal(worker.includes("'/meteor-showers.js'"), true);
   assert.equal(worker.includes("'/meteor-showers.css'"), true);
+});
+
+test('every card has a link name, and a hash finds its card', () => {
+  const ids = Cards.cardIds();
+  const hashes = new Set();
+  for (const id of ids) {
+    const hash = Cards.hashForCard(id);
+    assert.match(hash, /^#[a-z][a-z-]*$/, id);
+    assert.equal(hashes.has(hash), false, 'link name used twice: ' + hash);
+    hashes.add(hash);
+    assert.equal(Cards.cardForHash(hash), id, hash);
+    assert.equal(Cards.cardForHash('#' + id), id, 'the element id works too: ' + id);
+  }
+  assert.equal(Cards.hashForCard('card-tides'), '#tides');
+  assert.equal(Cards.hashForCard('card-passes'), '#overhead');
+  assert.equal(Cards.hashForCard('swx'), '#space-weather');
+  assert.equal(Cards.hashForCard('solar-activity'), '#solar-activity');
+  assert.equal(Cards.cardForHash('#Tides'), 'card-tides');
+  assert.equal(Cards.cardForHash('#%20tides'), 'card-tides');
+  assert.equal(Cards.cardForHash(''), '');
+  assert.equal(Cards.cardForHash('#'), '');
+  assert.equal(Cards.cardForHash('#nope'), '');
+  assert.equal(Cards.hashForCard('card-nope'), '');
+});
+
+test('every card section on the page is linkable', () => {
+  const html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+  const ids = [...main.matchAll(/<section class="card[^"]*" id="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 15, 'found ' + ids.length + ' cards');
+  for (const id of ids) assert.notEqual(Cards.hashForCard(id), '', id + ' has no link');
+  const src = fs.readFileSync(new URL('cards.js', root), 'utf8');
+  assert.match(src, /history\.replaceState/, 'links replace the history entry instead of adding one');
+  assert.match(src, /tour-active/, 'tour steps do not write links');
 });
