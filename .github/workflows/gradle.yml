@@ -36,6 +36,9 @@ jobs:
     - name: Meteor shower logic checks
       run: node --test src/test/js/meteors.test.mjs
 
+    - name: Radiant compass bearing
+      run: node --test src/test/js/radiant-compass.test.mjs
+
     - name: Pass prediction and ground-track checks
       run: node --test src/test/js/passes.test.mjs
 
