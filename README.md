@@ -340,6 +340,8 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server (Spring AI, S
 | `get_moon_phase` | Phase, illumination, age, days to full moon, distance. |
 | `get_astronomical_data_for_date` | Snapshot for `yyyy-MM-dd` from 1900-01-01 through 2100-12-31, at 12:00 UTC. The schema publishes `format: date` and that range. Near-Earth, Kp, crew, and James Webb are 0 or −1. |
 | `get_sky_events` | Next shower peaks and eclipses to 2030. `count` is 1–40 (default 8). |
+| `get_meteor_showers` | The annual showers as seen from `date` (optional, default today UTC): status, window, peak, ZHR, speed, parent body, radiant, and moonlight rating for that night and the peak. The same calculation as `/api/meteor-showers`, without the guide stars. |
+| `get_tides` | Equilibrium tide now, or at 12:00 UTC on `date`: tidal index, spring / neap / moderate, lunar distance and perigee or apogee, phase, the next spring and neap, and the month's curve at about one point a day. With both `latitude` (−90–90) and `longitude` (−180–180), adds the equilibrium high and low waters for that place on that UTC day. The coordinates are used for the calculation only and are not stored. Not a coastal tide table. |
 | `list_history_metrics` | Metric names, and whether history is enabled. |
 | `get_metric_history` | Stored values for one metric (`APP_HISTORY_ENABLED=true`). `metric` is an enum of the history metrics; `limit` is 1–500 (default 60). |
 | `get_service_status` | Whether a snapshot exists, and when it was updated. |
