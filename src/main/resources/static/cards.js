@@ -58,7 +58,8 @@
     ]),
     'card-solar': listed([
       item('JPL', JPL_PLANETS, 'src_planets'),
-      item('Orbitly', '', 'src_sun')
+      item('Orbitly', '', 'src_sun'),
+      item('astronomy-engine', ASTRO_ENGINE, 'src_orrery')
     ]),
     'card-earth': listed([
       item('NOAA', NOAA_SUN, 'src_earth_sun'),
