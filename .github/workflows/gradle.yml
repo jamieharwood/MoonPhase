@@ -75,6 +75,9 @@ jobs:
     - name: Guided tour
       run: node --test src/test/js/tour.test.mjs
 
+    - name: Meteor and pass notifications
+      run: node --test src/test/js/alerts.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 

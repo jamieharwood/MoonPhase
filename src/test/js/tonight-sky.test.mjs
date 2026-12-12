@@ -147,7 +147,7 @@ test('every language has the tonight sky strings and the script adds no English 
   }
   assert.equal(/\blive\b/i.test(src), false);
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v54/);
+  assert.match(worker, /orbitly-v55/);
   assert.equal(worker.includes("'/tonight-sky.js'"), true);
   assert.equal(worker.includes("'/sky-views.css'"), true);
   const html = fs.readFileSync(new URL('index.html', root), 'utf8');

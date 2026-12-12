@@ -1124,6 +1124,9 @@
       notifyHint.textContent = t(hint);
     }
     if (notifyRow) notifyRow.classList.toggle('settings-row-warn', state === 'insecure' || state === 'denied');
+    // Meteor and pass switches (alerts.js) only matter once notifications are allowed.
+    var kinds = document.getElementById('notify-kinds');
+    if (kinds) kinds.hidden = state !== 'granted';
   }
 
   if (notifyBtn && notifyRow && (notifySupported || !window.isSecureContext)) {
@@ -1140,7 +1143,10 @@
         showNotifyState();
         showToast(perm === 'granted' ? '🔔 ' + t('w_notify_on')
           : perm === 'denied' ? '🔕 ' + t('menu_notify_blocked') : '🔕 ' + t('menu_notify_dismissed'));
-        if (perm === 'granted') checkSpaceWeather(lastSnapshot && lastSnapshot.auroraKpIndex);
+        if (perm === 'granted') {
+          checkSpaceWeather(lastSnapshot && lastSnapshot.auroraKpIndex);
+          document.dispatchEvent(new CustomEvent('orbitly:notify-permission'));
+        }
       });
     });
   }

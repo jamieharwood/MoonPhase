@@ -72,7 +72,7 @@ The sticky header is the **☰ Menu**. A choice applies immediately and leaves t
 | **Location** | Optional. "Use my location", or type a latitude and longitude, then Save. Clear removes it. Used only for the on-device sky features above. |
 | **Flybys** | **Planets** (rocket trips, including tours and the catch tower), **Satellites** (ISS, Tiangong, Hubble, Starlink, and Kuiper), and **Sky events** (meteors and eclipses on their days). All on by default. |
 | **Dashboard layout** | Every card with move up / move down and show / hide. **Reset layout** restores the default order and shows everything. Saved only on this device. |
-| **Notifications** | Geomagnetic storms (NOAA G1 and above) and full moons. See [Browser notifications](#browser-notifications). |
+| **Notifications** | Geomagnetic storms (NOAA G1 and above), full moons, meteor shower peaks, and bright satellite passes. Once allowed, **Meteor shower peaks** and **Satellite passes** can each be switched off. See [Browser notifications](#browser-notifications). |
 | **⇩ Install App** | Installs the PWA where the browser offers it. |
 | **Support / Sponsor / Feedback** | [Ko-fi](https://ko-fi.com/F1F24JHIW), [GitHub Sponsors](https://github.com/sponsors/jamieharwood), and an email to feedback@greenlarma.com. | <!-- // pragma: allowlist secret -->
 | **🔒 Advanced** | **↻ Refresh**, **Populate Past**, and **Reset Data**, behind the admin key (`ADMIN_API_KEY`). The browser remembers the key until **Lock** or until the server refuses it. |
@@ -215,6 +215,10 @@ The switch appears where the browser supports the Notifications API (a secure or
 
 - **Geomagnetic storms** at NOAA G1 and above (the G-scale, or Kp ≥ 5 on a 3-hour bin that has not ended), read from `GET /api/space-weather`. The storm window is stored in this browser and is not repeated. If that feed is missing, the snapshot Kp still alerts once per UTC day when it is at least 5.
 - **Full moon** tonight (0 days) or tomorrow (1 day), at most every 6 hours while the page is open.
+- **Meteor shower peaks** on the peak night of one of the major showers, with the peak rate and how much of the Moon is lit. With a saved location the cloud forecast for that night is added, and a no-go night is not announced. Each shower night is announced once.
+- **Satellite passes**: ISS, Tiangong, or Hubble about 15 minutes before a visible pass (sunlit craft, dark sky) that climbs at least 30°, with the rise time, peak height, and direction. Needs a saved location. Each pass is announced once.
+
+Notifications only fire while the dashboard is open in a tab; there is no push service. The meteor and pass alerts are worked out in the browser (`alerts.js`) from what the shower and Overhead cards already calculated, so no location or extra request reaches the Orbitly server. The two switches are saved in this browser.
 
 ### Installing as an app
 
