@@ -76,6 +76,21 @@
     return top + (LOG_MAX - log) / (LOG_MAX - LOG_MIN) * height;
   }
 
+  /** Pixel box when the card is maximized, so the trace fills the extra space. */
+  function sparkBox(svg) {
+    var card = svg.closest ? svg.closest('.card') : null;
+    var maximized = card && card.classList.contains('is-maximized');
+    if (!maximized) return { width: 240, height: 72, padL: 16, padR: 4, padY: 8 };
+    var rect = svg.getBoundingClientRect();
+    return {
+      width: Math.max(240, Math.round(rect.width) || 240),
+      height: Math.max(160, Math.round(rect.height) || 160),
+      padL: 28,
+      padR: 8,
+      padY: 16
+    };
+  }
+
   function sparkline(svg, series, label) {
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     var points = positiveSeries(series);
@@ -86,11 +101,12 @@
     }
     svg.setAttribute('aria-hidden', 'false');
     svg.setAttribute('aria-label', label);
-    var width = 240;
-    var height = 72;
-    var padL = 16;
-    var padR = 4;
-    var padY = 8;
+    var box = sparkBox(svg);
+    var width = box.width;
+    var height = box.height;
+    var padL = box.padL;
+    var padR = box.padR;
+    var padY = box.padY;
     svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
     var plotH = height - padY * 2;
     GRID.forEach(function (flux) {
@@ -203,6 +219,8 @@
     OrbitlyFeeds.poll('/api/solar-activity', { intervalMs: POLL_MS, onData: onData, onError: onError });
     document.addEventListener('orbitly:translated', render);
     document.addEventListener('orbitly:snapshot', render);
+    document.addEventListener('orbitly:card-layout', function () { if (last) render(); });
+    window.addEventListener('resize', function () { if (last) render(); });
     render();
   }
 

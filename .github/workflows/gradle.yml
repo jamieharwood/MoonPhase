@@ -39,6 +39,9 @@ jobs:
     - name: Pass prediction and ground-track checks
       run: node --test src/test/js/passes.test.mjs
 
+    - name: Dashboard card controls
+      run: node --test src/test/js/cards.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 

@@ -1,0 +1,114 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { test } from 'node:test';
+import vm from 'node:vm';
+
+const root = new URL('../../main/resources/static/', import.meta.url);
+
+function loadI18n(lang) {
+  const context = {
+    console,
+    navigator: { language: lang, languages: [lang] },
+    localStorage: {
+      getItem() { return lang; },
+      setItem() {}
+    },
+    document: {
+      documentElement: { lang: lang },
+      querySelectorAll() { return []; }
+    }
+  };
+  context.window = context;
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(new URL('i18n.js', root), 'utf8'), context);
+  return context.I18n;
+}
+
+function loadCards() {
+  const context = { console };
+  context.window = context;
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(fs.readFileSync(new URL('cards.js', root), 'utf8'), context);
+  return context.OrbitlyCards;
+}
+
+const Cards = loadCards();
+const LANGS = ['en', 'de', 'es', 'fr', 'pt'];
+
+test('escape closes attribution before restoring a maximized card', () => {
+  assert.equal(Cards.escapeTarget({ attribution: true, card: true }), 'attribution');
+  assert.equal(Cards.escapeTarget({ attribution: false, card: true }), 'card');
+  assert.equal(Cards.escapeTarget({}), '');
+  const src = fs.readFileSync(new URL('cards.js', root), 'utf8');
+  assert.match(src, /escapeTarget\(\{ attribution: !!attributionCard, card: !!current \}\)/);
+  assert.match(src, /addEventListener\('keydown', onKey, true\)/);
+});
+
+test('feed urls map onto the card that shows them', () => {
+  assert.equal(Cards.feedCard('/api/space-weather'), 'swx');
+  assert.equal(Cards.feedCard('/api/aurora/oval'), 'swx');
+  assert.equal(Cards.feedCard('/api/solar-activity'), 'solar-activity');
+  assert.equal(Cards.feedCard('/api/launches?limit=8'), 'card-launches');
+  assert.equal(Cards.feedCard('/api/satellites/elements?ids=25544,48274,20580'), 'card-passes');
+  assert.equal(Cards.feedCard('/api/asteroids?max=8'), 'card-asteroids');
+  assert.equal(Cards.feedCard('/api/comets'), 'card-comets');
+});
+
+test('every dashboard card has sources, https links, and translations', () => {
+  const html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const ids = [...html.matchAll(/<section[^>]*\bid="(card-[^"]+|solar-activity)"/g)].map((m) => m[1]);
+  assert.ok(ids.includes('card-passes'));
+  assert.ok(ids.includes('card-moon'));
+  assert.ok(ids.includes('solar-activity'));
+  assert.match(html, /class="card swx-card"/);
+  assert.match(html, /class="passes-body"/);
+  assert.match(html, /cards\.js\?v=/);
+  for (const id of ids) assert.ok(Cards.cardIds().includes(id), id);
+  assert.ok(Cards.cardIds().includes('swx'));
+
+  const keys = new Set(Cards.chromeKeys());
+  for (const id of Cards.cardIds()) {
+    for (const live of [{}, { donki: true }, { donki: false }]) {
+      const sources = Cards.sourcesFor(id, live);
+      assert.ok(sources.length > 0, id);
+      for (const source of sources) {
+        assert.equal(typeof source.label, 'string');
+        assert.equal(typeof source.text, 'string');
+        keys.add(source.text);
+        if (source.href) {
+          assert.equal(source.href.startsWith('https://'), true, source.href);
+        }
+      }
+    }
+  }
+
+  const passes = [...Cards.sourcesFor('card-passes')].map((s) => s.label);
+  assert.deepEqual(passes, ['CelesTrak', 'satellite.js', 'astronomy-engine', 'Natural Earth']);
+  assert.equal(Cards.sourcesFor('solar-activity', { donki: true }).some((s) => s.text === 'src_solar_donki_on'), true);
+  assert.equal(Cards.sourcesFor('solar-activity', { donki: false }).some((s) => s.text === 'src_solar_donki_off'), true);
+  assert.equal(Cards.sourcesFor('solar-activity', {}).some((s) => s.text === 'src_solar_donki_unknown'), true);
+
+  const bundles = Object.fromEntries(LANGS.map((lang) => [lang, loadI18n(lang)]));
+  for (const key of keys) {
+    for (const lang of LANGS) {
+      const value = bundles[lang].t(key, 'SAMPLE');
+      assert.notEqual(value, key, lang + ' ' + key);
+      assert.equal(/real-?time|moonphase/i.test(value), false, lang + ' ' + key + ' ' + value);
+    }
+  }
+  assert.equal(bundles.en.t('card_maximize'), 'Maximize');
+  assert.equal(bundles.en.t('card_restore'), 'Restore');
+  assert.equal(bundles.en.t('src_button'), 'Data source');
+  assert.equal(bundles.en.t('src_title'), 'Data sources');
+  assert.equal(bundles.en.t('src_close'), 'Close');
+  assert.equal(bundles.de.t('card_maximize'), 'Maximieren');
+  assert.equal(bundles.fr.t('src_close'), 'Fermer');
+});
+
+test('service worker precaches the card controls', () => {
+  const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
+  assert.match(worker, /orbitly-v39/);
+  assert.equal(worker.includes("'/cards.js'"), true);
+});
