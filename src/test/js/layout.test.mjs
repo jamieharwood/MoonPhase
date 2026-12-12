@@ -112,6 +112,76 @@ test('move and drop keep every other card and do not mutate the source', () => {
   assert.deepEqual(order, ['card-moon', 'card-tonight', 'card-earth']);
 });
 
+test('the hole stays put over the placeholder and only moves after a rested entry', () => {
+  const hole = { left: 0, top: 0, right: 220, bottom: 140 };
+  const card = { id: 'card-earth', left: 240, top: 0, right: 460, bottom: 160 };
+  assert.equal(Layout.dragTarget(40, 40, hole, [card]), null);
+  assert.equal(Layout.dragTarget(250, 80, hole, [card]), null);
+  assert.equal(Layout.dragTarget(320, 80, hole, [card]), 'card-earth');
+
+  const base = {
+    now: 1000,
+    settleUntil: 0,
+    moved: true,
+    x: 320,
+    y: 80,
+    placeholder: hole,
+    cards: [card],
+    hoverId: null,
+    hoverSince: 0,
+    lastTargetId: null,
+    away: true
+  };
+  const waiting = Layout.dragIntent(base);
+  assert.equal(waiting.action, 'wait');
+  assert.equal(waiting.hoverId, 'card-earth');
+
+  const resting = Layout.dragIntent(Object.assign({}, base, {
+    now: base.now + Layout.DRAG_DWELL_MS,
+    hoverId: 'card-earth',
+    hoverSince: base.now
+  }));
+  assert.equal(resting.action, 'move');
+  assert.equal(resting.id, 'card-earth');
+
+  const settled = Layout.dragIntent(Object.assign({}, base, {
+    now: 100,
+    settleUntil: 100 + Layout.DRAG_SETTLE_MS,
+    hoverId: 'card-earth',
+    hoverSince: 0
+  }));
+  assert.equal(settled.action, 'stay');
+
+  const still = Layout.dragIntent(Object.assign({}, base, { moved: false }));
+  assert.equal(still.action, 'stay');
+
+  const heldStill = Layout.dragIntent(Object.assign({}, base, {
+    now: base.now + Layout.DRAG_DWELL_MS,
+    hoverId: 'card-earth',
+    hoverSince: base.now,
+    moved: false
+  }));
+  assert.equal(heldStill.action, 'stay');
+
+  const left = Layout.dragIntent(Object.assign({}, base, { x: 40, y: 40, away: false }));
+  assert.equal(left.away, true);
+  const again = Layout.dragIntent(Object.assign({}, base, {
+    now: base.now + Layout.DRAG_DWELL_MS,
+    hoverId: 'card-earth',
+    hoverSince: base.now,
+    lastTargetId: 'card-earth',
+    away: true
+  }));
+  assert.equal(again.action, 'move');
+});
+
+test('a drop replaces the hole instead of choosing another slot', () => {
+  const src = fs.readFileSync(new URL('layout.js', root), 'utf8');
+  assert.equal(src.includes('placeholder.replaceWith(card)'), true);
+  assert.equal(src.includes('beforeIdFromPlaceholder'), false);
+  assert.equal(src.includes('flattenBand();'), true);
+});
+
 test('layout copy is translated and the page wires the controls', () => {
   const html = fs.readFileSync(new URL('index.html', root), 'utf8');
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
@@ -121,7 +191,7 @@ test('layout copy is translated and the page wires the controls', () => {
   assert.match(html, /id="layout-reset"/);
   assert.match(html, /layout\.js\?v=/);
   assert.match(html, /id="swx"/);
-  assert.match(worker, /orbitly-v41/);
+  assert.match(worker, /orbitly-v42/);
   assert.equal(worker.includes("'/layout.js'"), true);
   assert.equal(/real-?time|moonphase/i.test(src), false);
 

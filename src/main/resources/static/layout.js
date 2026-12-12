@@ -14,6 +14,10 @@
   var HEADS = '.card-head, .moon-card-head, .history-header, .swx-head, .sol-head';
   var SKIP_DRAG = 'button, a, input, select, textarea, label, summary, [role="tab"], [role="radio"], [role="switch"], .card-head-tools, .history-controls';
   var DRAG_THRESHOLD = 8;
+  var DRAG_SETTLE_MS = 180;
+  var DRAG_DWELL_MS = 36;
+  var DRAG_MOVE_PX = 8;
+  var BAND_TARGET = '__band__';
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
   function parseStored(raw) {
@@ -113,6 +117,71 @@
     try { storage.removeItem(STORAGE_KEY); return true; } catch (e) { return false; }
   }
 
+  function innerInset(rect) {
+    var width = rect.right - rect.left;
+    var height = rect.bottom - rect.top;
+    var ix = Math.min(20, width * 0.2);
+    var iy = Math.min(20, height * 0.2);
+    if (ix * 2 > width - 8) ix = Math.max(0, (width - 8) / 2);
+    if (iy * 2 > height - 8) iy = Math.max(0, (height - 8) / 2);
+    return { x: ix, y: iy };
+  }
+
+  function rectContains(rect, x, y, insetX, insetY) {
+    return x >= rect.left + insetX && x <= rect.right - insetX
+      && y >= rect.top + insetY && y <= rect.bottom - insetY;
+  }
+
+  /** Card under the pointer, or null while the pointer is still inside the hole. */
+  function dragTarget(x, y, placeholderRect, cards) {
+    if (placeholderRect && rectContains(placeholderRect, x, y, 0, 0)) return null;
+    var hit = null;
+    (cards || []).forEach(function (card) {
+      if (hit || !card || card.right <= card.left || card.bottom <= card.top) return;
+      var inset = innerInset(card);
+      if (rectContains(card, x, y, inset.x, inset.y)) hit = card.id;
+    });
+    return hit;
+  }
+
+  /**
+   * `stay` leaves the hole where it is. `wait` is a card the pointer has
+   * entered but not rested on. `move` is allowed only after that rest.
+   * A swap also waits out the settle window, and ignores a pointer that
+   * has not moved, so a layout shift cannot throw the hole back.
+   */
+  function dragIntent(state) {
+    if (state.now < state.settleUntil) {
+      return { action: 'stay', id: null, hoverId: null, hoverSince: 0, away: !!state.away };
+    }
+    var id = dragTarget(state.x, state.y, state.placeholder, state.cards);
+    if (!id) {
+      return { action: 'stay', id: null, hoverId: null, hoverSince: 0, away: true };
+    }
+    if (!state.moved) {
+      return {
+        action: 'stay',
+        id: null,
+        hoverId: state.hoverId || null,
+        hoverSince: state.hoverSince || 0,
+        away: !!state.away
+      };
+    }
+    if (state.hoverId !== id) {
+      return { action: 'wait', id: id, hoverId: id, hoverSince: state.now, away: !!state.away };
+    }
+    if (state.now - (state.hoverSince || 0) < DRAG_DWELL_MS) {
+      return {
+        action: 'wait',
+        id: id,
+        hoverId: id,
+        hoverSince: state.hoverSince || 0,
+        away: !!state.away
+      };
+    }
+    return { action: 'move', id: id, hoverId: null, hoverSince: 0, away: false };
+  }
+
   var api = {
     STORAGE_KEY: STORAGE_KEY,
     VERSION: VERSION,
@@ -123,7 +192,12 @@
     withHidden: withHidden,
     readStorage: readStorage,
     writeStorage: writeStorage,
-    removeStorage: removeStorage
+    removeStorage: removeStorage,
+    dragTarget: dragTarget,
+    dragIntent: dragIntent,
+    DRAG_SETTLE_MS: DRAG_SETTLE_MS,
+    DRAG_DWELL_MS: DRAG_DWELL_MS,
+    BAND_TARGET: BAND_TARGET
   };
   if (typeof window !== 'undefined') window.OrbitlyLayout = api;
   if (typeof document === 'undefined' || !document.querySelector) return;
@@ -134,6 +208,7 @@
   var state = { v: VERSION, order: [], hidden: [] };
   var drag = null;
   var placeholder = null;
+  var flipGen = 0;
 
   function t(key) {
     if (window.I18n && typeof I18n.t === 'function') return I18n.t.apply(I18n, arguments);
@@ -472,32 +547,226 @@
     });
   }
 
-  function movePlaceholder(x, y) {
-    var cards = visibleCards();
-    var empty = document.getElementById('layout-empty');
-    if (!cards.length) {
-      if (empty) mainEl.insertBefore(placeholder, empty);
-      else mainEl.appendChild(placeholder);
-      return;
-    }
-    var best = null;
-    var bestDist = Infinity;
-    cards.forEach(function (card) {
+  function slotRects() {
+    var skipInner = !BAND[drag.card.id];
+    var list = [];
+    visibleCards().forEach(function (card) {
+      if (skipInner && card.closest('.space-weather-band')) return;
       var rect = card.getBoundingClientRect();
       if (rect.width < 2 || rect.height < 2) return;
-      var cx = rect.left + rect.width / 2;
-      var cy = rect.top + rect.height / 2;
-      var dist = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-      if (dist < bestDist) {
-        bestDist = dist;
-        var sameRow = Math.abs(y - cy) < rect.height * 0.45;
-        best = { card: card, after: sameRow ? x > cx : y > cy };
-      }
+      list.push({ id: card.id, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
     });
-    if (!best) return;
-    var parent = best.card.parentNode;
-    if (best.after) parent.insertBefore(placeholder, best.card.nextSibling);
-    else parent.insertBefore(placeholder, best.card);
+    if (!skipInner || !bandEl || !bandEl.parentNode || bandEl.classList.contains('is-band-parked')) return list;
+    var shown = false;
+    Array.prototype.forEach.call(bandEl.children, function (child) {
+      if (!child.classList || !child.classList.contains('card') || child === drag.card) return;
+      if (!child.hidden && !child.classList.contains('is-layout-hidden')) shown = true;
+    });
+    var band = bandEl.getBoundingClientRect();
+    if (shown && band.width >= 2 && band.height >= 2) {
+      list.push({ id: BAND_TARGET, left: band.left, top: band.top, right: band.right, bottom: band.bottom });
+    }
+    return list;
+  }
+
+  function spansFullWidth(node) {
+    if (!node || !node.classList) return false;
+    if (node.classList.contains('history-card') || node.classList.contains('space-weather-band')) return true;
+    var style = window.getComputedStyle(node);
+    return style.gridColumnStart === '1' && style.gridColumnEnd === '-1';
+  }
+
+  function wantsBefore(node, x, y) {
+    var rect = node.getBoundingClientRect();
+    if (rect.width < 1 || rect.height < 1) return null;
+    var midX = rect.left + rect.width / 2;
+    var midY = rect.top + rect.height / 2;
+    var nx = (x - midX) / (rect.width / 2);
+    var ny = (y - midY) / (rect.height / 2);
+    var vertical = spansFullWidth(node);
+    if (!vertical && placeholder) {
+      var hole = placeholder.getBoundingClientRect();
+      var sameRow = Math.abs((hole.top + hole.height / 2) - midY) < Math.min(rect.height, hole.height) * 0.55;
+      vertical = !(sameRow && Math.abs(nx) >= Math.abs(ny));
+    } else {
+      vertical = true;
+    }
+    if ((vertical ? Math.abs(ny) : Math.abs(nx)) < 0.18) return null;
+    return vertical ? ny < 0 : nx < 0;
+  }
+
+  function nextVisibleSlot(node) {
+    var el = node.nextElementSibling;
+    while (el) {
+      if (el === placeholder) return el;
+      if (el !== drag.card && !el.classList.contains('is-dragging') && !el.hidden && !el.classList.contains('is-layout-hidden')
+          && (el.classList.contains('card') || el.classList.contains('space-weather-band'))) return el;
+      el = el.nextElementSibling;
+    }
+    return null;
+  }
+
+  function flipNodes(extraParent) {
+    var parents = [];
+    if (placeholder && placeholder.parentNode) parents.push(placeholder.parentNode);
+    if (extraParent && parents.indexOf(extraParent) === -1) parents.push(extraParent);
+    var nodes = [];
+    parents.forEach(function (parent) {
+      Array.prototype.forEach.call(parent.children, function (el) {
+        if (!el.classList || el === drag.card || el.classList.contains('is-dragging')) return;
+        if (el !== placeholder && !el.classList.contains('card') && !el.classList.contains('space-weather-band')) return;
+        if (el === placeholder || el.getClientRects().length) nodes.push(el);
+      });
+    });
+    return nodes;
+  }
+
+  function clearFlipStyles() {
+    flipGen += 1;
+    if (!mainEl) return;
+    Array.prototype.forEach.call(mainEl.querySelectorAll('.card, .layout-placeholder, .space-weather-band'), function (el) {
+      if (el.classList.contains('is-dragging')) return;
+      el.style.transition = '';
+      el.style.transform = '';
+    });
+  }
+
+  function playFlip(nodes, first) {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var gen = flipGen;
+    nodes.forEach(function (el, i) {
+      var origin = first[i];
+      if (!origin || !el.isConnected) return;
+      var next = el.getBoundingClientRect();
+      if (next.width < 1 && next.height < 1) return;
+      var dx = origin.left - next.left;
+      var dy = origin.top - next.top;
+      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+      el.style.transition = 'none';
+      el.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+    });
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (gen !== flipGen) return;
+        nodes.forEach(function (el) {
+          if (!el.isConnected || !el.style.transform) return;
+          el.style.transition = 'transform 120ms ease';
+          el.style.transform = '';
+          el.addEventListener('transitionend', function done(event) {
+            if (event.propertyName !== 'transform') return;
+            el.removeEventListener('transitionend', done);
+            if (gen !== flipGen) return;
+            el.style.transition = '';
+          });
+        });
+      });
+    });
+  }
+
+  function parkEmptyBand() {
+    if (!bandEl || !bandEl.parentNode) return;
+    var alive = false;
+    Array.prototype.forEach.call(bandEl.children, function (child) {
+      if (child === placeholder) alive = true;
+      else if (child.classList && child.classList.contains('card') && child !== drag.card
+          && !child.hidden && !child.classList.contains('is-layout-hidden')) alive = true;
+    });
+    bandEl.classList.toggle('is-band-parked', !alive);
+  }
+
+  function releaseBand() {
+    if (bandEl) bandEl.classList.remove('is-band-parked');
+  }
+
+  function shiftPlaceholderTo(node, x, y) {
+    var parent = node.parentNode;
+    if (!parent || !placeholder) return false;
+    var before = wantsBefore(node, x, y);
+    if (before === null) return false;
+    if (placeholder.parentNode === parent) {
+      if (before && nextVisibleSlot(placeholder) === node) return false;
+      if (!before && nextVisibleSlot(node) === placeholder) return false;
+    }
+    var ref = before ? node : node.nextSibling;
+    if (ref === placeholder) return false;
+    clearFlipStyles();
+    var watch = flipNodes(parent);
+    var first = watch.map(function (el) { return el.getBoundingClientRect(); });
+    parent.insertBefore(placeholder, ref);
+    parkEmptyBand();
+    playFlip(watch, first);
+    return true;
+  }
+
+  function considerPlaceholder() {
+    if (!drag || !drag.started || !placeholder || !placeholder.parentNode) return;
+    var hole = placeholder.getBoundingClientRect();
+    var intent = dragIntent({
+      now: performance.now(),
+      settleUntil: drag.settleUntil,
+      moved: !!(drag.movedSinceSwap || drag.scrolledSinceSwap),
+      x: drag.lastX,
+      y: drag.lastY,
+      placeholder: { left: hole.left, top: hole.top, right: hole.right, bottom: hole.bottom },
+      cards: slotRects(),
+      hoverId: drag.hoverId,
+      hoverSince: drag.hoverSince,
+      away: drag.away
+    });
+    if (intent.action !== 'move') {
+      drag.hoverId = intent.hoverId;
+      drag.hoverSince = intent.hoverSince;
+      drag.away = intent.away;
+      return;
+    }
+    var node = intent.id === BAND_TARGET ? bandEl : document.getElementById(intent.id);
+    if (!node || node === drag.card) {
+      drag.hoverId = null;
+      return;
+    }
+    var movedHole = shiftPlaceholderTo(node, drag.lastX, drag.lastY);
+    if (!movedHole) return;
+    drag.away = false;
+    drag.hoverId = null;
+    drag.hoverSince = 0;
+    drag.movedSinceSwap = false;
+    drag.scrolledSinceSwap = false;
+    drag.anchorX = drag.lastX;
+    drag.anchorY = drag.lastY;
+    drag.settleUntil = performance.now() + DRAG_SETTLE_MS;
+  }
+
+  function positionFloat(clientX, clientY) {
+    drag.card.style.transform = 'translate3d(' + (clientX - drag.offsetX) + 'px,' + (clientY - drag.offsetY) + 'px,0)';
+  }
+
+  function startLoop() {
+    function tick() {
+      if (!drag || !drag.started) return;
+      var y = drag.lastY;
+      var view = window.innerHeight || 0;
+      var edge = 80;
+      if (view > edge * 2) {
+        var dir = 0;
+        if (y < edge) dir = -1;
+        else if (y > view - edge) dir = 1;
+        if (dir) {
+          var depth = dir < 0 ? (edge - y) / edge : (y - (view - edge)) / edge;
+          var before = window.scrollY || 0;
+          window.scrollBy(0, dir * Math.round(3 + Math.min(1, Math.max(0, depth)) * 14));
+          if ((window.scrollY || 0) !== before) drag.scrolledSinceSwap = true;
+        }
+      }
+      considerPlaceholder();
+      drag.raf = requestAnimationFrame(tick);
+    }
+    drag.raf = requestAnimationFrame(tick);
+  }
+
+  function stopLoop() {
+    if (!drag || !drag.raf) return;
+    cancelAnimationFrame(drag.raf);
+    drag.raf = 0;
   }
 
   function beginDrag(event) {
@@ -509,26 +778,39 @@
     placeholder = document.createElement('div');
     placeholder.className = 'layout-placeholder';
     placeholder.setAttribute('aria-hidden', 'true');
-    if (card.classList.contains('history-card')) placeholder.classList.add('history-card');
-    if (card.classList.contains('moon-card')) placeholder.classList.add('moon-card');
-    if (card.classList.contains('near-card')) placeholder.classList.add('near-card');
-    if (card.classList.contains('tides-card')) placeholder.classList.add('tides-card');
+    ['history-card', 'moon-card', 'near-card', 'tides-card'].forEach(function (name) {
+      if (card.classList.contains(name)) placeholder.classList.add(name);
+    });
     placeholder.style.height = Math.max(72, Math.round(rect.height)) + 'px';
-    if (card.parentNode) card.parentNode.insertBefore(placeholder, card);
     drag.offsetX = event.clientX - rect.left;
     drag.offsetY = event.clientY - rect.top;
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    drag.anchorX = event.clientX;
+    drag.anchorY = event.clientY;
+    drag.movedSinceSwap = false;
+    drag.scrolledSinceSwap = false;
+    drag.hoverId = null;
+    drag.hoverSince = 0;
+    drag.away = true;
+    drag.settleUntil = performance.now();
     card.classList.add('is-dragging');
-    card.style.width = rect.width + 'px';
-    card.style.height = rect.height + 'px';
-    card.style.left = rect.left + 'px';
-    card.style.top = rect.top + 'px';
+    card.style.width = Math.round(rect.width) + 'px';
+    card.style.height = Math.round(rect.height) + 'px';
+    positionFloat(event.clientX, event.clientY);
     document.documentElement.classList.add('is-card-dragging');
-    flattenBand();
+    if (card.parentNode) card.parentNode.insertBefore(placeholder, card);
+    if (mainEl) mainEl.appendChild(card);
+    parkEmptyBand();
     drag.started = true;
     var cap = event.target;
     if (cap && cap.setPointerCapture) {
-      try { cap.setPointerCapture(event.pointerId); } catch (err) {}
+      try {
+        cap.setPointerCapture(event.pointerId);
+        drag.cap = cap;
+      } catch (err) {}
     }
+    startLoop();
   }
 
   function clearDragStyles(card) {
@@ -537,9 +819,27 @@
     card.style.height = '';
     card.style.left = '';
     card.style.top = '';
+    card.style.transform = '';
     document.documentElement.classList.remove('is-card-dragging');
+  }
+
+  function removePlaceholder() {
     if (placeholder && placeholder.parentNode) placeholder.parentNode.removeChild(placeholder);
     placeholder = null;
+  }
+
+  function idsFromDom() {
+    var ids = [];
+    var seen = {};
+    cardElements().forEach(function (card) {
+      if (!card.id || seen[card.id]) return;
+      seen[card.id] = true;
+      ids.push(card.id);
+    });
+    state.order.forEach(function (id) {
+      if (!seen[id]) ids.push(id);
+    });
+    return ids;
   }
 
   function swallowClick(event) {
@@ -548,31 +848,33 @@
     document.removeEventListener('click', swallowClick, true);
   }
 
-  function beforeIdFromPlaceholder() {
-    var node = placeholder ? placeholder.nextElementSibling : null;
-    while (node) {
-      if (node.classList && node.classList.contains('card') && node.id && node !== drag.card) return node.id;
-      node = node.nextElementSibling;
-    }
-    return null;
-  }
-
   function finishDrag(event, commit) {
     if (!drag || (event && event.pointerId !== drag.pointerId)) return;
     var card = drag.card;
     var started = drag.started;
-    var beforeId = started && commit ? beforeIdFromPlaceholder() : null;
-    if (started) clearDragStyles(card);
+    var cap = drag.cap;
+    var pointerId = drag.pointerId;
+    stopLoop();
+    if (cap && cap.releasePointerCapture) {
+      try { cap.releasePointerCapture(pointerId); } catch (err) {}
+    }
     drag = null;
+    clearFlipStyles();
+    releaseBand();
     if (!started) return;
-    if (commit) {
-      state.order = dropBefore(state.order, card.id, beforeId);
+    if (commit && placeholder && placeholder.parentNode) {
+      placeholder.replaceWith(card);
+      placeholder = null;
+      clearDragStyles(card);
+      state.order = idsFromDom();
       document.addEventListener('click', swallowClick, true);
       setTimeout(function () { document.removeEventListener('click', swallowClick, true); }, 0);
       apply({ reason: 'drop' });
-    } else {
-      apply({ save: false, reason: 'cancel' });
+      return;
     }
+    clearDragStyles(card);
+    removePlaceholder();
+    apply({ save: false, reason: 'cancel' });
   }
 
   function onPointerDown(event) {
@@ -605,18 +907,26 @@
       if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < DRAG_THRESHOLD) return;
       beginDrag(event);
     }
-    if (!drag.started) return;
+    if (!drag || !drag.started) return;
     event.preventDefault();
-    drag.card.style.left = (event.clientX - drag.offsetX) + 'px';
-    drag.card.style.top = (event.clientY - drag.offsetY) + 'px';
-    movePlaceholder(event.clientX, event.clientY);
-    var edge = 56;
-    if (event.clientY < edge) window.scrollBy(0, -14);
-    else if (event.clientY > window.innerHeight - edge) window.scrollBy(0, 14);
+    drag.lastX = event.clientX;
+    drag.lastY = event.clientY;
+    if (Math.hypot(event.clientX - drag.anchorX, event.clientY - drag.anchorY) >= DRAG_MOVE_PX) {
+      drag.movedSinceSwap = true;
+    }
+    positionFloat(event.clientX, event.clientY);
+    considerPlaceholder();
   }
 
   function onPointerUp(event) {
     finishDrag(event, event.type !== 'pointercancel');
+  }
+
+  function onKeyDown(event) {
+    if (!drag || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishDrag(null, false);
   }
 
   function init() {
@@ -633,6 +943,7 @@
     document.addEventListener('pointermove', onPointerMove, { passive: false });
     document.addEventListener('pointerup', onPointerUp);
     document.addEventListener('pointercancel', onPointerUp);
+    document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('orbitly:translated', function () { renderSettings(); });
   }
 
