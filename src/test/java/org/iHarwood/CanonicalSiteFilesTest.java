@@ -68,22 +68,36 @@ class CanonicalSiteFilesTest {
             assertEquals(200, response.statusCode(), path);
             assertTrue(contentType(response).startsWith("text/html"), path + " " + contentType(response));
             String body = response.body();
-            assertTrue(body.contains("<title>Orbitly — Almost Live Night Sky Dashboard</title>"), path);
+            assertTrue(body.contains("<title>Orbitly — almost live</title>"), path);
             assertTrue(body.contains("<meta name=\"description\" content=\"" + DESCRIPTION + "\">"), path);
             assertTrue(body.contains("<link rel=\"canonical\" href=\"" + CANONICAL + "\">"), path);
-            assertTrue(body.contains("<meta property=\"og:title\" content=\"Orbitly — Almost Live Night Sky Dashboard\">"), path);
+            assertTrue(body.contains("<meta property=\"og:title\" content=\"Orbitly — almost live\">"), path);
             assertTrue(body.contains("<meta property=\"og:description\" content=\"" + DESCRIPTION + "\">"), path);
             assertTrue(body.contains("<meta property=\"og:url\" content=\"" + CANONICAL + "\">"), path);
             assertTrue(body.contains("<meta property=\"og:type\" content=\"website\">"), path);
             assertTrue(body.contains("<meta property=\"og:site_name\" content=\"Orbitly\">"), path);
             assertTrue(body.contains("<meta property=\"og:image\" content=\"https://getorbitly.app/icon-512.png\">"), path);
             assertTrue(body.contains("<meta name=\"twitter:card\" content=\"summary\">"), path);
-            assertTrue(body.contains("<meta name=\"twitter:title\" content=\"Orbitly — Almost Live Night Sky Dashboard\">"), path);
+            assertTrue(body.contains("<meta name=\"twitter:title\" content=\"Orbitly — almost live\">"), path);
             assertTrue(body.contains("<meta name=\"twitter:description\" content=\"" + DESCRIPTION + "\">"), path);
             assertTrue(body.contains("<meta name=\"twitter:image\" content=\"https://getorbitly.app/icon-512.png\">"), path);
             assertFalse(body.contains("Moonphase"), path);
+            assertFalse(body.contains("Live Dashboard"), path);
+            assertFalse(body.contains("Almost Live"), path);
             assertFalse(body.toLowerCase().contains("real-time"), path);
         }
+    }
+
+    @Test
+    void manifestUsesAlmostLiveWording() throws Exception {
+        HttpResponse<String> response = get("/manifest.json");
+        assertEquals(200, response.statusCode());
+        String body = response.body();
+        assertTrue(body.contains("\"name\": \"Orbitly\""), body);
+        assertTrue(body.contains("almost live"), body);
+        assertFalse(body.contains("Live astronomical"), body);
+        assertFalse(body.contains("Moonphase"), body);
+        assertFalse(body.toLowerCase().contains("real-time"), body);
     }
 
     @Test

@@ -255,6 +255,7 @@
     setText('moon-phase-name',  phaseLabel(data.moonPhaseName));
     setText('moon-illumination', data.moonIlluminationPercent != null ? data.moonIlluminationPercent + '%' : '—');
     setText('moon-distance',    fmtNearKm(data.moonDistanceKm));
+    renderMoonBadges(data);
     setText('moon-rise',        fmtMoonEvent(data.nextMoonrise));
     setText('moon-set',         fmtMoonEvent(data.nextMoonset));
 
@@ -980,6 +981,7 @@
 
   function retranslate() {
     I18n.apply(document);
+    if (window.OrbitlyLocation) OrbitlyLocation.render();
     translateRanges();
     var theme = document.documentElement.getAttribute('data-theme') || 'dark';
     if (THEMES[theme]) {
@@ -1002,6 +1004,7 @@
     });
   }
   I18n.apply(document);
+  if (window.OrbitlyLocation) OrbitlyLocation.render();
   translateRanges();
 
   // ── Init ──────────────────────────────────────────────────────────────────
@@ -1109,32 +1112,72 @@
         showNotifyState();
         showToast(perm === 'granted' ? '🔔 ' + t('w_notify_on')
           : perm === 'denied' ? '🔕 ' + t('menu_notify_blocked') : '🔕 ' + t('menu_notify_dismissed'));
+        if (perm === 'granted') checkSpaceWeather(lastSnapshot && lastSnapshot.auroraKpIndex);
       });
     });
   }
 
   /**
-   * Fires a browser notification when a geomagnetic storm (Kp ≥ 5) is detected
-   * or when a full moon is tonight (0 days) or tomorrow (1 day).
-   * Notifications are throttled: the same alert is not repeated within 6 hours.
+   * Fires a browser notification for a geomagnetic storm or a full moon tonight
+   * or tomorrow. Storms follow NOAA's G-scale and 3-hour Kp forecast so a storm
+   * that starts after the midnight snapshot is still announced. The same storm
+   * window is stored in localStorage and is not repeated on reload. Full moons
+   * stay on the six-hour in-memory throttle. No other notification categories.
    */
   var lastNotified = {};
+  var STORM_WINDOW_KEY = 'orbitly.notified-storm-window';
+  var stormFetch = null;
+
+  function notifiedStormWindow() {
+    try { return localStorage.getItem(STORM_WINDOW_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function notifyStorm(kp, windowId) {
+    if (!notificationsEnabled || !notifySupported || Notification.permission !== 'granted') return;
+    if (!windowId || notifiedStormWindow() === windowId) return;
+    var value = typeof kp === 'number' && kp >= 0 ? kp : 5;
+    try { localStorage.setItem(STORM_WINDOW_KEY, windowId); } catch (e) {}
+    try {
+      new Notification(t('notif_aurora_title'), {
+        body: t('notif_aurora_body', value),
+        icon: '/icon-192.png',
+        tag: 'kp-storm'
+      });
+    } catch (e) {}
+  }
+
+  /**
+   * Ask our cached NOAA forecast. When NOAA is reachable, it decides: a quiet
+   * forecast does not fall back to the stale midnight Kp. When it is not, the
+   * snapshot Kp still alerts, once per UTC day.
+   */
+  function checkSpaceWeather(snapshotKp) {
+    if (!notificationsEnabled || !notifySupported || Notification.permission !== 'granted') return;
+    if (stormFetch) return;
+    stormFetch = fetch('/api/space-weather', { headers: { 'Accept': 'application/json' } })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (wx) {
+        if (wx && wx.available) {
+          if (wx.storm && wx.windowStart) notifyStorm(wx.kp, wx.windowStart);
+          return;
+        }
+        if (typeof snapshotKp === 'number' && snapshotKp >= 5) {
+          notifyStorm(snapshotKp, 'snapshot:' + new Date().toISOString().slice(0, 10));
+        }
+      })
+      .catch(function () {
+        if (typeof snapshotKp === 'number' && snapshotKp >= 5) {
+          notifyStorm(snapshotKp, 'snapshot:' + new Date().toISOString().slice(0, 10));
+        }
+      })
+      .then(function () { stormFetch = null; });
+  }
+
   function maybeNotify(data) {
     if (!notificationsEnabled || !notifySupported || Notification.permission !== 'granted') return;
     var now = Date.now();
     var SIX_HOURS = 6 * 60 * 60 * 1000;
-
-    if (typeof data.auroraKpIndex === 'number' && data.auroraKpIndex >= 5) {
-      var kpKey = 'kp-storm';
-      if (!lastNotified[kpKey] || (now - lastNotified[kpKey]) > SIX_HOURS) {
-        lastNotified[kpKey] = now;
-        new Notification(t('notif_aurora_title'), {
-          body: t('notif_aurora_body', data.auroraKpIndex),
-          icon: '/icon-192.png',
-          tag: kpKey
-        });
-      }
-    }
+    checkSpaceWeather(data && data.auroraKpIndex);
 
     if (data.daysUntilFullMoon === 0) {
       var fullKey = 'full-moon-tonight';
@@ -1157,6 +1200,51 @@
         });
       }
     }
+  }
+
+  // While the page is open, look again so a storm that develops later still alerts.
+  // The server caches NOAA, so this does not fetch the forecast on every tick from them.
+  setInterval(function () {
+    checkSpaceWeather(lastSnapshot && lastSnapshot.auroraKpIndex);
+  }, 15 * 60 * 1000);
+
+  // Perigee distances are at most ~370,400 km and apogee distances at least ~404,000 km
+  // (MoonDistance). A reading inside either band is near that extreme. A supermoon is a
+  // full moon inside the perigee band.
+  var NEAR_PERIGEE_KM = 370400;
+  var NEAR_APOGEE_KM = 404000;
+
+  function moonBadges(data) {
+    var km = data && data.moonDistanceKm;
+    if (typeof km !== 'number' || !(km > 0)) return [];
+    var full = String(data.moonPhaseName || '').toLowerCase() === 'full moon';
+    var nearPerigee = km <= NEAR_PERIGEE_KM;
+    var nearApogee = km >= NEAR_APOGEE_KM;
+    var badges = [];
+    if (full && nearPerigee) badges.push('supermoon');
+    if (nearPerigee) badges.push('perigee');
+    else if (nearApogee) badges.push('apogee');
+    return badges;
+  }
+
+  function renderMoonBadges(data) {
+    var el = document.getElementById('moon-badges');
+    if (!el) return;
+    var ids = moonBadges(data);
+    while (el.firstChild) el.removeChild(el.firstChild);
+    if (!ids.length) {
+      el.hidden = true;
+      return;
+    }
+    el.hidden = false;
+    var distance = fmtNearKm(data.moonDistanceKm);
+    ids.forEach(function (id) {
+      var chip = document.createElement('span');
+      chip.className = 'moon-badge moon-badge-' + id;
+      chip.textContent = t('moon_badge_' + id);
+      chip.title = t('moon_badge_' + id + '_title', distance);
+      el.appendChild(chip);
+    });
   }
 
   // ── CSV Export ────────────────────────────────────────────────────────────
