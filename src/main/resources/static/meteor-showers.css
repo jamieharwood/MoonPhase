@@ -377,3 +377,60 @@
   #card-radiant.is-maximized { overflow: auto; }
   #card-radiant.is-maximized .radiant-sky { height: 46vh; min-height: 220px; }
 }
+
+/* Night mode keeps the sky and compass in the same greys as the rest of the dashboard.
+   The red filter in style.css supplies the tint, so these stay dim rather than white or cyan. */
+html[data-night="on"] .radiant-sky-frame { background: #000; }
+
+html[data-night="on"] .radiant-motion { color: rgba(184, 184, 184, 0.85); }
+
+html[data-night="on"] .radiant-motion:hover,
+html[data-night="on"] .radiant-motion:focus-visible { color: #d8d8d8; }
+
+html[data-night="on"] .radiant-motion:focus-visible { outline-color: rgba(216, 216, 216, 0.7); }
+
+html[data-night="on"] .radiant-compass {
+  border-color: rgba(156, 156, 156, 0.45);
+  background: rgba(0, 0, 0, 0.88);
+  color: #d8d8d8;
+}
+
+html[data-night="on"] .radiant-compass-ring {
+  fill: rgba(0, 0, 0, 0.35);
+  stroke: rgba(168, 168, 168, 0.55);
+}
+
+html[data-night="on"] .radiant-compass-mark { stroke: rgba(168, 168, 168, 0.6); }
+html[data-night="on"] .radiant-compass-mark.is-n { stroke: #d8d8d8; }
+
+html[data-night="on"] .radiant-compass-tick { fill: rgba(184, 184, 184, 0.85); }
+html[data-night="on"] .radiant-compass-tick.is-n { fill: #e0e0e0; }
+
+html[data-night="on"] .radiant-compass-needle {
+  fill: #d0d0d0;
+  filter: none;
+}
+
+html[data-night="on"] .radiant-compass-hub { fill: #e4e4e4; }
+html[data-night="on"] .radiant-compass-bearing { color: #e0e0e0; }
+
+html[data-night="on"] .radiant-compass-alt,
+html[data-night="on"] .radiant-compass-look { color: rgba(176, 176, 176, 0.9); }
+
+html[data-night="on"] .radiant-compass[data-up="false"] .radiant-compass-alt { color: #b0b0b0; }
+
+html[data-night="on"] .radiant-compass-phone {
+  border-color: #4a4a4a;
+  background: rgba(0, 0, 0, 0.55);
+  color: #d0d0d0;
+}
+
+html[data-night="on"] .radiant-compass-phone:hover,
+html[data-night="on"] .radiant-compass-phone:focus-visible {
+  color: #e8e8e8;
+  border-color: #8a8a8a;
+}
+
+html[data-night="on"] .radiant-compass-phone:focus-visible { outline-color: rgba(216, 216, 216, 0.75); }
+
+html[data-night="on"] .radiant-pick:hover { background: rgba(255, 255, 255, 0.05); }

@@ -139,6 +139,48 @@
     return text;
   }
 
+  function nightOn() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.getAttribute('data-night') === 'on';
+  }
+
+  /**
+   * Canvas inks. Day keeps the blue Earth, gold pin and theme colours.
+   * Night is grey so the red filter stays dim: lunar and solar stay apart
+   * by brightness, and the ocean is no longer blue.
+   */
+  function scenePalette(night) {
+    if (night) {
+      return {
+        lunar: '#d4d4d4',
+        solar: '#8f8f8f',
+        moon: '#c8c8c8',
+        muted: '#8a8a8a',
+        text: '#d0d0d0',
+        ocean0: '#6a6a6a',
+        ocean1: '#3a3a3a',
+        ocean2: '#101010',
+        shine: 'rgba(200,200,200,0.12)',
+        pin: '#d4d4d4',
+        pinRing: '#161616',
+        pinCore: '#8f8f8f',
+        moonDisc: '#121212',
+        bulgeBlur: 5
+      };
+    }
+    return {
+      ocean0: '#2f7dff',
+      ocean1: '#0c3f86',
+      ocean2: '#041018',
+      shine: 'rgba(255,255,255,0.28)',
+      pin: '#fff6d8',
+      pinRing: '#1b1406',
+      pinCore: '#ffb703',
+      moonDisc: '#141820',
+      bulgeBlur: 18
+    };
+  }
+
   var api = {
     regimeOf: regimeOf,
     alignmentOf: alignmentOf,
@@ -152,7 +194,8 @@
     greenwichAngleDeg: greenwichAngleDeg,
     localTideState: localTideState,
     nextTideExtremum: nextTideExtremum,
-    formatPlace: formatPlace
+    formatPlace: formatPlace,
+    scenePalette: scenePalette
   };
   if (typeof window !== 'undefined') window.OrbitlyTides = api;
   if (typeof document === 'undefined' || !document.querySelector) return;
@@ -240,6 +283,10 @@
       chartKey = '';
       paint();
       startLoop();
+    });
+    document.addEventListener('orbitly:night', function () {
+      chartKey = '';
+      paint();
     });
     document.addEventListener('visibilitychange', onVisible);
     if (window.ResizeObserver) {
@@ -454,6 +501,11 @@
   }
 
   function readColors() {
+    var ink = scenePalette(nightOn());
+    if (nightOn()) {
+      colors = ink;
+      return;
+    }
     var style = getComputedStyle(document.documentElement);
     function pick(name, fallback) {
       var v = style.getPropertyValue(name);
@@ -464,7 +516,16 @@
       solar: pick('--tide-solar', '#ff4fd8'),
       moon: pick('--moon-color', '#f0e68c'),
       muted: pick('--text-secondary', '#7aa8cc'),
-      text: pick('--text-primary', '#c8dff0')
+      text: pick('--text-primary', '#c8dff0'),
+      ocean0: ink.ocean0,
+      ocean1: ink.ocean1,
+      ocean2: ink.ocean2,
+      shine: ink.shine,
+      pin: ink.pin,
+      pinRing: ink.pinRing,
+      pinCore: ink.pinCore,
+      moonDisc: ink.moonDisc,
+      bulgeBlur: ink.bulgeBlur
     };
   }
 
@@ -590,7 +651,7 @@
     ctx.fillStyle = color;
     ctx.globalAlpha = alpha * 0.55;
     ctx.shadowColor = color;
-    ctx.shadowBlur = 18;
+    ctx.shadowBlur = colors && colors.bulgeBlur ? colors.bulgeBlur : 18;
     ctx.fill();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = alpha;
@@ -604,9 +665,9 @@
     ctx.save();
     ctx.translate(cx, cy);
     var globe = ctx.createRadialGradient(-radius * 0.32, -radius * 0.38, radius * 0.15, 0, 0, radius);
-    globe.addColorStop(0, '#2f7dff');
-    globe.addColorStop(0.45, '#0c3f86');
-    globe.addColorStop(1, '#041018');
+    globe.addColorStop(0, colors.ocean0);
+    globe.addColorStop(0.45, colors.ocean1);
+    globe.addColorStop(1, colors.ocean2);
     ctx.beginPath();
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.fillStyle = globe;
@@ -641,7 +702,7 @@
     ctx.arc(0, 0, radius, 0, Math.PI * 2);
     ctx.stroke();
     var shine = ctx.createRadialGradient(-radius * 0.35, -radius * 0.4, 0, -radius * 0.2, -radius * 0.3, radius);
-    shine.addColorStop(0, 'rgba(255,255,255,0.28)');
+    shine.addColorStop(0, colors.shine);
     shine.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.globalAlpha = 1;
     ctx.fillStyle = shine;
@@ -657,8 +718,8 @@
     var uy = -Math.sin(a);
     var head = radius + 2;
     ctx.save();
-    ctx.strokeStyle = '#fff6d8';
-    ctx.fillStyle = '#fff6d8';
+    ctx.strokeStyle = colors.pin;
+    ctx.fillStyle = colors.pin;
     ctx.lineWidth = 1.6;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -669,11 +730,11 @@
     ctx.arc(cx + ux * head, cy + uy * head, 3.6, 0, Math.PI * 2);
     ctx.fill();
     ctx.lineWidth = 1;
-    ctx.strokeStyle = '#1b1406';
+    ctx.strokeStyle = colors.pinRing;
     ctx.stroke();
     ctx.beginPath();
     ctx.arc(cx + ux * head, cy + uy * head, 1.4, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffb703';
+    ctx.fillStyle = colors.pinCore;
     ctx.fill();
     ctx.restore();
   }
@@ -738,7 +799,7 @@
     ctx.translate(x, y);
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = '#141820';
+    ctx.fillStyle = colors.moonDisc;
     ctx.fill();
     ctx.lineWidth = 1;
     ctx.strokeStyle = colors.moon;
@@ -777,7 +838,7 @@
     var w = Math.max(10, chart.clientWidth || 0);
     var h = Math.max(10, chart.clientHeight || 0);
     var stamp = report ? report.calculatedAt : 'idle';
-    var key = stamp + '@' + w + 'x' + h + ':' + (lang() || '');
+    var key = stamp + '@' + w + 'x' + h + ':' + (lang() || '') + (nightOn() ? ':night' : '');
     if (key !== chartKey) {
       chartKey = key;
       buildChart(w, h);
