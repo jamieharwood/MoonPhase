@@ -158,7 +158,7 @@ James Webb (L2) in km or miles. Voyager 1, Voyager 2, and New Horizons in the se
 
 #### Bright comets
 
-`GET /api/comets` (COBS). Up to five active comets at or brighter than `FEEDS_COMETS_MAX_MAG` (default 10), brightest first, with estimated magnitude and peak or perihelion when COBS sends them. Hidden when none qualify. Attribution: "Comet observations by COBS".
+`GET /api/comets` (COBS). Up to five comets whose next peak or perihelion is still ahead and at or brighter than `FEEDS_COMETS_MAX_MAG` (default 10), soonest first. The magnitude is the fainter of COBS's figure for that return and an estimate from the published orbit that stays at least 20° from the Sun, so a coronagraph peak is not listed as a visual comet. Hidden when none qualify. Attribution: "Comet observations by COBS".
 
 #### Historical data
 
@@ -288,7 +288,7 @@ Streams are `{service_name="orbitly", source="web", event="load"|"reload"|"back_
 | `GET` | `/api/launches?limit=N` | Upcoming launches. `limit` defaults to 8 and is clamped to 1–10. `nextCrewed` is chosen from the full cached list of 10. |
 | `GET` | `/api/satellites/elements?ids=` | OMM elements. `ids` defaults to `25544,48274,20580`. Any other catalogue number is `400` and is never fetched. |
 | `GET` | `/api/asteroids?max=N` | Close approaches still ahead. `max` defaults to 8 and is clamped to 1–20. |
-| `GET` | `/api/comets` | Active comets at or brighter than `FEEDS_COMETS_MAX_MAG`, brightest first, at most 5. |
+| `GET` | `/api/comets` | Upcoming comets at or brighter than `FEEDS_COMETS_MAX_MAG`, soonest first, at most 5. |
 
 Feed routes exist only when `FEEDS_ENABLED` is true (the default) and the app is serving the web UI. Each success is:
 
@@ -388,7 +388,7 @@ Environment variables override `application.properties`.
 | `FEEDS_SATELLITE_ELEMENTS_TTL` / `FEEDS_SATELLITE_ELEMENTS_STALE` | `2h` / `24h` | `/api/satellites/elements`. 2 h matches CelesTrak's one-pull rule. |
 | `FEEDS_ASTEROIDS_TTL` / `FEEDS_ASTEROIDS_STALE` | `12h` / `48h` | `/api/asteroids` |
 | `FEEDS_COMETS_TTL` / `FEEDS_COMETS_STALE` | `6h` / `48h` | `/api/comets`. The request is not gzip-encoded; a gzip body is inflated on the server. |
-| `FEEDS_COMETS_MAX_MAG` | `10.0` | Brightness cut-off for `/api/comets` (`app.feeds.comets.max-mag`). Fainter active comets are left off the card. |
+| `FEEDS_COMETS_MAX_MAG` | `10.0` | Brightness cut-off for `/api/comets` (`app.feeds.comets.max-mag`). An upcoming return fainter than this is left off the card. |
 | `MCP_ENABLED` | `true` | `false` disables `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |
 | `GRAFANA_LOKI_URL` / `GRAFANA_LOKI_USER` / `GRAFANA_LOKI_API_KEY` | _(none)_ | Grafana Cloud Loki for visitor analytics. Without all three, visits are only logged. |
