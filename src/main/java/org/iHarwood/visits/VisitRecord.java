@@ -26,6 +26,7 @@ public record VisitRecord(Instant time, String event, Map<String, Object> fields
     private static final Pattern LANG = Pattern.compile("[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}");
     private static final Pattern TZ = Pattern.compile("[A-Za-z0-9_+\\-/]{1,64}");
     private static final Pattern WORD = Pattern.compile("[a-z0-9_-]{1,20}");
+    private static final Pattern HOST = Pattern.compile("[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*");
 
     /**
      * The record for a request to {@code /api/visit} with the page's {@code body}, or null for a
@@ -57,6 +58,8 @@ public record VisitRecord(Instant time, String event, Map<String, Object> fields
         f.put("browser", agent.browser());
         f.put("os", agent.os());
         f.put("device", agent.device());
+        // Which address the page was opened on (getorbitly.app, an older domain, the NAS's own address)
+        f.put("host", siteHost(header(request, "Host")));
         // From the page
         f.put("path", clip(text(body, "path"), 200));
         f.put("referrer", referrerHost(text(body, "referrer"), header(request, "Host")));
@@ -91,6 +94,13 @@ public record VisitRecord(Instant time, String event, Map<String, Object> fields
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /** The site's host name from the Host header: lower case, without the port or "www.", "" if not a host name. */
+    static String siteHost(String hostHeader) {
+        String host = hostHeader.toLowerCase(Locale.ROOT).replaceFirst(":\\d+$", "");
+        if (host.startsWith("www.")) host = host.substring(4);
+        return host.length() <= 100 && HOST.matcher(host).matches() ? host : "";
     }
 
     /** Only the referring site's host, and nothing when it is this site. */

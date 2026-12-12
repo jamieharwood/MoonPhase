@@ -51,6 +51,7 @@ class VisitRecordTest {
         assertEquals("Windows", f.get("os"));
         assertEquals("desktop", f.get("device"));
         assertEquals("google.com", f.get("referrer"));          // the host only
+        assertEquals("orbitly.example.com", f.get("host"));      // the address the site was opened on
         assertEquals("1920x1080", f.get("screen"));
         assertEquals("en-GB", f.get("language"));
         assertEquals(true, f.get("night"));
@@ -89,10 +90,22 @@ class VisitRecordTest {
         assertEquals("", f.get("language"));
         assertEquals("", f.get("theme"));
         assertEquals("", f.get("referrer"));                    // a link from this site itself
+        assertEquals("192.168.86.101", f.get("host"));          // the port is dropped
         assertEquals(200, ((String) f.get("path")).length());
         assertEquals("iOS", f.get("os"));
         assertEquals("mobile", f.get("device"));
         assertEquals("Safari", f.get("browser"));
+    }
+
+    @Test
+    void theHostIsNormalisedAndJunkIsDropped() {
+        assertEquals("getorbitly.app", VisitRecord.siteHost("getorbitly.app"));
+        assertEquals("getorbitly.app", VisitRecord.siteHost("WWW.GetOrbitly.app:443"));
+        assertEquals("localhost", VisitRecord.siteHost("localhost:8080"));
+        assertEquals("", VisitRecord.siteHost(""));
+        assertEquals("", VisitRecord.siteHost("evil.com/<script>"));
+        assertEquals("", VisitRecord.siteHost("a..b"));
+        assertEquals("", VisitRecord.siteHost("a".repeat(101)));
     }
 
     @Test
