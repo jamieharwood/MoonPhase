@@ -71,11 +71,14 @@ const KEYS = [
   'tour_stop_moon',
   'tour_stop_near',
   'tour_stop_passes',
+  'tour_stop_radiant',
   'tour_stop_sky',
   'tour_stop_solar',
+  'tour_stop_tides',
   'tour_tide_mid',
   'tour_tide_neap',
   'tour_tide_spring',
+  'tour_tides_wait',
   'tour_title'
 ];
 
@@ -105,7 +108,8 @@ function clock(start) {
 test('tour order skips cards hidden in the layout or with nothing to show', () => {
   assert.deepEqual(plain(Tour.order()), [
     'card-moon',
-    'card-sky',
+    'card-tides',
+    'card-radiant',
     'card-solar',
     'swx',
     'card-passes',
@@ -118,8 +122,9 @@ test('tour order skips cards hidden in the layout or with nothing to show', () =
 
   const nodes = [
     card('card-moon'),
+    card('card-tides', { layoutHidden: true }),
     card('card-tonight'),
-    card('card-sky', { layoutHidden: true }),
+    card('card-radiant'),
     card('card-solar'),
     card('card-earth'),
     card('swx', { hidden: true }),
@@ -133,13 +138,14 @@ test('tour order skips cards hidden in the layout or with nothing to show', () =
   ];
   assert.deepEqual(plain(Tour.stopsFromCards(nodes)), [
     'card-moon',
+    'card-radiant',
     'card-solar',
     'card-near',
     'card-comets',
     'card-launches',
     'card-events'
   ]);
-  assert.deepEqual(plain(Tour.stopsFromCards([card('card-sky', { hidden: true })])), []);
+  assert.deepEqual(plain(Tour.stopsFromCards([card('card-radiant', { hidden: true })])), []);
   assert.deepEqual(plain(Tour.visibleStops(null, ['card-moon', 'missing'])), plain(Tour.order()).slice(1));
 });
 
@@ -181,10 +187,32 @@ test('highlight text uses the card reading and falls back when it is missing', (
   assert.equal(shower.subtitle, 'Geminids · ZHR 150 · Radiant in Gemini');
   assert.equal(Tour.highlight('card-sky', {}, tr).subtitle, 'No shower to show yet');
 
+  const tides = Tour.highlight('card-tides', {
+    tideRegime: 'Spring · Syzygy',
+    tideIndex: '1.4×'
+  }, tr);
+  assert.equal(tides.title, 'Earth–Moon tides');
+  assert.equal(tides.subtitle, 'Spring · Syzygy · 1.4×');
+  assert.equal(Tour.highlight('card-tides', { tideRegime: '—' }, tr).subtitle, 'Tides are still being calculated');
+
+  const radiant = Tour.highlight('card-radiant', {
+    radiantName: 'Geminids',
+    radiantFacts: 'ZHR 150 · 35 km/s',
+    radiantConstellation: 'Radiant in Gemini'
+  }, tr);
+  assert.equal(radiant.title, 'Radiant sky');
+  assert.equal(radiant.subtitle, 'Geminids · ZHR 150 · 35 km/s · Radiant in Gemini');
+  assert.equal(Tour.highlight('card-radiant', {}, tr).subtitle, 'No shower to show yet');
+
   assert.equal(
     Tour.highlight('card-solar', { solarEarth: '1.016 AU', solarLight: '8m 28s' }, tr).subtitle,
     'Earth 1.016 AU from the Sun · 8m 28s'
   );
+  assert.equal(
+    Tour.highlight('card-solar', { orreryDate: '12 Dec 2026', solarEarth: '1.016 AU' }, tr).subtitle,
+    '12 Dec 2026 · Earth 1.016 AU from the Sun'
+  );
+  assert.equal(Tour.highlight('card-solar', {}, tr).title, 'Solar system in motion');
   assert.equal(Tour.highlight('card-solar', { solarEarth: '—' }, tr).subtitle,
     'Distances are still being calculated');
 
@@ -227,6 +255,8 @@ test('highlight text uses the card reading and falls back when it is missing', (
   assert.equal(Tour.highlight('card-events', {}, tr).subtitle, 'The next event is still being calculated');
 
   assert.equal(Tour.wantsMotion('card-moon'), true);
+  assert.equal(Tour.wantsMotion('card-tides'), true);
+  assert.equal(Tour.wantsMotion('card-radiant'), true);
   assert.equal(Tour.wantsMotion('card-solar'), true);
   assert.equal(Tour.wantsMotion('swx'), false);
 
@@ -384,7 +414,7 @@ test('page wires the tour control, translations and precache', () => {
   assert.match(html, /tour\.js\?v=/);
   assert.match(html, /tour\.css\?v=/);
   assert.match(html, /data-i18n="tour_button"/);
-  assert.match(worker, /orbitly-v41/);
+  assert.match(worker, /orbitly-v44/);
   assert.equal(worker.includes("'/tour.js'"), true);
   assert.equal(worker.includes("'/tour.css'"), true);
   assert.match(cards, /tour-active/);

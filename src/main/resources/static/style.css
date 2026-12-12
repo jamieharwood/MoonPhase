@@ -1786,6 +1786,8 @@ html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
   min-width: 0;
 }
 
+.space-weather-band.is-band-parked { display: none; }
+
 .swx-card,
 .sol-card {
   min-width: 0;
@@ -2757,6 +2759,24 @@ html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
   outline-offset: 2px;
 }
 
+.card-head,
+.moon-card-head,
+.history-header,
+.swx-head,
+.sol-head { cursor: grab; }
+
+.card-head button:not(.card-drag),
+.moon-card-head button:not(.card-drag),
+.history-header button:not(.card-drag),
+.history-header select,
+.swx-head button:not(.card-drag),
+.sol-head button:not(.card-drag),
+.card-head a,
+.moon-card-head a,
+.history-header a,
+.swx-head a,
+.sol-head a { cursor: pointer; }
+
 html.is-card-dragging,
 html.is-card-dragging * { cursor: grabbing !important; }
 
@@ -2765,20 +2785,30 @@ html.is-card-dragging { user-select: none; }
 .card.is-dragging {
   position: fixed;
   z-index: 160;
+  left: 0;
+  top: 0;
   margin: 0;
   pointer-events: none;
   overflow: hidden;
-  opacity: 0.96;
+  opacity: 0.97;
   border-color: var(--text-glow);
-  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.24);
+  user-select: none;
+  will-change: transform;
+  transition: none;
+  cursor: grabbing;
 }
 
 .layout-placeholder {
   border: 2px dashed var(--text-glow);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--text-glow) 12%, transparent);
+  background: color-mix(in srgb, var(--text-glow) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-glow) 42%, transparent),
+    0 0 22px color-mix(in srgb, var(--text-glow) 28%, transparent);
   min-height: 4.5rem;
+  min-width: 0;
   pointer-events: none;
+  box-sizing: border-box;
 }
 
 .layout-list {

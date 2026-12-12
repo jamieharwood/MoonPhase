@@ -53,12 +53,16 @@
     'card-moon': listed([
       item('Paul Schlyter', SCHLYTER, 'src_moon')
     ]),
+    'card-tides': listed([
+      item('Paul Schlyter', SCHLYTER, 'src_tides')
+    ]),
     'card-tonight': listed([
       item('astronomy-engine', ASTRO_ENGINE, 'src_tonight')
     ]),
     'card-solar': listed([
       item('JPL', JPL_PLANETS, 'src_planets'),
-      item('Orbitly', '', 'src_sun')
+      item('Orbitly', '', 'src_sun'),
+      item('astronomy-engine', ASTRO_ENGINE, 'src_orrery')
     ]),
     'card-earth': listed([
       item('NOAA', NOAA_SUN, 'src_earth_sun'),
@@ -93,6 +97,11 @@
       item('Paul Schlyter', SCHLYTER, 'src_sky_moon'),
       item('astronomy-engine', ASTRO_ENGINE, 'src_sky_astro'),
       item('Open-Meteo', OPEN_METEO, 'src_sky_meteo')
+    ]),
+    'card-radiant': listed([
+      item('International Meteor Organization', IMO, 'src_radiant_imo'),
+      item('IAU Meteor Data Center', 'https://www.iaumeteordatacenter.org/', 'src_radiant_mdc'),
+      item('Orbitly', '', 'src_radiant_moon')
     ]),
     'card-launches': listed([
       item('The Space Devs', SPACE_DEVS, 'src_launches')
@@ -130,6 +139,8 @@
     if (path.endsWith('/api/satellites/elements')) return 'card-passes';
     if (path.endsWith('/api/asteroids')) return 'card-asteroids';
     if (path.endsWith('/api/comets')) return 'card-comets';
+    if (path.endsWith('/api/tides')) return 'card-tides';
+    if (path.endsWith('/api/meteor-showers')) return 'card-radiant';
     return '';
   }
 

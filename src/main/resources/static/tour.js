@@ -10,7 +10,8 @@
 
   var STOP_ORDER = [
     'card-moon',
-    'card-sky',
+    'card-tides',
+    'card-radiant',
     'card-solar',
     'swx',
     'card-passes',
@@ -24,6 +25,8 @@
   var DEFAULT_DWELL_MS = 12000;
   var TITLE_KEYS = {
     'card-moon': 'tour_stop_moon',
+    'card-tides': 'tour_stop_tides',
+    'card-radiant': 'tour_stop_radiant',
     'card-sky': 'tour_stop_sky',
     'card-solar': 'tour_stop_solar',
     'swx': 'tour_stop_aurora',
@@ -105,7 +108,7 @@
   }
 
   function wantsMotion(id) {
-    return id === 'card-moon' || id === 'card-solar';
+    return id === 'card-moon' || id === 'card-tides' || id === 'card-radiant' || id === 'card-solar';
   }
 
   function textOf(doc, id) {
@@ -130,6 +133,8 @@
   function collectReading(doc) {
     var panel = doc && typeof doc.getElementById === 'function' ? doc.getElementById('meteor-panel') : null;
     var hideMeteor = !panel || !!panel.hidden;
+    var radiant = doc && typeof doc.getElementById === 'function' ? doc.getElementById('radiant-detail') : null;
+    var hideRadiant = !radiant || !!radiant.hidden;
     return {
       moonIllumination: textOf(doc, 'moon-illumination'),
       phaseName: textOf(doc, 'moon-phase-name'),
@@ -138,6 +143,12 @@
       meteorWhen: hideMeteor ? '' : textOf(doc, 'meteor-chip'),
       meteorRadiant: hideMeteor ? '' : textOf(doc, 'meteor-radiant'),
       meteorZhr: hideMeteor ? '' : (panel && panel.getAttribute ? panel.getAttribute('data-zhr') || '' : ''),
+      tideRegime: textOf(doc, 'tides-regime'),
+      tideIndex: textOf(doc, 'tides-index'),
+      radiantName: hideRadiant ? '' : textOf(doc, 'radiant-name'),
+      radiantFacts: hideRadiant ? '' : textOf(doc, 'radiant-facts'),
+      radiantConstellation: hideRadiant ? '' : textOf(doc, 'radiant-constellation'),
+      orreryDate: textOf(doc, 'orrery-date'),
       solarEarth: textOf(doc, 'dist-sun'),
       solarLight: textOf(doc, 'light-sun'),
       auroraKp: textOf(doc, 'earth-aurora'),
@@ -185,10 +196,17 @@
       if (radiant) skyParts.push(radiant);
       else if (when) skyParts.push(when);
       subtitle = skyParts.length ? skyParts.join(' · ') : call(translate, 'tour_sky_wait');
+    } else if (id === 'card-tides') {
+      subtitle = joinParts([reading.tideRegime, reading.tideIndex]) || call(translate, 'tour_tides_wait');
+    } else if (id === 'card-radiant') {
+      subtitle = joinParts([reading.radiantName, reading.radiantFacts, reading.radiantConstellation])
+        || call(translate, 'tour_sky_wait');
     } else if (id === 'card-solar') {
       var earth = clean(reading.solarEarth);
       var light = clean(reading.solarLight);
       var solarParts = [];
+      var when = clean(reading.orreryDate);
+      if (when) solarParts.push(when);
       if (earth) solarParts.push(call(translate, 'tour_solar_earth', earth));
       if (light) solarParts.push(light);
       subtitle = solarParts.length ? solarParts.join(' · ') : call(translate, 'tour_solar_wait');
@@ -681,6 +699,55 @@
     }));
   }
 
+  var motionHold = null;
+
+  function releaseMotion() {
+    var hold = motionHold;
+    motionHold = null;
+    if (hold && hold.restore) {
+      try { hold.restore(); } catch (e) {}
+    }
+  }
+
+  /** Start the card's own calculated motion, and only undo it if this stop started it. */
+  function playMotion(id) {
+    releaseMotion();
+    if (reduceMotion()) return;
+    if (id === 'card-tides') {
+      var tides = document.getElementById('tides-play');
+      if (tides && tides.getAttribute('aria-pressed') !== 'true') {
+        tides.click();
+        motionHold = {
+          restore: function () {
+            if (tides.getAttribute('aria-pressed') === 'true') tides.click();
+          }
+        };
+      }
+    } else if (id === 'card-solar' && window.orbitlyOrrery && typeof window.orbitlyOrrery.setPlaying === 'function') {
+      var orrery = window.orbitlyOrrery;
+      var state = orrery.getState ? orrery.getState() : {};
+      if (!state.playing) {
+        orrery.setPlaying(true);
+        motionHold = {
+          restore: function () {
+            var now = orrery.getState ? orrery.getState() : {};
+            if (now.playing) orrery.setPlaying(false);
+          }
+        };
+      }
+    } else if (id === 'card-radiant') {
+      var sky = document.getElementById('radiant-motion');
+      if (sky && sky.getAttribute('aria-pressed') !== 'true') {
+        sky.click();
+        motionHold = {
+          restore: function () {
+            if (sky.getAttribute('aria-pressed') === 'true') sky.click();
+          }
+        };
+      }
+    }
+  }
+
   function swapTo(id) {
     if (!controller.snapshot().active) return;
     var card = document.getElementById(id);
@@ -700,6 +767,7 @@
     }
     paintCaption(id);
     paintChrome(controller.snapshot());
+    playMotion(id);
     announce(id);
   }
 
@@ -732,7 +800,10 @@
       if (!controller.snapshot().active) return;
       var step = controller.tick();
       if (step.changed && step.reason === 'advance') focusStop(step.state.stopId, true);
-      else paintChrome(step.state);
+      else {
+        paintChrome(step.state);
+        if (wantsMotion(step.state.stopId)) paintCaption(step.state.stopId);
+      }
     }, 100);
   }
 
@@ -744,6 +815,7 @@
   function exitTour(focus) {
     if (!controller.snapshot().active && !document.documentElement.classList.contains('tour-active')) return;
     clearPending();
+    releaseMotion();
     var prior = controller.exit();
     disarm();
     document.documentElement.classList.remove('tour-active', 'tour-motion');
