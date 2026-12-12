@@ -237,6 +237,101 @@ test('morning and evening match astronomy-engine for a known date', () => {
   }
 });
 
+test('zoom clamps, wheel deltas, pinch scale, and reset', () => {
+  assert.equal(M.ZOOM_DEFAULT, 1);
+  assert.ok(M.ZOOM_MIN < 0.7 && M.ZOOM_MIN > 0.3);
+  assert.ok(M.ZOOM_MAX >= 4 && M.ZOOM_MAX <= 5);
+  assert.equal(M.clampZoom(1), 1);
+  assert.equal(M.clampZoom(0), M.ZOOM_MIN);
+  assert.equal(M.clampZoom(99), M.ZOOM_MAX);
+  assert.equal(M.resetZoom(), M.ZOOM_DEFAULT);
+
+  assert.equal(M.normalizeWheelDelta(40, 0), 40);
+  assert.equal(M.normalizeWheelDelta(-10, 0), -10);
+  const line = M.normalizeWheelDelta(1, 1);
+  const three = M.normalizeWheelDelta(3, 1);
+  assert.equal(three, line * 3);
+  assert.ok(three > 90 && three < 110, 'three lines ≈ one mouse notch, got ' + three);
+  assert.equal(M.wheelZoom(1, 3, 1), M.wheelZoom(1, three, 0));
+  const page = M.normalizeWheelDelta(1, 2);
+  assert.ok(page >= 800);
+  assert.equal(M.wheelZoom(1, 1, 2), M.wheelZoom(1, page, 0));
+  assert.equal(M.wheelZoom(1, page, 0), M.wheelZoom(1, page * 5, 0));
+
+  const inn = M.wheelZoom(1, -100, 0);
+  const out = M.wheelZoom(1, 100, 0);
+  assert.ok(inn > 1.08 && inn < 1.2, inn);
+  assert.ok(out < 0.92 && out > 0.8, out);
+  assert.ok(Math.abs(inn * out - 1) < 1e-9);
+  assert.equal(M.wheelZoom(1.25, 0, 0), 1.25);
+  assert.equal(M.wheelZoom(4, 0, 1), 4);
+  let z = 1;
+  for (let i = 0; i < 80; i++) z = M.wheelZoom(z, -100, 0);
+  assert.equal(z, M.ZOOM_MAX);
+  z = 1;
+  for (let i = 0; i < 80; i++) z = M.wheelZoom(z, 100, 0);
+  assert.equal(z, M.ZOOM_MIN);
+
+  assert.equal(M.pointerSpan({ x: 0, y: 0 }, { x: 3, y: 4 }), 5);
+  assert.equal(M.pinchZoom(1, 120, 240), 2);
+  assert.equal(M.pinchZoom(2, 80, 40), 1);
+  assert.equal(M.pinchZoom(1, 100, 1), M.ZOOM_MIN);
+  assert.equal(M.pinchZoom(4, 10, 1000), M.ZOOM_MAX);
+  assert.equal(M.pinchZoom(1.7, 0, 50), 1.7);
+  assert.equal(M.pinchZoom(1.7, 50, 0), 1.7);
+  assert.equal(M.pinchZoom(1.7, 50, 50), 1.7);
+
+  const hand = M.handoffDrag({ x: 10, y: 20 }, -0.62, 0.96);
+  assert.equal(hand.moved, true);
+  assert.equal(hand.x, 10);
+  assert.equal(hand.y, 20);
+  const held = M.applyPointerDrag(hand.az, hand.tilt, 0, 0);
+  assert.equal(held.azimuth, -0.62);
+  assert.equal(held.tilt, 0.96);
+  const nudged = M.applyPointerDrag(hand.az, hand.tilt, 48, 0);
+  assert.ok(nudged.azimuth > hand.az);
+
+  const stage = 252;
+  assert.equal(M.viewUnit(stage, 'full', 1, false), stage * 0.4);
+  assert.equal(M.viewUnit(stage, 'inner', 1, true), stage * 0.44);
+  assert.equal(M.viewUnit(stage, 'full', 1, true), stage * 0.33);
+  const maxUnit = M.viewUnit(stage, 'full', M.ZOOM_MAX, false);
+  const minUnit = M.viewUnit(stage, 'full', M.ZOOM_MIN, false);
+  const mercury = M.compressRadius(0.387, 'full') * maxUnit;
+  const earth = M.compressRadius(1, 'full') * maxUnit;
+  const neptune = M.compressRadius(30, 'full') * minUnit;
+  assert.ok(mercury > 70, 'mercury ' + mercury);
+  assert.ok(earth > stage * 0.6, 'earth ' + earth);
+  assert.ok(neptune < stage * 0.35 && neptune > 28, 'neptune ' + neptune);
+
+  assert.equal(M.markerZoomScale(1), 1);
+  const hi = M.markerZoomScale(M.ZOOM_MAX);
+  const lo = M.markerZoomScale(M.ZOOM_MIN);
+  assert.ok(hi > 1 && hi <= 1.32, hi);
+  assert.ok(lo < 1 && lo >= 0.88, lo);
+  function legacySun(unit) {
+    return Math.max(5, Math.min(14, unit * 0.055));
+  }
+  for (const unit of [20, 80, 100, 250, 400]) {
+    assert.equal(M.sunCoreRadius(unit, 1), legacySun(unit));
+  }
+  assert.ok(M.sunCoreRadius(900, M.ZOOM_MAX) > 14);
+  assert.ok(M.sunCoreRadius(900, M.ZOOM_MAX) <= 22);
+  assert.equal(M.sunCoreRadius(20, M.ZOOM_MIN), 5);
+
+  const src = fs.readFileSync(new URL('orrery.js', root), 'utf8');
+  const css = fs.readFileSync(new URL('orrery.css', root), 'utf8');
+  assert.match(src, /addEventListener\('wheel', onWheel, \{ passive: false \}\)/);
+  assert.match(src, /function onWheel\(event\) \{\n {4}event\.preventDefault\(\);/);
+  assert.match(src, /M\.wheelZoom\(zoom, event\.deltaY, event\.deltaMode\)/);
+  assert.match(src, /M\.pinchZoom\(pinch\.zoom, pinch\.dist, dist\)/);
+  assert.match(src, /M\.handoffDrag\(list\[0\], azimuth, tilt\)/);
+  assert.match(src, /M\.applyPointerDrag\(drag\.az,\s*drag\.tilt,\s*dx,\s*dy\)/);
+  assert.equal(/addEventListener\('touch/.test(src), false);
+  assert.match(css, /\.orrery-canvas \{[^}]*touch-action:\s*none/s);
+  assert.match(css, /overscroll-behavior:\s*none/);
+});
+
 test('orrery scripts stay free of banned claims and are precached', () => {
   for (const file of ['orrery.js', 'orrery-math.js', 'orrery.css']) {
     const src = fs.readFileSync(new URL(file, root), 'utf8');
@@ -249,7 +344,7 @@ test('orrery scripts stay free of banned claims and are precached', () => {
   assert.match(html, /id="orrery-canvas"/);
   assert.match(html, /id="card-solar"/);
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v45/);
+  assert.match(worker, /orbitly-v46/);
   for (const asset of ['/orrery.js', '/orrery-math.js', '/orrery.css']) {
     assert.equal(worker.includes("'" + asset + "'"), true, asset);
   }

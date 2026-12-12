@@ -36,6 +36,7 @@
   var stars = buildStars(200);
   var azimuth = -0.62;
   var tilt = ANGLED;
+  var zoom = M.ZOOM_DEFAULT;
   var scale = 'full';
   var speedId = 'week';
   var playing = false;
@@ -43,6 +44,10 @@
   var selected = null;
   var hoverId = null;
   var drag = null;
+  var pointers = {};
+  var pointerCount = 0;
+  var pinch = null;
+  var lastTap = null;
   var raf = 0;
   var lastTick = 0;
   var fps = 0;
@@ -232,7 +237,7 @@
   }
 
   function drawSun(ctx, cx, cy, unit) {
-    var core = Math.max(5, Math.min(14, unit * 0.055));
+    var core = M.sunCoreRadius(unit, zoom);
     var glow = core * 7.2;
     var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glow);
     g.addColorStop(0, 'rgba(255, 252, 240, 0.95)');
@@ -525,8 +530,9 @@
 
     var card = document.getElementById('card-solar');
     var maximized = card && card.classList.contains('is-maximized');
-    var showAll = maximized && w >= 520 && h >= 280;
-    var unit = Math.min(w, h) * (scale === 'inner' ? 0.44 : (showAll ? 0.33 : 0.4));
+    var showAll = maximized && w >= 520 && h >= 280 && zoom >= 0.8;
+    var unit = M.viewUnit(Math.min(w, h), scale, zoom, showAll);
+    var disc = M.markerZoomScale(zoom);
     var cx = w / 2;
     var cy = h / 2 + (showAll ? 4 : 0);
     var bodies = M.systemAt(simMs);
@@ -562,7 +568,7 @@
         id: id,
         x: cx + q.x * unit,
         y: cy + q.y * unit,
-        r: base * LOOK[id].r,
+        r: base * LOOK[id].r * disc,
         depth: q.depth,
         body: body
       });
@@ -578,7 +584,8 @@
 
     var labeled = [];
     nextMarkers.forEach(function (marker) {
-      if (showAll || marker.id === selected || marker.id === hoverId) labeled.push(marker.body);
+      var framed = marker.x >= -36 && marker.y >= -36 && marker.x <= w + 36 && marker.y <= h + 36;
+      if ((showAll && framed) || marker.id === selected || marker.id === hoverId) labeled.push(marker.body);
     });
     drawCallouts(ctx, w, h, labeled);
 
@@ -648,7 +655,7 @@
     playing = !!on;
     syncTransport();
     if (playing) ensureLoop();
-    else if (!drag) stopLoop();
+    else if (!drag && !pinch) stopLoop();
     draw();
   }
 
@@ -687,18 +694,82 @@
       }
     }
     draw();
-    if (!playing && !drag) stopLoop();
+    if (!playing && !drag && !pinch) stopLoop();
+  }
+
+  function rememberPointer(event) {
+    var id = event.pointerId;
+    var fresh = !pointers[id];
+    if (fresh) pointerCount++;
+    pointers[id] = { x: event.clientX, y: event.clientY };
+    return fresh;
+  }
+
+  function forgetPointer(id) {
+    if (!pointers[id]) return;
+    delete pointers[id];
+    pointerCount--;
+  }
+
+  function pointerEntries() {
+    var list = [];
+    for (var id in pointers) {
+      if (!Object.prototype.hasOwnProperty.call(pointers, id)) continue;
+      list.push({ id: id, x: pointers[id].x, y: pointers[id].y });
+    }
+    return list;
+  }
+
+  function beginPinch() {
+    var list = pointerEntries();
+    if (list.length < 2) return;
+    pinch = {
+      a: list[0].id,
+      b: list[1].id,
+      dist: M.pointerSpan(list[0], list[1]),
+      zoom: zoom
+    };
+    drag = null;
+  }
+
+  function anchorRemainingPointer() {
+    var list = pointerEntries();
+    if (list.length !== 1) {
+      drag = null;
+      return;
+    }
+    drag = M.handoffDrag(list[0], azimuth, tilt);
   }
 
   function onPointerDown(event) {
     var canvas = event.currentTarget;
-    canvas.setPointerCapture(event.pointerId);
-    drag = { x: event.clientX, y: event.clientY, moved: false, az: azimuth, tilt: tilt };
+    try { canvas.setPointerCapture(event.pointerId); } catch (err) { /* pointer already ended */ }
+    var fresh = rememberPointer(event);
+    if (pointerCount >= 2) beginPinch();
+    else if (fresh) {
+      pinch = null;
+      drag = { x: event.clientX, y: event.clientY, moved: false, az: azimuth, tilt: tilt };
+    }
     ensureLoop();
   }
 
   function onPointerMove(event) {
     var canvas = event.currentTarget;
+    if (pointers[event.pointerId]) {
+      pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    }
+    if (pinch && pointerCount >= 2) {
+      var a = pointers[pinch.a];
+      var b = pointers[pinch.b];
+      if (!a || !b) return;
+      var dist = M.pointerSpan(a, b);
+      if (!(pinch.dist > 0)) {
+        if (dist > 0) pinch.dist = dist;
+        return;
+      }
+      zoom = M.pinchZoom(pinch.zoom, pinch.dist, dist);
+      return;
+    }
     if (drag) {
       var dx = event.clientX - drag.x;
       var dy = event.clientY - drag.y;
@@ -720,19 +791,78 @@
     }
   }
 
-  function onPointerUp(event) {
+  function finishGesture(event, cancelled) {
     var canvas = event.currentTarget;
-    if (!drag) return;
+    var wasPinch = !!pinch;
+    forgetPointer(event.pointerId);
+    if (pointerCount >= 2) {
+      beginPinch();
+      return;
+    }
+    if (wasPinch) {
+      pinch = null;
+      anchorRemainingPointer();
+      if (!drag && !playing) {
+        draw();
+        stopLoop();
+      }
+      return;
+    }
+    if (!drag) {
+      if (!playing) stopLoop();
+      return;
+    }
     var moved = drag.moved;
     drag = null;
-    if (!moved) {
+    if (!cancelled && !moved) {
       var rect = canvas.getBoundingClientRect();
       select(hitTest(event.clientX - rect.left, event.clientY - rect.top));
+      noteTap(event);
     } else if (!playing) {
       draw();
       stopLoop();
     }
     canvas.style.cursor = hoverId ? 'pointer' : 'grab';
+  }
+
+  function onPointerUp(event) {
+    finishGesture(event, false);
+  }
+
+  function onPointerCancel(event) {
+    finishGesture(event, true);
+  }
+
+  function noteTap(event) {
+    if (event.pointerType === 'mouse') return;
+    var now = Date.now();
+    if (lastTap && now - lastTap.t < 350 &&
+        Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 28) {
+      lastTap = null;
+      resetZoomView();
+      return;
+    }
+    lastTap = { t: now, x: event.clientX, y: event.clientY };
+  }
+
+  function onDoubleClick(event) {
+    event.preventDefault();
+    resetZoomView();
+  }
+
+  function resetZoomView() {
+    var next = M.resetZoom();
+    if (next === zoom) return;
+    zoom = next;
+    draw();
+  }
+
+  function onWheel(event) {
+    event.preventDefault();
+    var next = M.wheelZoom(zoom, event.deltaY, event.deltaMode);
+    if (next === zoom) return;
+    zoom = next;
+    draw();
   }
 
   function onKey(event) {
@@ -808,13 +938,17 @@
       }
     });
     // Pointer events cover mouse, pen, and touch, so one drag mapping serves all of them.
+    // A second pointer pinches; lifting back to one finger re-anchors the drag.
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', function () { drag = null; if (!playing) stopLoop(); });
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('dblclick', onDoubleClick);
+    // Wheel and trackpad pinch (ctrlKey) zoom the orrery. Non-passive so the page stays put.
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('keydown', onKey);
     canvas.addEventListener('pointerleave', function () {
-      if (drag) return;
+      if (drag || pinch) return;
       if (hoverId) {
         hoverId = null;
         canvas.style.cursor = 'grab';
@@ -852,6 +986,7 @@
         scale: scale,
         tilt: tilt,
         azimuth: azimuth,
+        zoom: zoom,
         simMs: simMs,
         selected: selected,
         fps: fps,
@@ -862,6 +997,8 @@
     setSpeed: function (id) { speedId = id; syncTransport(); },
     setScale: function (next) { scale = next === 'inner' ? 'inner' : 'full'; syncTransport(); draw(); },
     setView: function (view) { tilt = view === 'top' ? 0 : ANGLED; syncTransport(); draw(); },
+    setZoom: function (next) { zoom = M.clampZoom(next); draw(); },
+    resetZoom: function () { zoom = M.resetZoom(); draw(); },
     setTime: function (ms) { simMs = M.clampTime(ms); draw(); },
     select: select,
     today: function () { simMs = M.clampTime(Date.now()); draw(); },
