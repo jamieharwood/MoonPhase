@@ -111,7 +111,7 @@ test('every dashboard card has sources, https links, and translations', () => {
 
 test('service worker precaches the card controls', () => {
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v50/);
+  assert.match(worker, /orbitly-v51/);
   assert.equal(worker.includes("'/cards.js'"), true);
   assert.equal(worker.includes("'/meteor-showers.js'"), true);
   assert.equal(worker.includes("'/meteor-showers.css'"), true);
