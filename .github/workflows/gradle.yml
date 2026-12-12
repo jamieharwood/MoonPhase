@@ -48,6 +48,9 @@ jobs:
     - name: Dashboard card layout
       run: node --test src/test/js/layout.test.mjs
 
+    - name: Earth-Moon tides card
+      run: node --test src/test/js/tides.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 

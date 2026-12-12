@@ -1,0 +1,795 @@
+/* Earth–Moon tides card.
+ *
+ * The curve, distances and phase dates come from GET /api/tides
+ * (equilibrium tide on the lunar ephemeris). This file only draws them.
+ * Play, pause and the scrubber move through that calculated month.
+ */
+(function () {
+  'use strict';
+
+  var MEAN_MOON_KM = 384400;
+  var PERIGEE_BELOW_KM = 370000;
+  var APOGEE_ABOVE_KM = 400000;
+  var REGIME_THRESHOLD = 0.5;
+  var MONTH_MS = 28000;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function regimeOf(score) {
+    if (score > REGIME_THRESHOLD) return 'spring';
+    if (score < -REGIME_THRESHOLD) return 'neap';
+    return 'moderate';
+  }
+
+  function alignmentOf(score) {
+    if (score > REGIME_THRESHOLD) return 'syzygy';
+    if (score < -REGIME_THRESHOLD) return 'quadrature';
+    return 'intermediate';
+  }
+
+  /** Same bounds as TidalMechanics.phaseKey. */
+  function phaseKey(elongationDeg) {
+    var e = ((elongationDeg % 360) + 360) % 360;
+    if (e < 22.5 || e >= 337.5) return 'phase_new_moon';
+    if (e < 67.5) return 'phase_waxing_crescent';
+    if (e < 112.5) return 'phase_first_quarter';
+    if (e < 157.5) return 'phase_waxing_gibbous';
+    if (e < 202.5) return 'phase_full_moon';
+    if (e < 247.5) return 'phase_waning_gibbous';
+    if (e < 292.5) return 'phase_last_quarter';
+    return 'phase_waning_crescent';
+  }
+
+  function distanceClass(km) {
+    if (km < PERIGEE_BELOW_KM) return 'perigee';
+    if (km > APOGEE_ABOVE_KM) return 'apogee';
+    return 'mean';
+  }
+
+  function lerpAngle(a, b, t) {
+    var d = b - a;
+    if (d > 180) d -= 360;
+    if (d < -180) d += 360;
+    return (a + d * t + 360) % 360;
+  }
+
+  var api = {
+    regimeOf: regimeOf,
+    alignmentOf: alignmentOf,
+    phaseKey: phaseKey,
+    distanceClass: distanceClass,
+    lerpAngle: lerpAngle
+  };
+  if (typeof window !== 'undefined') window.OrbitlyTides = api;
+  if (typeof document === 'undefined' || !document.querySelector) return;
+
+  var STARS = [];
+  for (var s = 0; s < 32; s++) STARS.push(star(s));
+
+  function star(n) {
+    return {
+      x: frac(n * 12.9898),
+      y: frac(n * 78.233),
+      r: 0.4 + frac(n * 4.1) * 1.1,
+      a: 0.25 + frac(n * 9.2) * 0.55
+    };
+  }
+
+  function frac(n) {
+    var x = Math.sin(n) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function tr(key) {
+    if (window.I18n && typeof I18n.t === 'function') return I18n.t.apply(I18n, arguments);
+    return key;
+  }
+
+  function lang() {
+    return window.I18n && I18n.lang ? I18n.lang : undefined;
+  }
+
+  var reduced = false;
+  try {
+    reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  } catch (e) { reduced = false; }
+
+  var report = null;
+  var fraction = 0;
+  var playing = false;
+  var spin = 0;
+  var raf = 0;
+  var lastTs = 0;
+  var chartKey = '';
+  var plot = null;
+  var colors = null;
+
+  var card, canvas, chart, scrub, playBtn, playLabel, playIcon, nowBtn, retryBtn;
+  var regimeEl, indexEl, markerEl, barEl, whenEl, statusEl;
+  var siderealEl, synodicEl, springEl, neapEl, distanceEl, phaseEl;
+
+  function boot() {
+    card = document.getElementById('card-tides');
+    canvas = document.getElementById('tides-canvas');
+    chart = document.getElementById('tides-chart');
+    if (!card || !canvas || !chart) return;
+    scrub = document.getElementById('tides-scrub');
+    playBtn = document.getElementById('tides-play');
+    playLabel = document.getElementById('tides-play-label');
+    playIcon = document.getElementById('tides-play-icon');
+    nowBtn = document.getElementById('tides-now');
+    retryBtn = document.getElementById('tides-retry');
+    regimeEl = document.getElementById('tides-regime');
+    indexEl = document.getElementById('tides-index');
+    markerEl = document.getElementById('tides-bar-marker');
+    barEl = document.getElementById('tides-bar');
+    whenEl = document.getElementById('tides-when');
+    statusEl = document.getElementById('tides-status');
+    siderealEl = document.getElementById('tides-sidereal');
+    synodicEl = document.getElementById('tides-synodic');
+    springEl = document.getElementById('tides-next-spring');
+    neapEl = document.getElementById('tides-next-neap');
+    distanceEl = document.getElementById('tides-distance');
+    phaseEl = document.getElementById('tides-phase');
+
+    if (playBtn) playBtn.addEventListener('click', function () { setPlaying(!playing); });
+    if (nowBtn) nowBtn.addEventListener('click', goNow);
+    if (retryBtn) retryBtn.addEventListener('click', function () { load(true); });
+    if (scrub) {
+      scrub.addEventListener('pointerdown', function () { setPlaying(false); });
+      scrub.addEventListener('input', function () {
+        fraction = clamp(Number(scrub.value) / 1000, 0, 1);
+        paint();
+      });
+    }
+    document.addEventListener('orbitly:translated', onTranslate);
+    document.addEventListener('orbitly:card-layout', function () {
+      chartKey = '';
+      paint();
+      startLoop();
+    });
+    document.addEventListener('visibilitychange', onVisible);
+    if (window.ResizeObserver) {
+      var observer = new ResizeObserver(function () {
+        chartKey = '';
+        paint();
+      });
+      observer.observe(canvas.parentNode || canvas);
+      observer.observe(chart);
+    }
+    window.addEventListener('resize', function () { chartKey = ''; paint(); });
+    setStatus('waiting');
+    paint();
+    load(true);
+    startLoop();
+  }
+
+  function onVisible() {
+    if (document.hidden) {
+      stopLoop();
+      return;
+    }
+    if (report && !playing && ageMs() > 20 * 60 * 1000) load(false);
+    startLoop();
+  }
+
+  function onTranslate() {
+    chartKey = '';
+    syncPlayButton();
+    paint();
+  }
+
+  function ageMs() {
+    var then = Date.parse(report && report.calculatedAt);
+    if (!isFinite(then)) return Infinity;
+    return Date.now() - then;
+  }
+
+  function load(snap) {
+    if (!report) setStatus('waiting');
+    fetch('/api/tides', { headers: { Accept: 'application/json' } })
+      .then(function (res) {
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
+      .then(function (body) {
+        if (!body || !Array.isArray(body.samples) || body.samples.length < 2) throw new Error('shape');
+        report = body;
+        if (snap || !playing) fraction = clamp(Number(body.nowFraction) || 0, 0, 1);
+        chartKey = '';
+        setStatus('ready');
+        document.dispatchEvent(new CustomEvent('orbitly:feed', {
+          detail: { url: '/api/tides', body: body }
+        }));
+        paint();
+      })
+      .catch(function () {
+        setStatus('error');
+      });
+  }
+
+  function setStatus(mode) {
+    if (!statusEl) return;
+    var waiting = mode === 'waiting';
+    var error = mode === 'error';
+    statusEl.hidden = mode === 'ready';
+    statusEl.textContent = error ? tr('tides_error') : tr('tides_waiting');
+    if (retryBtn) retryBtn.hidden = !error;
+    card.classList.toggle('is-tides-waiting', waiting && !report);
+  }
+
+  function setPlaying(next) {
+    if (next && !report) return;
+    playing = next;
+    syncPlayButton();
+    if (playing) startLoop();
+  }
+
+  function syncPlayButton() {
+    if (!playBtn) return;
+    playBtn.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    var key = playing ? 'tides_pause' : 'tides_play';
+    var text = tr(key);
+    playBtn.setAttribute('aria-label', text);
+    if (playLabel) playLabel.textContent = text;
+    if (playIcon) playIcon.textContent = playing ? '❚❚' : '▶';
+  }
+
+  function goNow() {
+    setPlaying(false);
+    if (!report || ageMs() > 15 * 60 * 1000) {
+      load(true);
+      return;
+    }
+    fraction = clamp(Number(report.nowFraction) || 0, 0, 1);
+    paint();
+  }
+
+  function hiddenCard() {
+    return !card || card.hidden || card.classList.contains('is-layout-hidden');
+  }
+
+  function startLoop() {
+    if (raf || document.hidden || hiddenCard()) return;
+    if (reduced && !playing) return;
+    lastTs = 0;
+    raf = window.requestAnimationFrame(frame);
+  }
+
+  function stopLoop() {
+    if (!raf) return;
+    window.cancelAnimationFrame(raf);
+    raf = 0;
+    lastTs = 0;
+  }
+
+  function frame(ts) {
+    raf = 0;
+    if (document.hidden || hiddenCard()) return;
+    var dt = lastTs ? Math.min(50, ts - lastTs) : 16;
+    lastTs = ts;
+    if (playing) {
+      fraction += dt / MONTH_MS;
+      if (fraction >= 1) fraction -= 1;
+    }
+    if (!reduced) spin += dt * 0.00022;
+    paint();
+    if (playing || !reduced) raf = window.requestAnimationFrame(frame);
+  }
+
+  function sampleAt(f) {
+    var samples = report.samples;
+    var x = clamp(f, 0, 1) * (samples.length - 1);
+    var i = Math.floor(x);
+    var j = Math.min(samples.length - 1, i + 1);
+    var t = x - i;
+    var a = samples[i];
+    var b = samples[j];
+    var elong = lerpAngle(a.elongationDeg, b.elongationDeg, t);
+    var score = Math.cos(2 * elong * Math.PI / 180);
+    return {
+      elongationDeg: elong,
+      moonDistanceKm: mix(a.moonDistanceKm, b.moonDistanceKm, t),
+      illuminated: mix(a.illuminated, b.illuminated, t),
+      lunarForce: mix(a.lunarForce, b.lunarForce, t),
+      solarForce: mix(a.solarForce, b.solarForce, t),
+      amplitude: mix(a.amplitude, b.amplitude, t),
+      alignmentScore: score,
+      regime: regimeOf(score),
+      alignment: alignmentOf(score),
+      phaseKey: phaseKey(elong),
+      distanceClass: distanceClass(mix(a.moonDistanceKm, b.moonDistanceKm, t)),
+      epochMillis: mix(a.epochMillis, b.epochMillis, t)
+    };
+  }
+
+  function paint() {
+    readColors();
+    drawScene();
+    drawChart();
+    writeReadouts();
+  }
+
+  function readColors() {
+    var style = getComputedStyle(document.documentElement);
+    function pick(name, fallback) {
+      var v = style.getPropertyValue(name);
+      return (v && v.trim()) || fallback;
+    }
+    colors = {
+      lunar: pick('--text-glow', '#00d4ff'),
+      solar: pick('--tide-solar', '#ff4fd8'),
+      moon: pick('--moon-color', '#f0e68c'),
+      muted: pick('--text-secondary', '#7aa8cc'),
+      text: pick('--text-primary', '#c8dff0')
+    };
+  }
+
+  function drawScene() {
+    var box = fitCanvas(canvas);
+    if (!box) return;
+    var ctx = box.ctx;
+    var w = box.w;
+    var h = box.h;
+    ctx.clearRect(0, 0, w, h);
+    STARS.forEach(function (item) {
+      ctx.globalAlpha = item.a;
+      ctx.fillStyle = colors.muted;
+      ctx.beginPath();
+      ctx.arc(item.x * w, item.y * h, item.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    var sample = report ? sampleAt(fraction) : idleSample();
+    var margin = 16;
+    var sunPad = 26;
+    var orbitR = Math.min((w - margin * 2 - sunPad) / 2.2, (h - margin * 2) / 2.15);
+    if (orbitR < 36) orbitR = Math.min(w, h) * 0.28;
+    var earthR = orbitR * 0.36;
+    var moonR = Math.max(5, earthR * 0.28);
+    var cx = w * 0.48;
+    var cy = h * 0.5;
+    var theta = sample.elongationDeg * Math.PI / 180;
+    var distScale = clamp(sample.moonDistanceKm / MEAN_MOON_KM, 0.9, 1.12);
+    var moonOrbit = orbitR * distScale;
+    var maxOrbit = Math.min(cx - moonR - 6, w - cx - moonR - 8, cy - moonR - 6, h - cy - moonR - 6);
+    if (moonOrbit > maxOrbit) moonOrbit = maxOrbit;
+
+    drawOrbit(ctx, cx, cy, orbitR);
+    drawSun(ctx, cx, cy, orbitR, earthR, moonR, w);
+    drawBulge(ctx, cx, cy, earthR, -theta, sample.lunarForce, 0.2, colors.lunar, 0.55);
+    drawBulge(ctx, cx, cy, earthR, 0, sample.solarForce, 0.34, colors.solar, 0.7);
+    drawEarth(ctx, cx, cy, earthR * 0.92);
+    drawPull(ctx, cx, cy, theta, moonOrbit, earthR, moonR, sample.lunarForce);
+    if (sample.alignment === 'quadrature') drawRightAngle(ctx, cx, cy, earthR, -theta);
+    drawMoon(ctx, cx + moonOrbit * Math.cos(theta), cy - moonOrbit * Math.sin(theta), moonR, sample.elongationDeg / 360);
+
+    if (!playing) {
+      canvas.setAttribute('aria-label', report
+        ? tr('tides_canvas', tr('tides_regime_' + sample.regime), tr('tides_align_' + sample.alignment),
+            tr(sample.phaseKey), sample.moonDistanceKm)
+        : tr('tides_canvas_idle'));
+    }
+  }
+
+  function idleSample() {
+    return {
+      elongationDeg: 42,
+      moonDistanceKm: MEAN_MOON_KM,
+      lunarForce: 1,
+      solarForce: 0.46,
+      alignment: 'intermediate'
+    };
+  }
+
+  function drawOrbit(ctx, cx, cy, orbitR) {
+    ctx.save();
+    ctx.strokeStyle = colors.muted;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, orbitR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSun(ctx, cx, cy, orbitR, earthR, moonR, w) {
+    var x = Math.min(w - 14, cx + orbitR + moonR + 18);
+    var y = cy;
+    ctx.save();
+    ctx.strokeStyle = colors.solar;
+    ctx.fillStyle = colors.solar;
+    ctx.globalAlpha = 0.85;
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx + earthR, y);
+    ctx.lineTo(x - 9, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(x, y, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    for (var i = 0; i < 8; i++) {
+      var a = i * Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 8, y + Math.sin(a) * 8);
+      ctx.lineTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBulge(ctx, cx, cy, radius, rotation, force, gain, color, alpha) {
+    var stretch = 1 + gain * force;
+    var squash = 1 / Math.sqrt(stretch);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation);
+    ctx.scale(stretch, squash);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawEarth(ctx, cx, cy, radius) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    var globe = ctx.createRadialGradient(-radius * 0.32, -radius * 0.38, radius * 0.15, 0, 0, radius);
+    globe.addColorStop(0, '#2f7dff');
+    globe.addColorStop(0.45, '#0c3f86');
+    globe.addColorStop(1, '#041018');
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = globe;
+    ctx.fill();
+    ctx.clip();
+    ctx.strokeStyle = colors.lunar;
+    ctx.globalAlpha = 0.4;
+    ctx.lineWidth = 1;
+    ctx.rotate(spin);
+    var i;
+    for (i = 0; i < 12; i++) {
+      ctx.rotate(Math.PI / 12);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(radius, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = colors.lunar;
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    var shine = ctx.createRadialGradient(-radius * 0.35, -radius * 0.4, 0, -radius * 0.2, -radius * 0.3, radius);
+    shine.addColorStop(0, 'rgba(255,255,255,0.28)');
+    shine.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = shine;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPull(ctx, cx, cy, theta, moonOrbit, earthR, moonR, force) {
+    var mx = cx + moonOrbit * Math.cos(theta);
+    var my = cy - moonOrbit * Math.sin(theta);
+    var ux = Math.cos(theta);
+    var uy = -Math.sin(theta);
+    var fromX = cx + ux * (earthR + 4);
+    var fromY = cy + uy * (earthR + 4);
+    var toX = mx - ux * (moonR + 5);
+    var toY = my - uy * (moonR + 5);
+    ctx.save();
+    ctx.strokeStyle = colors.lunar;
+    ctx.fillStyle = colors.lunar;
+    ctx.globalAlpha = 0.35 + 0.4 * clamp(force - 0.7, 0, 1);
+    ctx.lineWidth = 1.25;
+    arrow(ctx, fromX, fromY, fromX + (toX - fromX) * 0.62, fromY + (toY - fromY) * 0.62);
+    ctx.restore();
+  }
+
+  function drawRightAngle(ctx, cx, cy, earthR, rotation) {
+    var s = earthR * 0.28;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(rotation);
+    ctx.strokeStyle = colors.solar;
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(s, 0);
+    ctx.lineTo(s, -s);
+    ctx.lineTo(0, -s);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function arrow(ctx, x0, y0, x1, y1) {
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    var ang = Math.atan2(y1 - y0, x1 - x0);
+    var len = 7;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x1 - len * Math.cos(ang - 0.45), y1 - len * Math.sin(ang - 0.45));
+    ctx.lineTo(x1 - len * Math.cos(ang + 0.45), y1 - len * Math.sin(ang + 0.45));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  /**
+   * Northern view of the disc. phase 0 and 1 are new, 0.5 is full.
+   * The lit limb faces the usual way: right while waxing, left while waning.
+   */
+  function drawMoon(ctx, x, y, r, phase) {
+    var p = ((phase % 1) + 1) % 1;
+    var illum = (1 - Math.cos(p * 2 * Math.PI)) / 2;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#141820';
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = colors.moon;
+    ctx.stroke();
+    if (illum > 0.985) {
+      ctx.fillStyle = colors.moon;
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    if (illum < 0.015) {
+      ctx.restore();
+      return;
+    }
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.clip();
+    var waxing = p < 0.5;
+    var limb = Math.cos(p * 2 * Math.PI);
+    ctx.fillStyle = colors.moon;
+    ctx.beginPath();
+    if (waxing) ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
+    else ctx.arc(0, 0, r, Math.PI / 2, -Math.PI / 2, false);
+    var rx = Math.max(0.4, Math.abs(limb) * r);
+    var sweep = waxing ? limb > 0 : limb < 0;
+    if (waxing) ctx.ellipse(0, 0, rx, r, 0, Math.PI / 2, -Math.PI / 2, sweep);
+    else ctx.ellipse(0, 0, rx, r, 0, -Math.PI / 2, Math.PI / 2, sweep);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function drawChart() {
+    if (!chart) return;
+    var w = Math.max(10, chart.clientWidth || 0);
+    var h = Math.max(10, chart.clientHeight || 0);
+    var stamp = report ? report.calculatedAt : 'idle';
+    var key = stamp + '@' + w + 'x' + h + ':' + (lang() || '');
+    if (key !== chartKey) {
+      chartKey = key;
+      buildChart(w, h);
+    }
+    placePlayhead();
+  }
+
+  function buildChart(w, h) {
+    while (chart.firstChild) chart.removeChild(chart.firstChild);
+    chart.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    chart.setAttribute('aria-label', tr('tides_chart'));
+    var padL = 4;
+    var padR = 4;
+    var padT = 8;
+    var padB = 16;
+    var plotW = Math.max(1, w - padL - padR);
+    var plotH = Math.max(1, h - padT - padB);
+    plot = { padL: padL, padT: padT, plotW: plotW, plotH: plotH, lo: 0.4, hi: 1.6, n: 2 };
+
+    if (!report) {
+      var idle = svgEl('line', {
+        x1: padL, x2: padL + plotW, y1: h / 2, y2: h / 2,
+        stroke: colors.muted, 'stroke-dasharray': '3 4', 'stroke-width': '1'
+      });
+      chart.appendChild(idle);
+      return;
+    }
+
+    var samples = report.samples;
+    var lo = Infinity;
+    var hi = -Infinity;
+    samples.forEach(function (sample) {
+      if (sample.amplitude < lo) lo = sample.amplitude;
+      if (sample.amplitude > hi) hi = sample.amplitude;
+    });
+    var pad = (hi - lo) * 0.12 || 0.1;
+    lo -= pad;
+    hi += pad;
+    plot = { padL: padL, padT: padT, plotW: plotW, plotH: plotH, lo: lo, hi: hi, n: samples.length };
+
+    function xAt(i) { return padL + (samples.length === 1 ? 0 : i / (samples.length - 1)) * plotW; }
+    function yAt(a) { return padT + (1 - (a - lo) / (hi - lo)) * plotH; }
+
+    var line = '';
+    var area = '';
+    samples.forEach(function (sample, i) {
+      var x = xAt(i);
+      var y = yAt(sample.amplitude);
+      line += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2) + ' ';
+      area += (i ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2) + ' ';
+    });
+    area += 'L' + xAt(samples.length - 1).toFixed(2) + ' ' + (padT + plotH).toFixed(2);
+    area += 'L' + xAt(0).toFixed(2) + ' ' + (padT + plotH).toFixed(2) + 'Z';
+
+    chart.appendChild(svgEl('path', { d: area, fill: colors.lunar, opacity: '0.16' }));
+    if (1 >= lo && 1 <= hi) {
+      var y1 = yAt(1);
+      chart.appendChild(svgEl('line', {
+        x1: padL, x2: padL + plotW, y1: y1, y2: y1,
+        stroke: colors.muted, 'stroke-dasharray': '2 4', 'stroke-width': '1', opacity: '0.7'
+      }));
+    }
+    chart.appendChild(svgEl('path', {
+      d: line, fill: 'none', stroke: colors.lunar, 'stroke-width': '1.75',
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round'
+    }));
+
+    samples.forEach(function (sample, i) {
+      if (i === 0 || i === samples.length - 1) return;
+      var prev = samples[i - 1].amplitude;
+      var next = samples[i + 1].amplitude;
+      var peak = sample.regime === 'spring' && sample.amplitude >= prev && sample.amplitude >= next;
+      var trough = sample.regime === 'neap' && sample.amplitude <= prev && sample.amplitude <= next;
+      if (!peak && !trough) return;
+      var dot = svgEl('circle', {
+        cx: xAt(i), cy: yAt(sample.amplitude), r: peak ? 2.6 : 2.2,
+        fill: peak ? colors.lunar : colors.solar
+      });
+      var title = document.createElementNS(SVG_NS, 'title');
+      title.textContent = tr(sample.phaseKey);
+      dot.appendChild(title);
+      chart.appendChild(dot);
+    });
+
+    [0, samples.length - 1].forEach(function (i) {
+      var label = document.createElementNS(SVG_NS, 'text');
+      label.setAttribute('x', i === 0 ? padL : padL + plotW);
+      label.setAttribute('y', h - 3);
+      label.setAttribute('fill', colors.muted);
+      label.setAttribute('font-size', '9');
+      label.setAttribute('font-family', 'Courier New, Courier, monospace');
+      label.setAttribute('text-anchor', i === 0 ? 'start' : 'end');
+      label.textContent = shortDate(samples[i].epochMillis);
+      chart.appendChild(label);
+    });
+
+    var head = svgEl('line', {
+      id: 'tides-playhead',
+      y1: padT, y2: padT + plotH,
+      stroke: colors.text, 'stroke-width': '1.25'
+    });
+    chart.appendChild(head);
+    chart.appendChild(svgEl('circle', {
+      id: 'tides-playdot', r: '3.2', fill: colors.text, stroke: colors.lunar, 'stroke-width': '1'
+    }));
+  }
+
+  function placePlayhead() {
+    if (!plot || !report) return;
+    var head = chart.querySelector('#tides-playhead');
+    var dot = chart.querySelector('#tides-playdot');
+    if (!head || !dot) return;
+    var sample = sampleAt(fraction);
+    var x = plot.padL + fraction * plot.plotW;
+    var y = plot.padT + (1 - (sample.amplitude - plot.lo) / (plot.hi - plot.lo)) * plot.plotH;
+    head.setAttribute('x1', x);
+    head.setAttribute('x2', x);
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', y);
+  }
+
+  function writeReadouts() {
+    if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(fraction * 1000));
+    if (!report) return;
+    var sample = sampleAt(fraction);
+    if (regimeEl) {
+      regimeEl.textContent = tr('tides_regime_' + sample.regime) + ' · ' + tr('tides_align_' + sample.alignment);
+      regimeEl.setAttribute('data-regime', sample.regime);
+    }
+    if (indexEl) indexEl.textContent = tr('tides_force', sample.amplitude);
+    if (markerEl) markerEl.style.left = ((sample.alignmentScore + 1) / 2 * 100) + '%';
+    if (barEl) barEl.setAttribute('aria-label', tr('tides_bar', tr('tides_align_' + sample.alignment)));
+    if (whenEl) whenEl.textContent = clock(sample.epochMillis);
+    if (scrub) scrub.setAttribute('aria-valuetext', clock(sample.epochMillis));
+    if (siderealEl) siderealEl.textContent = tr('tides_days', report.siderealDays);
+    if (synodicEl) synodicEl.textContent = tr('tides_days', report.synodicDays);
+    if (springEl) springEl.textContent = day(report.nextSpring);
+    if (neapEl) neapEl.textContent = day(report.nextNeap);
+    if (phaseEl) phaseEl.textContent = tr(sample.phaseKey);
+    if (distanceEl) {
+      var word = sample.distanceClass === 'perigee' ? tr('tides_perigee')
+        : sample.distanceClass === 'apogee' ? tr('tides_apogee') : tr('tides_mean');
+      distanceEl.textContent = tr('tides_km', sample.moonDistanceKm) + ' · ' + word;
+    }
+  }
+
+  function shortDate(ms) {
+    try {
+      return new Date(ms).toLocaleDateString(lang(), { month: 'short', day: 'numeric' });
+    } catch (e) { return ''; }
+  }
+
+  function clock(ms) {
+    try {
+      return new Date(ms).toLocaleString(lang(), {
+        month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    } catch (e) { return ''; }
+  }
+
+  function day(iso) {
+    var t = Date.parse(iso);
+    if (!isFinite(t)) return '—';
+    try {
+      return new Date(t).toLocaleDateString(lang(), { month: 'short', day: 'numeric', year: 'numeric' });
+    } catch (e) { return '—'; }
+  }
+
+  function fitCanvas(node) {
+    var rect = node.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return null;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var bw = Math.max(1, Math.round(rect.width * dpr));
+    var bh = Math.max(1, Math.round(rect.height * dpr));
+    if (node.width !== bw || node.height !== bh) {
+      node.width = bw;
+      node.height = bh;
+    }
+    var ctx = node.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: rect.width, h: rect.height };
+  }
+
+  function svgEl(name, attrs) {
+    var el = document.createElementNS(SVG_NS, name);
+    Object.keys(attrs).forEach(function (key) {
+      if (key === 'id') el.id = attrs[key];
+      else el.setAttribute(key, attrs[key]);
+    });
+    return el;
+  }
+
+  function mix(a, b, t) { return a + (b - a) * t; }
+
+  function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

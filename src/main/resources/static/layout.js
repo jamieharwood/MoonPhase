@@ -778,7 +778,7 @@
     placeholder = document.createElement('div');
     placeholder.className = 'layout-placeholder';
     placeholder.setAttribute('aria-hidden', 'true');
-    ['history-card', 'moon-card', 'near-card'].forEach(function (name) {
+    ['history-card', 'moon-card', 'near-card', 'tides-card'].forEach(function (name) {
       if (card.classList.contains(name)) placeholder.classList.add(name);
     });
     placeholder.style.height = Math.max(72, Math.round(rect.height)) + 'px';
