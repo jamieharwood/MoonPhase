@@ -704,8 +704,9 @@
       var dy = event.clientY - drag.y;
       if (dx * dx + dy * dy > 16) drag.moved = true;
       if (drag.moved) {
-        azimuth = drag.az - dx * 0.0075;
-        tilt = clamp(drag.tilt + dy * 0.0055, 0, 1.2);
+        var view = M.applyPointerDrag(drag.az, drag.tilt, dx, dy);
+        azimuth = view.azimuth;
+        tilt = view.tilt;
         syncTransport();
       }
       return;
@@ -806,6 +807,7 @@
         draw();
       }
     });
+    // Pointer events cover mouse, pen, and touch, so one drag mapping serves all of them.
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);

@@ -81,6 +81,69 @@ test('projection is top-down at tilt 0 and edge-on at a right angle', () => {
   assert.ok(Math.abs(lifted.y) > 0.99);
 });
 
+/** Ecliptic unit point nearest the camera. Negative depth is the front; canvas y grows downward. */
+function nearestEcliptic(azimuth, tilt) {
+  let best = null;
+  for (let i = 0; i < 720; i++) {
+    const angle = (i / 720) * Math.PI * 2;
+    const point = { x: Math.cos(angle), y: Math.sin(angle), z: 0 };
+    const projected = M.project(point.x, point.y, point.z, azimuth, tilt);
+    if (!best || projected.depth < best.projected.depth) best = { point, projected, angle };
+  }
+  return best;
+}
+
+test('dragging the near side moves it with the pointer', () => {
+  const views = [
+    { azimuth: -0.62, tilt: 0.96 },
+    { azimuth: 0, tilt: 0.7 },
+    { azimuth: 1.2, tilt: 0.45 },
+    { azimuth: 2.5, tilt: 1.05 }
+  ];
+  for (const view of views) {
+    const front = nearestEcliptic(view.azimuth, view.tilt);
+    assert.ok(front.projected.depth < -0.3, 'front depth ' + front.projected.depth);
+    const grabbed = [
+      front.point,
+      {
+        x: Math.cos(front.angle + 0.4),
+        y: Math.sin(front.angle + 0.4),
+        z: 0
+      }
+    ];
+    for (const point of grabbed) {
+      const before = M.project(point.x, point.y, point.z, view.azimuth, view.tilt);
+      assert.ok(before.depth < 0, 'near half');
+      const right = M.applyPointerDrag(view.azimuth, view.tilt, 48, 0);
+      const rightP = M.project(point.x, point.y, point.z, right.azimuth, right.tilt);
+      assert.ok(right.azimuth > view.azimuth, 'drag right increases azimuth');
+      assert.equal(right.tilt, view.tilt);
+      assert.ok(rightP.x > before.x + 0.04, 'drag right ' + rightP.x + ' vs ' + before.x);
+      const left = M.applyPointerDrag(view.azimuth, view.tilt, -48, 0);
+      const leftP = M.project(point.x, point.y, point.z, left.azimuth, left.tilt);
+      assert.ok(leftP.x < before.x - 0.04, 'drag left');
+      const down = M.applyPointerDrag(view.azimuth, view.tilt, 0, 48);
+      const downP = M.project(point.x, point.y, point.z, down.azimuth, down.tilt);
+      assert.ok(down.tilt < view.tilt, 'drag down decreases tilt');
+      assert.equal(down.azimuth, view.azimuth);
+      assert.ok(downP.y > before.y + 0.02, 'drag down ' + downP.y + ' vs ' + before.y);
+      const up = M.applyPointerDrag(view.azimuth, view.tilt, 0, -48);
+      const upP = M.project(point.x, point.y, point.z, up.azimuth, up.tilt);
+      assert.ok(upP.y < before.y - 0.02, 'drag up');
+    }
+  }
+
+  assert.equal(M.applyPointerDrag(0.3, 0.05, 0, 400).tilt, 0);
+  assert.equal(M.applyPointerDrag(0.3, 0.05, 0, 400).azimuth, 0.3);
+  assert.equal(M.applyPointerDrag(0.3, 1.15, 0, -400).tilt, 1.2);
+  assert.equal(M.applyPointerDrag(-0.2, 0.5, 0, 0).azimuth, -0.2);
+  assert.equal(M.applyPointerDrag(-0.2, 0.5, 0, 0).tilt, 0.5);
+
+  const src = fs.readFileSync(new URL('orrery.js', root), 'utf8');
+  assert.match(src, /M\.applyPointerDrag\(drag\.az,\s*drag\.tilt,\s*dx,\s*dy\)/);
+  assert.equal(/addEventListener\('touch/.test(src), false);
+});
+
 test('sunlight, speed, period, and playback stepping', () => {
   const light = M.sunward(3, 0, 0);
   assert.ok(light.x < -0.99 && Math.abs(light.y) < 1e-9);
@@ -186,7 +249,7 @@ test('orrery scripts stay free of banned claims and are precached', () => {
   assert.match(html, /id="orrery-canvas"/);
   assert.match(html, /id="card-solar"/);
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v44/);
+  assert.match(worker, /orbitly-v45/);
   for (const asset of ['/orrery.js', '/orrery-math.js', '/orrery.css']) {
     assert.equal(worker.includes("'" + asset + "'"), true, asset);
   }

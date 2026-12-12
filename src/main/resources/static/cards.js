@@ -411,6 +411,14 @@
   function onKey(event) {
     if (event.key !== 'Escape') return;
     var which = escapeTarget({ attribution: !!attributionCard, card: !!current });
+    if (document.documentElement.classList.contains('tour-active')) {
+      if (which === 'attribution') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        closeAttribution(true);
+      }
+      return;
+    }
     if (!which) return;
     event.preventDefault();
     event.stopPropagation();
@@ -510,6 +518,7 @@
     backdrop.hidden = true;
     backdrop.addEventListener('click', function () {
       if (attributionCard) return;
+      if (document.documentElement.classList.contains('tour-active')) return;
       if (current) restore(current, true);
     });
 

@@ -156,7 +156,7 @@ test('every language has the pass strings and the scripts add no English of thei
   }
 
   const worker = fs.readFileSync(new URL('../../main/resources/static/service-worker.js', import.meta.url), 'utf8');
-  assert.match(worker, /orbitly-v44/);
+  assert.match(worker, /orbitly-v45/);
   for (const asset of ['/passes.js', '/sky-map.js', '/vendor/satellite.min.js', '/vendor/world-110m.json']) {
     assert.equal(worker.includes("'" + asset + "'"), true, asset);
   }
