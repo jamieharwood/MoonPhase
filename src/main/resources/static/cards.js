@@ -566,6 +566,14 @@
     document.addEventListener('orbitly:translated', function () {
       if (attributionCard) fillAttribution(attributionCard);
     });
+    document.addEventListener('orbitly:layout-prepare', function (event) {
+      var detail = event.detail || {};
+      var hidden = detail.hidden || [];
+      if (current) restore(current, false);
+      if (detail.reason === 'drag' || (attributionCard && hidden.indexOf(cardKey(attributionCard)) !== -1)) {
+        closeAttribution(false);
+      }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

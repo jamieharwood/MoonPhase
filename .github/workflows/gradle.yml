@@ -42,6 +42,9 @@ jobs:
     - name: Dashboard card controls
       run: node --test src/test/js/cards.test.mjs
 
+    - name: Dashboard card layout
+      run: node --test src/test/js/layout.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 
