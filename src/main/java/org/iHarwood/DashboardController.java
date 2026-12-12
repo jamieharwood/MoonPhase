@@ -3,6 +3,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -12,8 +13,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import org.iHarwood.MoonPhaseModule.GeomagneticForecast;
+import org.iHarwood.MoonPhaseModule.GeomagneticForecastFetcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -72,6 +76,20 @@ public class DashboardController {
         }
         return ResponseEntity.ok(snapshot);
     }
+
+    /**
+     * NOAA SWPC G-scale and 3-hour Kp forecast, cached in {@code GeomagneticForecastFetcher}.
+     * The dashboard uses this to notice a G1+ storm that starts after the midnight snapshot.
+     * Browsers may reuse the response for five minutes; the server cache is longer.
+     */
+    @GetMapping(value = "/api/space-weather", produces = APPLICATION_JSON_VALUE)
+    @ResponseBody
+    public ResponseEntity<GeomagneticForecast.Alert> spaceWeather() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(5)).cachePublic())
+                .body(GeomagneticForecastFetcher.current());
+    }
+
     /**
      * Manual refresh — rate-limited to one concurrent execution.
      * Returns 429 if a refresh is already in progress.

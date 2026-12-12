@@ -616,6 +616,71 @@ header {
 }
 
 .settings-row-warn .settings-row-hint { color: var(--accent-amber); }
+
+/* Optional device location. Colours come from the active theme. */
+.location-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.location-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.location-field input {
+  width: 100%;
+  padding: 7px 10px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.location-field input:focus-visible,
+.location-btn:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 1px;
+}
+
+.location-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.location-btn {
+  flex: 1;
+  padding: 7px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.location-btn-wide { width: 100%; }
+
+.location-btn:hover:not(:disabled) {
+  background: var(--bg-card-hover);
+  border-color: var(--text-glow);
+}
+
+.location-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.location-status-warn { color: var(--accent-amber); }
 .switch:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .switch {
@@ -1029,6 +1094,35 @@ a.menu-item { text-decoration: none; }
   color: var(--moon-color);
   text-shadow: 0 0 10px var(--moon-glow);
   margin-top: 0.4rem;
+}
+
+.moon-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.moon-badges[hidden] { display: none; }
+
+.moon-badge {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  padding: 0.28rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--moon-color) 70%, transparent);
+  border-radius: 999px;
+  color: var(--moon-color);
+  background: color-mix(in srgb, var(--moon-color) 12%, transparent);
+}
+
+.moon-badge-supermoon {
+  border-color: color-mix(in srgb, var(--accent-amber) 80%, transparent);
+  color: var(--accent-amber);
+  background: color-mix(in srgb, var(--accent-amber) 14%, transparent);
 }
 
 .moon-stage {

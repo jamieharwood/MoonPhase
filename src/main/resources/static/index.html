@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Orbitly — Almost Live Night Sky Dashboard</title>
+  <title>Orbitly — almost live</title>
   <meta name="description" content="Orbitly is a free, ad-free night sky dashboard: moon phase, ISS position, aurora Kp, sky events and people in space, updated almost live.">
   <link rel="canonical" href="https://getorbitly.app/">
-  <meta property="og:title" content="Orbitly — Almost Live Night Sky Dashboard">
+  <meta property="og:title" content="Orbitly — almost live">
   <meta property="og:description" content="Orbitly is a free, ad-free night sky dashboard: moon phase, ISS position, aurora Kp, sky events and people in space, updated almost live.">
   <meta property="og:url" content="https://getorbitly.app/">
   <meta property="og:type" content="website">
@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://getorbitly.app/icon-512.png">
   <meta property="og:image:alt" content="Orbitly crescent moon">
   <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="Orbitly — Almost Live Night Sky Dashboard">
+  <meta name="twitter:title" content="Orbitly — almost live">
   <meta name="twitter:description" content="Orbitly is a free, ad-free night sky dashboard: moon phase, ISS position, aurora Kp, sky events and people in space, updated almost live.">
   <meta name="twitter:image" content="https://getorbitly.app/icon-512.png">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
@@ -48,13 +48,13 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
   <header>
     <div class="header-left">
       <span class="header-title">&#9790; Orbitly</span>
-      <span class="header-subtitle" data-i18n="w_subtitle">Almost Live Astronomical Dashboard</span>
+      <span class="header-subtitle" data-i18n="w_subtitle">Astronomical dashboard, almost live</span>
     </div>
     <div class="header-right">
       <div class="hamburger-menu">
@@ -99,6 +99,28 @@
             <label class="settings-label" for="lang-select" data-i18n="w_language">Language</label>
             <div class="select-wrap">
               <select id="lang-select" class="settings-select"></select>
+            </div>
+          </section>
+          <section class="settings-section" id="location-setting">
+            <div class="settings-label"><span data-i18n="loc_title">Location</span></div>
+            <p class="settings-row-hint" data-i18n="loc_hint">Optional. Saved only on this device for local sky features.</p>
+            <p id="location-status" class="settings-row-hint" role="status" data-i18n="loc_empty">No location saved</p>
+            <button type="button" id="location-use" class="location-btn location-btn-wide"><span data-i18n="loc_use">Use my location</span></button>
+            <div class="location-grid">
+              <label class="location-field">
+                <span data-i18n="loc_lat">Latitude</span>
+                <input id="location-lat" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
+                       data-i18n-aria="loc_lat" aria-label="Latitude">
+              </label>
+              <label class="location-field">
+                <span data-i18n="loc_lon">Longitude</span>
+                <input id="location-lon" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
+                       data-i18n-aria="loc_lon" aria-label="Longitude">
+              </label>
+            </div>
+            <div class="location-actions">
+              <button type="button" id="location-save" class="location-btn"><span data-i18n="loc_save">Save location</span></button>
+              <button type="button" id="location-clear" class="location-btn"><span data-i18n="loc_clear">Clear location</span></button>
             </div>
           </section>
           <section class="settings-section">
@@ -188,6 +210,7 @@
         <div class="moon-illumination" id="moon-illumination">—</div>
         <div class="moon-illumination-label" data-i18n="moon_illuminated">illuminated</div>
         <div class="moon-phase-name" id="moon-phase-name">—</div>
+        <div class="moon-badges" id="moon-badges" hidden></div>
       </div>
       <div class="moon-cycle">
         <div class="moon-cycle-head">
@@ -411,9 +434,10 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=10"></script>
+  <script src="i18n.js?v=11"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="app.js?v=23"></script>
+  <script src="location.js?v=1"></script>
+  <script src="app.js?v=24"></script>
 </body>
 </html>
