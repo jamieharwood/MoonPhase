@@ -1,4 +1,8 @@
-/* Zenith sky dome for the overhead card.
+/* Zenith compass for the overhead card.
+ *
+ * North is up and east is right. The outer ring is a bearing bezel; altitude
+ * rings sit at 30° and 60°, and the horizon is the inner circle. A selected
+ * or hovered target gets a bearing needle out to that horizon.
  *
  * Satellites come from the pass calculation (azimuth, elevation, range).
  * Planets and the Moon are astronomy-engine horizons for the saved place.
@@ -9,7 +13,6 @@
   'use strict';
 
   var HIT_PX = 14;
-  var SWEEP_MS = 9000;
   var PLANET_MS = 60 * 1000;
 
   var CRAFT_KEY = { iss: 'sat_iss', tiangong: 'sat_tiangong', hubble: 'sat_hubble' };
@@ -28,6 +31,7 @@
   var bodyStamp = 0;
   var hits = [];
   var userPick = null;
+  var hoverId = null;
   var canvas = null;
   var ctx = null;
   var viewW = 0;
@@ -57,14 +61,21 @@
       return {
         sky0: '#050505',
         sky1: '#141414',
+        card: '#161616',
         ring: 'rgba(168,168,168,0.45)',
         ringSoft: 'rgba(140,140,140,0.28)',
-        cross: 'rgba(150,150,150,0.2)',
-        sweep: 'rgba(210,210,210,0.16)',
-        sweepLine: 'rgba(216,216,216,0.55)',
+        cross: 'rgba(150,150,150,0.22)',
+        bezel: 'rgba(188,188,188,0.82)',
+        bezelInner: 'rgba(140,140,140,0.4)',
+        tick: 'rgba(168,168,168,0.72)',
+        tickStrong: '#d2d2d2',
+        rose: 'rgba(150,150,150,0.16)',
+        roseStrong: 'rgba(176,176,176,0.32)',
         label: '#c8c8c8',
         muted: 'rgba(154,154,154,0.8)',
+        degree: 'rgba(176,176,176,0.92)',
         zenith: '#d8d8d8',
+        north: '#dcdcdc',
         iss: '#d4d4d4',
         tiangong: '#b0b0b0',
         hubble: '#909090',
@@ -78,14 +89,21 @@
     return {
       sky0: '#071018',
       sky1: '#123048',
-      ring: 'rgba(186,214,232,0.45)',
+      card: '#10202e',
+      ring: 'rgba(186,214,232,0.55)',
       ringSoft: 'rgba(150,184,208,0.28)',
-      cross: 'rgba(160,196,216,0.18)',
-      sweep: 'rgba(120,196,230,0.16)',
-      sweepLine: 'rgba(186,230,248,0.7)',
+      cross: 'rgba(186,214,232,0.28)',
+      bezel: 'rgba(214,230,242,0.9)',
+      bezelInner: 'rgba(186,214,232,0.38)',
+      tick: 'rgba(198,220,234,0.75)',
+      tickStrong: '#e7f2f8',
+      rose: 'rgba(160,196,216,0.16)',
+      roseStrong: 'rgba(186,214,232,0.32)',
       label: '#d5e6f2',
-      muted: 'rgba(176,204,220,0.75)',
+      muted: 'rgba(176,204,220,0.78)',
+      degree: 'rgba(186,210,224,0.9)',
       zenith: '#f4f8fb',
+      north: '#f4f8fb',
       iss: '#7fd0ff',
       tiangong: '#ffc14d',
       hubble: '#e7eef5',
@@ -135,10 +153,97 @@
     return (now - start) / (end - start);
   }
 
-  function sweepAngle(nowMs, periodMs) {
-    var period = periodMs > 0 ? periodMs : SWEEP_MS;
-    var u = ((nowMs % period) + period) % period / period;
-    return u * 360;
+  var COMPASS_KEYS = [
+    'passes_compass_n', 'passes_compass_nne', 'passes_compass_ne', 'passes_compass_ene',
+    'passes_compass_e', 'passes_compass_ese', 'passes_compass_se', 'passes_compass_sse',
+    'passes_compass_s', 'passes_compass_ssw', 'passes_compass_sw', 'passes_compass_wsw',
+    'passes_compass_w', 'passes_compass_wnw', 'passes_compass_nw', 'passes_compass_nnw'
+  ];
+
+  var COMPASS_POINTS = [
+    { deg: 0, key: 'passes_compass_n', cardinal: true, north: true },
+    { deg: 45, key: 'passes_compass_ne', cardinal: false, north: false },
+    { deg: 90, key: 'passes_compass_e', cardinal: true, north: false },
+    { deg: 135, key: 'passes_compass_se', cardinal: false, north: false },
+    { deg: 180, key: 'passes_compass_s', cardinal: true, north: false },
+    { deg: 225, key: 'passes_compass_sw', cardinal: false, north: false },
+    { deg: 270, key: 'passes_compass_w', cardinal: true, north: false },
+    { deg: 315, key: 'passes_compass_nw', cardinal: false, north: false }
+  ];
+
+  function wrap360(az) {
+    return ((az % 360) + 360) % 360;
+  }
+
+  /** 16-point bearing. Degrees are rounded, with 360 reported as 0. */
+  function bearingOf(az) {
+    if (!isFinite(az)) return null;
+    var wrapped = wrap360(az);
+    var degrees = Math.round(wrapped);
+    if (degrees === 360) degrees = 0;
+    return { degrees: degrees, key: COMPASS_KEYS[Math.round(wrapped / 22.5) % 16] };
+  }
+
+  /** Minor ticks every 5°, medium every 15°, major at 45°, cardinals at 90°. */
+  function compassMarks() {
+    var marks = [];
+    for (var deg = 0; deg < 360; deg += 5) {
+      var rank = 'minor';
+      if (deg % 90 === 0) rank = 'cardinal';
+      else if (deg % 45 === 0) rank = 'major';
+      else if (deg % 15 === 0) rank = 'medium';
+      marks.push({ deg: deg, rank: rank });
+    }
+    return marks;
+  }
+
+  function compassPoints() {
+    return COMPASS_POINTS.map(function (point) {
+      return { deg: point.deg, key: point.key, cardinal: point.cardinal, north: point.north };
+    });
+  }
+
+  function polar(az, rho, cx, cy) {
+    var rad = wrap360(az) * Math.PI / 180;
+    return {
+      x: cx + rho * Math.sin(rad),
+      y: cy - rho * Math.cos(rad)
+    };
+  }
+
+  /** Horizon point of the bearing needle. North is up, east is right. */
+  function needleTip(az, cx, cy, radius) {
+    return project(az, 0, cx, cy, radius);
+  }
+
+  function tickSpan(rank, size) {
+    var u = size / 220;
+    if (rank === 'cardinal') return 11 * u;
+    if (rank === 'major') return 8 * u;
+    if (rank === 'medium') return 5.5 * u;
+    return 3.2 * u;
+  }
+
+  /**
+   * Bezel outside the horizon, with room for the north pointer inside the
+   * square canvas (the element is clipped to a circle).
+   */
+  function frameFor(viewW, viewH) {
+    var size = Math.min(viewW, viewH);
+    if (!(size > 0)) size = 0;
+    var pad = Math.max(10, size * 0.055);
+    var bezel = Math.max(0, size / 2 - pad);
+    var horizon = bezel * 0.58;
+    var northTip = bezel + pad * 0.78;
+    return {
+      cx: viewW / 2,
+      cy: viewH / 2,
+      radius: horizon,
+      bezel: bezel,
+      horizon: horizon,
+      size: size,
+      northTip: northTip
+    };
   }
 
   function clockSpan(ms) {
@@ -199,12 +304,12 @@
   }
 
   function compassText(az) {
+    var bearing = bearingOf(az);
+    if (!bearing) return '';
     if (root.OrbitlyPasses && typeof root.OrbitlyPasses.compassKey === 'function') {
       return tr(root.OrbitlyPasses.compassKey(az));
     }
-    var names = ['passes_compass_n', 'passes_compass_e', 'passes_compass_s', 'passes_compass_w'];
-    var idx = Math.round((((az % 360) + 360) % 360) / 90) % 4;
-    return tr(names[idx]);
+    return tr(bearing.key);
   }
 
   function shown() {
@@ -351,104 +456,223 @@
     return autoChoice(rows, now);
   }
 
-  function boxFor() {
-    var size = Math.min(viewW, viewH);
-    return {
-      cx: viewW / 2,
-      cy: viewH / 2,
-      radius: size * 0.36
-    };
+  function hoveredRow() {
+    if (!hoverId) return null;
+    var found = null;
+    targets().forEach(function (row) { if (row.id === hoverId) found = row; });
+    return found;
+  }
+
+  /** Hover wins, then the selected (or automatic) target. */
+  function aimRow(chosen) {
+    return hoveredRow() || (chosen && chosen.row) || null;
+  }
+
+  function drawNorth(frame, ink) {
+    var tip = polar(0, frame.northTip, frame.cx, frame.cy);
+    var base = polar(0, frame.bezel - 0.5, frame.cx, frame.cy);
+    var half = Math.max(5.5, frame.size * 0.028);
+    ctx.fillStyle = ink.north;
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(base.x - half, base.y);
+    ctx.lineTo(base.x + half, base.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawDial(frame, ink) {
+    var cx = frame.cx;
+    var cy = frame.cy;
+    ctx.fillStyle = ink.card;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, frame.bezel, 0, Math.PI * 2);
+    ctx.fill();
+
+    var sky = ctx.createRadialGradient(cx, cy, frame.horizon * 0.12, cx, cy, frame.horizon);
+    sky.addColorStop(0, ink.sky1);
+    sky.addColorStop(1, ink.sky0);
+    ctx.beginPath();
+    ctx.arc(cx, cy, frame.horizon, 0, Math.PI * 2);
+    ctx.fillStyle = sky;
+    ctx.fill();
+
+    var arm = Math.max(4.5, frame.size * 0.02);
+    COMPASS_POINTS.forEach(function (point) {
+      var inner = polar(point.deg, arm * 2.6, cx, cy);
+      var outer = polar(point.deg, frame.horizon - 1, cx, cy);
+      ctx.strokeStyle = point.cardinal ? ink.roseStrong : ink.rose;
+      ctx.lineWidth = point.cardinal ? 1 : 0.75;
+      ctx.beginPath();
+      ctx.moveTo(inner.x, inner.y);
+      ctx.lineTo(outer.x, outer.y);
+      ctx.stroke();
+    });
+
+    ctx.lineWidth = 1;
+    [60, 30].forEach(function (el) {
+      ctx.strokeStyle = ink.ringSoft;
+      ctx.beginPath();
+      ctx.arc(cx, cy, frame.horizon * (90 - el) / 90, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = ink.ring;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(cx, cy, frame.horizon, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = ink.cross;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - arm, cy);
+    ctx.lineTo(cx + arm, cy);
+    ctx.moveTo(cx, cy - arm);
+    ctx.lineTo(cx, cy + arm);
+    ctx.stroke();
+    ctx.fillStyle = ink.zenith;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = ink.bezel;
+    ctx.lineWidth = Math.max(1.25, frame.size * 0.006);
+    ctx.beginPath();
+    ctx.arc(cx, cy, frame.bezel, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = ink.bezelInner;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, frame.bezel - Math.max(2.5, frame.size * 0.012), 0, Math.PI * 2);
+    ctx.stroke();
+
+    compassMarks().forEach(function (mark) {
+      var len = tickSpan(mark.rank, frame.size);
+      var outer = polar(mark.deg, frame.bezel, cx, cy);
+      var inner = polar(mark.deg, frame.bezel - len, cx, cy);
+      ctx.strokeStyle = mark.rank === 'minor' ? ink.tick : ink.tickStrong;
+      ctx.lineWidth = mark.rank === 'cardinal' || mark.rank === 'major' ? 1.35 : 1;
+      ctx.beginPath();
+      ctx.moveTo(outer.x, outer.y);
+      ctx.lineTo(inner.x, inner.y);
+      ctx.stroke();
+    });
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var degreePx = Math.max(8, Math.min(11, frame.size * 0.032));
+    var degreeRho = frame.bezel - tickSpan('cardinal', frame.size) - frame.size * 0.02;
+    ctx.fillStyle = ink.degree;
+    ctx.font = degreePx + 'px system-ui, sans-serif';
+    [0, 90, 180, 270].forEach(function (deg) {
+      var at = polar(deg, degreeRho, cx, cy);
+      ctx.save();
+      ctx.translate(at.x, at.y);
+      // Along the bezel, so a wide label such as 270° does not run into E or W.
+      var turn = deg * Math.PI / 180;
+      if (deg > 90 && deg < 270) turn += Math.PI;
+      ctx.rotate(turn);
+      ctx.fillText(deg + '°', 0, 0);
+      ctx.restore();
+    });
+
+    var letterRho = frame.horizon + frame.size * 0.042;
+    COMPASS_POINTS.forEach(function (point) {
+      var at = polar(point.deg, letterRho, cx, cy);
+      var px = point.cardinal
+        ? Math.max(11, Math.min(16, frame.size * 0.052))
+        : Math.max(8, Math.min(12, frame.size * 0.038));
+      ctx.font = (point.cardinal ? '600 ' : '500 ') + px + 'px system-ui, sans-serif';
+      ctx.fillStyle = point.north ? ink.north : (point.cardinal ? ink.label : ink.muted);
+      ctx.fillText(tr(point.key), at.x, at.y);
+    });
+
+    drawNorth(frame, ink);
+  }
+
+  function drawNeedle(row, frame, ink) {
+    if (!row || !isFinite(row.az)) return;
+    var color = inkFor(row.kind, ink);
+    var az = row.az;
+    var inner = Math.max(7, frame.horizon * 0.08);
+    var outer = Math.max(inner + 4, frame.horizon - 0.5);
+    var from = polar(az, inner, frame.cx, frame.cy);
+    var tip = polar(az, outer, frame.cx, frame.cy);
+    var below = !(row.el >= 0);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.lineCap = 'round';
+    ctx.setLineDash(below ? [2, 3] : []);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(tip.x, tip.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
+
+    var rad = wrap360(az) * Math.PI / 180;
+    var dx = Math.sin(rad);
+    var dy = -Math.cos(rad);
+    var px = Math.cos(rad);
+    var py = Math.sin(rad);
+    var size = Math.max(6, frame.size * 0.028);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(tip.x - dx * size + px * size * 0.42, tip.y - dy * size + py * size * 0.42);
+    ctx.lineTo(tip.x - dx * size - px * size * 0.42, tip.y - dy * size - py * size * 0.42);
+    ctx.closePath();
+    ctx.fill();
+
+    var len = tickSpan('cardinal', frame.size) + frame.size * 0.01;
+    var tickOuter = polar(az, frame.bezel + frame.size * 0.006, frame.cx, frame.cy);
+    var tickInner = polar(az, frame.bezel - len, frame.cx, frame.cy);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(tickOuter.x, tickOuter.y);
+    ctx.lineTo(tickInner.x, tickInner.y);
+    ctx.stroke();
   }
 
   function drawFrame(nowMs) {
     if (!ctx || viewW < 2 || viewH < 2) return;
     var ink = palette(nightOn());
-    var box = boxFor();
-    var sky = ctx.createRadialGradient(box.cx, box.cy, box.radius * 0.15, box.cx, box.cy, box.radius * 1.05);
-    sky.addColorStop(0, ink.sky1);
-    sky.addColorStop(1, ink.sky0);
-    ctx.clearRect(0, 0, viewW, viewH);
-    ctx.fillStyle = sky;
-    ctx.beginPath();
-    ctx.arc(box.cx, box.cy, box.radius, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.strokeStyle = ink.cross;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(box.cx - box.radius, box.cy);
-    ctx.lineTo(box.cx + box.radius, box.cy);
-    ctx.moveTo(box.cx, box.cy - box.radius);
-    ctx.lineTo(box.cx, box.cy + box.radius);
-    ctx.stroke();
-
-    [60, 30, 0].forEach(function (el) {
-      var rho = box.radius * (90 - el) / 90;
-      ctx.strokeStyle = el === 0 ? ink.ring : ink.ringSoft;
-      ctx.beginPath();
-      ctx.arc(box.cx, box.cy, rho, 0, Math.PI * 2);
-      ctx.stroke();
-    });
-
-    var sweep = reduced ? 28 : sweepAngle(nowMs, SWEEP_MS);
-    ctx.fillStyle = ink.sweep;
-    ctx.beginPath();
-    ctx.moveTo(box.cx, box.cy);
-    var span = 26;
-    for (var s = 0; s <= 8; s++) {
-      var az = sweep - span + span * s / 8;
-      var rim = project(az, 0, box.cx, box.cy, box.radius);
-      if (rim) ctx.lineTo(rim.x, rim.y);
-    }
-    ctx.closePath();
-    ctx.fill();
-    var edge = project(sweep, 0, box.cx, box.cy, box.radius);
-    if (edge) {
-      ctx.strokeStyle = ink.sweepLine;
-      ctx.beginPath();
-      ctx.moveTo(box.cx, box.cy);
-      ctx.lineTo(edge.x, edge.y);
-      ctx.stroke();
-    }
-
-    ctx.fillStyle = ink.zenith;
-    ctx.beginPath();
-    ctx.arc(box.cx, box.cy, 1.6, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = ink.label;
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    [['passes_compass_n', 0], ['passes_compass_e', 90], ['passes_compass_s', 180], ['passes_compass_w', 270]]
-      .forEach(function (pair) {
-        var at = project(pair[1], 0, box.cx, box.cy, box.radius + 14);
-        if (!at) return;
-        ctx.fillText(tr(pair[0]), at.x, at.y);
-      });
+    var frame = frameFor(viewW, viewH);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.lineJoin = 'miter';
+    drawDial(frame, ink);
 
     var chosen = selection();
+    var aim = aimRow(chosen);
     var arcKey = chosen && chosen.craft;
     var arc = arcKey && model && model.arcs ? model.arcs[arcKey] : null;
     if (arc && arc.points && arc.points.length > 1) {
       ctx.lineWidth = 1.4;
       ctx.strokeStyle = ink.arc;
       ctx.setLineDash([3, 3]);
-      strokeArc(arc.points, box, false, nowMs);
+      strokeArc(arc.points, frame, false, nowMs);
       ctx.setLineDash([]);
       ctx.strokeStyle = inkFor(arcKey, ink);
       ctx.lineWidth = 1.8;
-      strokeArc(arc.points, box, true, nowMs);
+      strokeArc(arc.points, frame, true, nowMs);
     }
+
+    drawNeedle(aim, frame, ink);
+    // The bearing tick can cross north. Paint the pointer again so it stays the landmark.
+    drawNorth(frame, ink);
 
     hits = [];
     var placed = [];
     var rows = targets().filter(function (row) { return row.el >= 0; });
     rows.sort(function (a, b) { return a.el - b.el; });
     rows.forEach(function (row) {
-      var at = project(row.az, row.el, box.cx, box.cy, box.radius);
+      var at = project(row.az, row.el, frame.cx, frame.cy, frame.radius);
       if (!at) return;
-      var on = chosen && chosen.id === row.id;
+      var on = aim && aim.id === row.id;
       hits.push({ id: row.id, craft: row.craft || '', x: at.x, y: at.y, row: row });
       ctx.fillStyle = inkFor(row.kind, ink);
       ctx.globalAlpha = row.sunlit === false ? 0.45 : 1;
@@ -510,20 +734,26 @@
     var bar = document.getElementById('dome-progress');
     if (!nameEl) return;
     var chosen = selection();
+    var hover = hoveredRow();
     var now = Date.now();
-    if (!chosen) {
+    if (!chosen && !hover) {
       nameEl.textContent = tr('dome_empty');
       if (metaEl) metaEl.textContent = '';
       if (countEl) countEl.textContent = '';
       if (fill) fill.style.width = '0%';
       if (bar) bar.setAttribute('aria-valuenow', '0');
+      if (canvas) canvas.setAttribute('aria-label', tr('dome_canvas'));
       return;
     }
-    var row = chosen.row;
-    var pass = chosen.pass;
-    nameEl.textContent = (row && row.label) || tr(CRAFT_KEY[chosen.craft] || chosen.craft || 'dome_empty');
+    var row = hover || (chosen && chosen.row);
+    var pass = hover && (!chosen || hover.id !== chosen.id) ? null : (chosen && chosen.pass);
+    var fallback = chosen ? tr(CRAFT_KEY[chosen.craft] || chosen.craft || 'dome_empty') : tr('dome_empty');
+    nameEl.textContent = (row && row.label) || fallback;
     var parts = [];
-    if (row && isFinite(row.az)) parts.push(tr('dome_az', compassText(row.az)));
+    if (row && isFinite(row.az)) {
+      var bearing = bearingOf(row.az);
+      parts.push(tr('dome_az', bearing.degrees, compassText(row.az)));
+    }
     if (row && isFinite(row.el)) {
       parts.push(row.el >= 0 ? tr('dome_alt', row.el) : tr('dome_down'));
     }
@@ -545,7 +775,8 @@
       bar.setAttribute('aria-label', tr('dome_progress', pct));
     }
     if (canvas) {
-      canvas.setAttribute('aria-label', tr('dome_canvas') + ' ' + nameEl.textContent);
+      var detail = metaEl && metaEl.textContent ? ' ' + metaEl.textContent : '';
+      canvas.setAttribute('aria-label', tr('dome_canvas') + ' ' + nameEl.textContent + detail);
     }
   }
 
@@ -589,12 +820,7 @@
     markRows();
     drawFrame(root.performance ? performance.now() : 0);
     pump();
-    if (root.requestAnimationFrame) {
-      root.requestAnimationFrame(function () {
-        fit();
-        drawFrame(root.performance ? performance.now() : 0);
-      });
-    }
+    scheduleFit();
   }
 
   function fit() {
@@ -614,29 +840,35 @@
   }
 
   function stop() {
-    if (raf) cancelAnimationFrame(raf);
+    if (raf && root.cancelAnimationFrame) root.cancelAnimationFrame(raf);
     raf = 0;
   }
 
+  /**
+   * The compass does not rotate. A hidden tab or an offscreen card cancels any
+   * pending fit frame so nothing keeps painting while the dial is not visible.
+   * Satellite motion arrives from sync(); the countdown ticks in onSecond.
+   */
   function pump() {
-    if (raf || reduced || !shown()) return;
-    function frame(now) {
-      if (reduced || !shown()) {
-        raf = 0;
-        drawFrame(now);
-        return;
-      }
-      drawFrame(now);
-      raf = requestAnimationFrame(frame);
-    }
-    raf = requestAnimationFrame(frame);
+    stop();
+  }
+
+  function scheduleFit() {
+    if (!root.requestAnimationFrame || !shown()) return;
+    stop();
+    raf = root.requestAnimationFrame(function () {
+      raf = 0;
+      if (!shown()) return;
+      fit();
+      drawFrame(root.performance ? performance.now() : 0);
+    });
   }
 
   function onSecond() {
     if (!shown()) return;
     paintReadout();
     markRows();
-    if (reduced || !raf) drawFrame(root.performance ? performance.now() : 0);
+    if (!reduced) drawFrame(root.performance ? performance.now() : 0);
   }
 
   function bind() {
@@ -646,7 +878,19 @@
     canvas.addEventListener('pointermove', function (event) {
       var rect = canvas.getBoundingClientRect();
       var hit = hitTest(hits, event.clientX - rect.left, event.clientY - rect.top, HIT_PX);
+      var next = hit ? hit.id : null;
       canvas.style.cursor = hit ? 'pointer' : 'default';
+      if (next === hoverId) return;
+      hoverId = next;
+      paintReadout();
+      drawFrame(root.performance ? performance.now() : 0);
+    });
+    canvas.addEventListener('pointerleave', function () {
+      canvas.style.cursor = 'default';
+      if (!hoverId) return;
+      hoverId = null;
+      paintReadout();
+      drawFrame(root.performance ? performance.now() : 0);
     });
     canvas.addEventListener('click', function (event) {
       var rect = canvas.getBoundingClientRect();
@@ -696,8 +940,7 @@
       var query = root.matchMedia('(prefers-reduced-motion: reduce)');
       var onMotion = function () {
         reduced = !!query.matches;
-        if (reduced) stop();
-        else pump();
+        stop();
         drawFrame(performance.now());
       };
       if (query.addEventListener) query.addEventListener('change', onMotion);
@@ -725,11 +968,15 @@
     project: project,
     hitTest: hitTest,
     passProgress: passProgress,
-    sweepAngle: sweepAngle,
     clockSpan: clockSpan,
     skyBodies: skyBodies,
     radiantLook: radiantLook,
     activeShowers: activeShowers,
+    compassMarks: compassMarks,
+    compassPoints: compassPoints,
+    bearingOf: bearingOf,
+    needleTip: needleTip,
+    frameFor: frameFor,
     sync: sync,
     select: select,
     selection: selection
