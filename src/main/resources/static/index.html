@@ -289,36 +289,57 @@
           <tr><td data-i18n="earth_sunrise">Sunrise (UTC~)</td><td id="earth-sunrise" class="val">—</td></tr>
           <tr><td data-i18n="earth_sunset">Sunset (UTC~)</td><td id="earth-sunset" class="val">—</td></tr>
           <tr><td data-i18n="earth_axial_tilt">Axial Tilt</td><td id="earth-tilt" class="val">—</td></tr>
-          <tr class="swx-row">
-            <td colspan="2" class="swx-cell">
-              <div class="swx" id="space-weather">
-                <div class="swx-head">
-                  <span class="stat-label" data-i18n="swx_title">Aurora &amp; space weather</span>
-                  <span id="swx-updated" class="swx-updated"></span>
-                </div>
-                <div class="swx-kp">
-                  <span id="earth-aurora" class="val">—</span>
-                  <span id="swx-g" class="swx-g" data-i18n-title="swx_outlook" title="Geomagnetic scale now and the next three days"></span>
-                </div>
-                <div class="swx-bars" id="swx-bars" role="img" aria-label="Three-hourly Kp, observed and forecast."></div>
-                <div class="swx-axis" aria-hidden="true">
-                  <span data-i18n="swx_observed">Observed</span>
-                  <span data-i18n="swx_forecast">Forecast</span>
-                </div>
-                <div class="swx-wind" id="swx-wind">
-                  <span><span data-i18n="swx_bz">Bz</span> <b id="swx-bz">—</b></span>
-                  <span><span data-i18n="swx_speed">Speed</span> <b id="swx-speed">—</b></span>
-                  <span><span data-i18n="swx_density">Density</span> <b id="swx-density">—</b></span>
-                  <span id="swx-wind-note" class="swx-wind-note" hidden></span>
-                </div>
-                <p id="swx-chance" class="swx-chance" hidden></p>
-                <p class="swx-attr" data-i18n="swx_attribution">Space weather data by NOAA SWPC</p>
-              </div>
-            </td>
-          </tr>
         </tbody>
       </table>
     </section>
+
+    <div class="space-weather-band">
+      <section class="card swx-card">
+        <div class="swx" id="space-weather">
+          <div class="swx-head">
+            <span class="stat-label" data-i18n="swx_title">Aurora &amp; space weather</span>
+            <span id="swx-updated" class="swx-updated"></span>
+          </div>
+          <div class="swx-kp">
+            <span id="earth-aurora" class="val">—</span>
+            <span id="swx-g" class="swx-g" data-i18n-title="swx_outlook" title="Geomagnetic scale now and the next three days"></span>
+          </div>
+          <div class="swx-bars" id="swx-bars" role="img" aria-label="Three-hourly Kp, observed and forecast."></div>
+          <div class="swx-axis" aria-hidden="true">
+            <span data-i18n="swx_observed">Observed</span>
+            <span data-i18n="swx_forecast">Forecast</span>
+          </div>
+          <div class="swx-wind" id="swx-wind">
+            <span><span data-i18n="swx_bz">Bz</span> <b id="swx-bz">—</b></span>
+            <span><span data-i18n="swx_speed">Speed</span> <b id="swx-speed">—</b></span>
+            <span><span data-i18n="swx_density">Density</span> <b id="swx-density">—</b></span>
+            <span id="swx-wind-note" class="swx-wind-note" hidden></span>
+          </div>
+          <p id="swx-chance" class="swx-chance" hidden></p>
+          <p class="swx-attr" data-i18n="swx_attribution">Space weather data by NOAA SWPC</p>
+        </div>
+      </section>
+      <section class="card sol-card" id="solar-activity" hidden>
+        <div class="sol-head">
+          <span class="stat-label" data-i18n="sol_title">Solar activity</span>
+          <span id="sol-updated" class="sol-updated"></span>
+        </div>
+        <div class="sol-classes">
+          <p class="sol-now">
+            <span class="sol-kicker" data-i18n="sol_current">Current</span>
+            <span id="sol-current" class="sol-badge" data-scale="">—</span>
+          </p>
+          <span id="sol-peak" class="sol-peak"></span>
+        </div>
+        <svg id="sol-spark" class="sol-spark" role="img" aria-hidden="true"></svg>
+        <p id="sol-sunspots" class="sol-sunspots" hidden></p>
+        <p id="sol-cme" class="sol-cme" hidden>
+          <span class="sol-cme-kicker" data-i18n="sol_cme">CME en route</span>
+          <span id="sol-cme-when"></span>
+        </p>
+        <p id="sol-attr" class="sol-attr"></p>
+      </section>
+    </div>
 
     <!-- Near Earth: stations, constellations and people in space -->
     <section class="card near-card" id="card-near">
@@ -554,12 +575,13 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=17"></script>
+  <script src="i18n.js?v=18"></script>
   <script src="location.js?v=1"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="tonight.js?v=1"></script>
   <script src="meteors.js?v=1"></script>
   <script src="feeds.js?v=2"></script>
+  <script src="solar-activity.js?v=1"></script>
   <script src="vendor/satellite.min.js?v=6.0.1"></script>
   <script src="sky-map.js?v=1"></script>
   <script src="passes.js?v=1"></script>

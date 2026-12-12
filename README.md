@@ -141,7 +141,14 @@ A table of all nine planets from Mercury to Pluto, each showing:
 | Sunrise (UTC~) | Approximate sunrise time in UTC |
 | Sunset (UTC~) | Approximate sunset time in UTC |
 | Axial Tilt | Earth's current axial tilt in degrees |
-| Aurora Kp Index | Latest NOAA Kp index with activity label (Quiet / Unsettled / Active / Storm ⚡) |
+
+#### Aurora and solar activity
+Under the Earth card, the aurora strip and the solar activity card sit side by side. On a narrow screen they stack.
+
+| Panel | What it shows |
+|---|---|
+| Aurora & space weather | The latest Kp with its activity label, the three-hour bars, the G-scale outlook, and solar-wind Bz, speed, and density. `GET /api/space-weather` and `GET /api/aurora/oval`. |
+| Solar activity | The current GOES X-ray flare class (A–X, with the numeric scale) and the 24-hour peak, a log-scale sparkline, the latest monthly sunspot number, and a CME-en-route note when NASA DONKI reports an Earth-directed CME that has not arrived yet. `GET /api/solar-activity`. With `NASA_API_KEY` unset, the flare class and sunspot number still show and the CME note stays hidden. |
 
 #### 📅 Upcoming Events
 A table of the four next orbital events — Summer Solstice, Winter Solstice, Perihelion, and Aphelion — sorted in ascending order by days remaining.
@@ -367,10 +374,14 @@ All configuration is via environment variables (or `application.properties`):
 | `SPRING_MAIN_WEB-APPLICATION-TYPE` | `servlet` | Set to `none` to disable the web dashboard |
 | `APP_HISTORY_ENABLED` | `false` | Set to `true` to enable MongoDB history storage |
 | `APP_HISTORY_RETENTION_DAYS` | `0` | Days of history to retain (0 = keep all). Older snapshots are purged nightly at 03:00 UTC. |
-| `FEEDS_ENABLED` | `true` | NOAA space-weather strip (`GET /api/space-weather`, `GET /api/aurora/oval`) and upcoming launches (`GET /api/launches`). In memory only, so it works with history turned off. Set `false` to remove the routes. |
+| `FEEDS_ENABLED` | `true` | NOAA space-weather strip (`GET /api/space-weather`, `GET /api/aurora/oval`), solar activity (`GET /api/solar-activity`), upcoming launches (`GET /api/launches`), close approaches (`GET /api/asteroids`), and bright comets (`GET /api/comets`). In memory only, so it works with history turned off. Set `false` to remove the routes. |
 | `FEEDS_SPACE_WEATHER_TTL` / `FEEDS_SPACE_WEATHER_STALE` | `10m` / `6h` | How long the Kp, G-scale and solar-wind feed stays fresh, and how long a failed refresh may keep serving the previous payload. |
 | `FEEDS_AURORA_OVAL_TTL` / `FEEDS_AURORA_OVAL_STALE` | `30m` / `6h` | Same, for the downsampled Ovation aurora oval. |
 | `FEEDS_LAUNCHES_TTL` / `FEEDS_LAUNCHES_STALE` | `30m` / `6h` | Same, for upcoming launches (`GET /api/launches`, Launch Library 2). One upstream call per refresh, so a healthy cache stays at two calls an hour. A `429` holds further calls until the throttle window opens; the previous list is served in the meantime. |
+| `FEEDS_SOLAR_XRAY_TTL` / `FEEDS_SOLAR_XRAY_STALE` | `10m` / `6h` | GOES X-ray flare class and the 24-hour sparkline on `GET /api/solar-activity`. |
+| `FEEDS_SOLAR_SUNSPOT_TTL` / `FEEDS_SOLAR_SUNSPOT_STALE` | `12h` / `48h` | Monthly sunspot number from NOAA's observed solar-cycle file. |
+| `FEEDS_SOLAR_CME_TTL` / `FEEDS_SOLAR_CME_STALE` | `3h` / `24h` | NASA DONKI CME lookup. Used only when `NASA_API_KEY` is set. |
+| `NASA_API_KEY` | _(none)_ | Optional key for DONKI CMEs on the solar activity card. Set it in the environment on the NAS; never commit it. Blank skips DONKI (no outbound call, no CME note) while the X-ray class and sunspot number still load. The key is not sent to the browser, and it is masked in logs. |
 | `FEEDS_ASTEROIDS_TTL` / `FEEDS_ASTEROIDS_STALE` | `12h` / `48h` | Same, for near-Earth close approaches (`GET /api/asteroids?max=8`, NASA/JPL CNEOS). `max` is clamped to 1–20. Distances are lunar distances from the current orbit solution. |
 | `FEEDS_COMETS_TTL` / `FEEDS_COMETS_STALE` | `6h` / `48h` | Same, for bright comets (`GET /api/comets`, COBS). The request is not gzip-encoded; a gzip body is inflated on the server. |
 | `FEEDS_COMETS_MAX_MAG` | `10.0` | Active comets fainter than this estimated brightness are left off `GET /api/comets` (`app.feeds.comets.max-mag`). |

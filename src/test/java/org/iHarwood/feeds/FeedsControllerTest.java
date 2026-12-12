@@ -34,7 +34,8 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(report, Instant.parse("2026-05-11T12:30:00Z"), true)));
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(feed, mock(LaunchesFeed.class), mock(SolarActivityFeed.class),
+                mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var response = controller.spaceWeather();
         assertEquals(200, response.getStatusCode().value());
@@ -62,7 +63,8 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.auroraOval()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(oval, Instant.parse("2026-05-11T12:30:00Z"), false)));
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(feed, mock(LaunchesFeed.class), mock(SolarActivityFeed.class),
+                mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var response = controller.auroraOval();
         assertEquals(200, response.getStatusCode().value());
@@ -80,7 +82,8 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.empty());
         when(feed.auroraOval()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(feed, mock(LaunchesFeed.class), mock(SolarActivityFeed.class),
+                mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var weather = controller.spaceWeather();
         var oval = controller.auroraOval();
@@ -102,7 +105,8 @@ class FeedsControllerTest {
         LaunchesFeed feed = mock(LaunchesFeed.class);
         when(feed.upcoming()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(page, Instant.parse("2026-12-12T12:00:00Z"), false)));
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), feed, mock(SolarActivityFeed.class),
+                mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var omitted = controller.launches(null);
         assertEquals(200, omitted.getStatusCode().value());
@@ -137,12 +141,65 @@ class FeedsControllerTest {
     void launchesWithNothingCachedMustNotBeStored() {
         LaunchesFeed feed = mock(LaunchesFeed.class);
         when(feed.upcoming()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), feed, mock(SolarActivityFeed.class),
+                mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var response = controller.launches(8);
         assertEquals(503, response.getStatusCode().value());
         assertEquals("no-store", response.getHeaders().getCacheControl());
         assertEquals(null, response.getBody());
+    }
+
+    @Test
+    void solarActivityUsesTheSharedEnvelopeAndNamesDonkiOnlyWhenConfigured() throws Exception {
+        SolarActivityReport.Report noaa = new SolarActivityReport.Report(
+                new SolarActivityReport.Xray("M1.8", "M", 1.8e-5, "M5.2", "M", 5.2e-5,
+                        "2026-12-12T11:00:00Z",
+                        List.of(new SolarActivityReport.XrayPoint("2026-12-12T11:00:00Z", 5.2e-5))),
+                new SolarActivityReport.Sunspots(120.4, "monthly", "2026-10"),
+                null,
+                false);
+        SolarActivityFeed feed = mock(SolarActivityFeed.class);
+        when(feed.activity()).thenReturn(Optional.of(
+                new FeedCache.Snapshot<>(noaa, Instant.parse("2026-12-12T12:00:00Z"), false)));
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                feed, mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), mock(CometsFeed.class));
+
+        var response = controller.solarActivity();
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("public, max-age=300", response.getHeaders().getCacheControl());
+        assertEquals(List.of("data", "fetchedAt", "stale", "attribution"), List.copyOf(response.getBody().keySet()));
+        assertEquals(false, response.getBody().get("stale"));
+        assertEquals("2026-12-12T12:00:00Z", response.getBody().get("fetchedAt"));
+        assertEquals(FeedsController.SOLAR_ATTRIBUTION, response.getBody().get("attribution"));
+        assertEquals("/api/solar-activity",
+                FeedsController.class.getMethod("solarActivity").getAnnotation(GetMapping.class).value()[0]);
+        assertEquals(300, FeedsController.halfTtlSeconds(new AppProperties().getFeeds().getSolarXrayTtl()));
+        String json = JSON.writeValueAsString(response.getBody());
+        assertTrue(json.contains("\"currentClass\":\"M1.8\""), json);
+        assertTrue(json.contains("\"cadence\":\"monthly\""), json);
+        assertTrue(json.contains("Solar data by NOAA SWPC"), json);
+        assertTrue(!json.contains("NASA DONKI"), json);
+        assertTrue(!json.contains("DEMO_KEY"), json);
+
+        SolarActivityReport.Report withDonki = new SolarActivityReport.Report(
+                noaa.xray(), noaa.sunspots(),
+                new SolarActivityReport.Cme("CME-EARTH", "2026-12-13T12:00:00Z"),
+                true);
+        when(feed.activity()).thenReturn(Optional.of(
+                new FeedCache.Snapshot<>(withDonki, Instant.parse("2026-12-12T12:00:00Z"), true)));
+        var donki = controller.solarActivity();
+        assertEquals(FeedsController.SOLAR_ATTRIBUTION_DONKI, donki.getBody().get("attribution"));
+        assertEquals(true, donki.getBody().get("stale"));
+        String donkiJson = JSON.writeValueAsString(donki.getBody());
+        assertTrue(donkiJson.contains("Solar data by NOAA SWPC & NASA DONKI"), donkiJson);
+        assertTrue(donkiJson.contains("2026-12-13T12:00:00Z"), donkiJson);
+
+        when(feed.activity()).thenReturn(Optional.empty());
+        var empty = controller.solarActivity();
+        assertEquals(503, empty.getStatusCode().value());
+        assertEquals("no-store", empty.getHeaders().getCacheControl());
+        assertEquals(null, empty.getBody());
     }
 
     @Test
@@ -157,8 +214,8 @@ class FeedsControllerTest {
         SatelliteElementsFeed feed = mock(SatelliteElementsFeed.class);
         when(feed.elements()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(elements, Instant.parse("2026-12-12T06:00:00Z"), false)));
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
-                feed, mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                mock(SolarActivityFeed.class), feed, mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var response = controller.satelliteElements(null);
         assertEquals(200, response.getStatusCode().value());
@@ -185,8 +242,8 @@ class FeedsControllerTest {
     @Test
     void anUnknownSatelliteIdIsRejectedAndNeverFetched() {
         SatelliteElementsFeed feed = mock(SatelliteElementsFeed.class);
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
-                feed, mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                mock(SolarActivityFeed.class), feed, mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var response = controller.satelliteElements("25544,99999");
         assertEquals(400, response.getStatusCode().value());
@@ -199,8 +256,8 @@ class FeedsControllerTest {
     void satelliteElementsWithNothingCachedMustNotBeStored() {
         SatelliteElementsFeed feed = mock(SatelliteElementsFeed.class);
         when(feed.elements()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
-                feed, mock(AsteroidsFeed.class), mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                mock(SolarActivityFeed.class), feed, mock(AsteroidsFeed.class), mock(CometsFeed.class));
 
         var response = controller.satelliteElements("25544");
         assertEquals(503, response.getStatusCode().value());
@@ -216,8 +273,8 @@ class FeedsControllerTest {
         AsteroidsFeed feed = mock(AsteroidsFeed.class);
         when(feed.approaches(anyInt())).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(page, Instant.parse("2026-12-12T12:00:00Z"), false)));
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
-                mock(SatelliteElementsFeed.class), feed, mock(CometsFeed.class), new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                mock(SolarActivityFeed.class), mock(SatelliteElementsFeed.class), feed, mock(CometsFeed.class));
 
         var response = controller.asteroids(null);
         assertEquals(200, response.getStatusCode().value());
@@ -260,8 +317,8 @@ class FeedsControllerTest {
         CometsFeed feed = mock(CometsFeed.class);
         when(feed.bright()).thenReturn(Optional.of(new FeedCache.Snapshot<>(
                 new CometsReport.Page(List.of(comet)), Instant.parse("2026-12-12T12:00:00Z"), true)));
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
-                mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), feed, new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                mock(SolarActivityFeed.class), mock(SatelliteElementsFeed.class), mock(AsteroidsFeed.class), feed);
 
         var response = controller.comets();
         assertEquals(200, response.getStatusCode().value());
@@ -293,8 +350,8 @@ class FeedsControllerTest {
         CometsFeed comets = mock(CometsFeed.class);
         when(asteroids.approaches(anyInt())).thenReturn(Optional.empty());
         when(comets.bright()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
-                mock(SatelliteElementsFeed.class), asteroids, comets, new AppProperties());
+        FeedsController controller = controller(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                mock(SolarActivityFeed.class), mock(SatelliteElementsFeed.class), asteroids, comets);
 
         var approaches = controller.asteroids(8);
         var bright = controller.comets();
@@ -304,6 +361,11 @@ class FeedsControllerTest {
         assertEquals("no-store", bright.getHeaders().getCacheControl());
         assertEquals(null, approaches.getBody());
         assertEquals(null, bright.getBody());
+    }
+
+    private static FeedsController controller(SpaceWeatherFeed weather, LaunchesFeed launches, SolarActivityFeed solar,
+                                              SatelliteElementsFeed satellites, AsteroidsFeed asteroids, CometsFeed comets) {
+        return new FeedsController(weather, launches, solar, satellites, asteroids, comets, new AppProperties());
     }
 
     private static LaunchesReport.Launch launch(String id, boolean crewed) {

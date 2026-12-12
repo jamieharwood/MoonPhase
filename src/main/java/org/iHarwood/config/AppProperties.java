@@ -92,8 +92,9 @@ public class AppProperties {
 
     /**
      * In-memory feeds behind {@code /api/space-weather}, {@code /api/aurora/oval}, {@code /api/launches},
-     * {@code /api/satellites/elements}, {@code /api/asteroids}, and {@code /api/comets}.
-     * Turning history off does not turn these off. Durations use Spring's style ({@code 10m}, {@code 6h}).
+     * {@code /api/solar-activity}, {@code /api/satellites/elements}, {@code /api/asteroids}, and
+     * {@code /api/comets}. Turning history off does not turn these off.
+     * Durations use Spring's style ({@code 10m}, {@code 6h}).
      */
     public static class Feeds {
         private boolean enabled = true;
@@ -121,6 +122,36 @@ public class AppProperties {
         /** How long a failed refresh may keep serving the previous launch list. */
         @NotNull
         private Duration launchesStale = Duration.ofHours(6);
+
+        /** How long the GOES X-ray half of {@code /api/solar-activity} stays fresh. */
+        @NotNull
+        private Duration solarXrayTtl = Duration.ofMinutes(10);
+
+        /** How long a failed X-ray refresh may keep serving the previous series. */
+        @NotNull
+        private Duration solarXrayStale = Duration.ofHours(6);
+
+        /** How long the monthly sunspot number stays fresh. */
+        @NotNull
+        private Duration solarSunspotTtl = Duration.ofHours(12);
+
+        /** How long a failed sunspot refresh may keep serving the previous month. */
+        @NotNull
+        private Duration solarSunspotStale = Duration.ofHours(48);
+
+        /** How long a DONKI CME lookup stays fresh. Unused when {@link #nasaApiKey} is blank. */
+        @NotNull
+        private Duration solarCmeTtl = Duration.ofHours(3);
+
+        /** How long a failed DONKI refresh may keep serving the previous CME. */
+        @NotNull
+        private Duration solarCmeStale = Duration.ofHours(24);
+
+        /**
+         * Optional NASA API key for DONKI. Blank skips CME lookups entirely.
+         * Never committed; supplied on the NAS. There is no DEMO_KEY fallback.
+         */
+        private String nasaApiKey = "";
 
         /**
          * How long station elements stay fresh. Two hours matches CelesTrak's request to
@@ -207,6 +238,62 @@ public class AppProperties {
 
         public void setLaunchesStale(Duration launchesStale) {
             this.launchesStale = launchesStale;
+        }
+
+        public Duration getSolarXrayTtl() {
+            return solarXrayTtl;
+        }
+
+        public void setSolarXrayTtl(Duration solarXrayTtl) {
+            this.solarXrayTtl = solarXrayTtl;
+        }
+
+        public Duration getSolarXrayStale() {
+            return solarXrayStale;
+        }
+
+        public void setSolarXrayStale(Duration solarXrayStale) {
+            this.solarXrayStale = solarXrayStale;
+        }
+
+        public Duration getSolarSunspotTtl() {
+            return solarSunspotTtl;
+        }
+
+        public void setSolarSunspotTtl(Duration solarSunspotTtl) {
+            this.solarSunspotTtl = solarSunspotTtl;
+        }
+
+        public Duration getSolarSunspotStale() {
+            return solarSunspotStale;
+        }
+
+        public void setSolarSunspotStale(Duration solarSunspotStale) {
+            this.solarSunspotStale = solarSunspotStale;
+        }
+
+        public Duration getSolarCmeTtl() {
+            return solarCmeTtl;
+        }
+
+        public void setSolarCmeTtl(Duration solarCmeTtl) {
+            this.solarCmeTtl = solarCmeTtl;
+        }
+
+        public Duration getSolarCmeStale() {
+            return solarCmeStale;
+        }
+
+        public void setSolarCmeStale(Duration solarCmeStale) {
+            this.solarCmeStale = solarCmeStale;
+        }
+
+        public String getNasaApiKey() {
+            return nasaApiKey;
+        }
+
+        public void setNasaApiKey(String nasaApiKey) {
+            this.nasaApiKey = nasaApiKey;
         }
 
         public Duration getSatelliteElementsTtl() {
