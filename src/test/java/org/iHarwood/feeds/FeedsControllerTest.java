@@ -31,7 +31,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(report, Instant.parse("2026-05-11T12:30:00Z"), true)));
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SolarActivityFeed.class), new AppProperties());
 
         var response = controller.spaceWeather();
         assertEquals(200, response.getStatusCode().value());
@@ -59,7 +59,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.auroraOval()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(oval, Instant.parse("2026-05-11T12:30:00Z"), false)));
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SolarActivityFeed.class), new AppProperties());
 
         var response = controller.auroraOval();
         assertEquals(200, response.getStatusCode().value());
@@ -77,7 +77,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.empty());
         when(feed.auroraOval()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SolarActivityFeed.class), new AppProperties());
 
         var weather = controller.spaceWeather();
         var oval = controller.auroraOval();
@@ -99,7 +99,7 @@ class FeedsControllerTest {
         LaunchesFeed feed = mock(LaunchesFeed.class);
         when(feed.upcoming()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(page, Instant.parse("2026-12-12T12:00:00Z"), false)));
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, new AppProperties());
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, mock(SolarActivityFeed.class), new AppProperties());
 
         var omitted = controller.launches(null);
         assertEquals(200, omitted.getStatusCode().value());
@@ -134,12 +134,64 @@ class FeedsControllerTest {
     void launchesWithNothingCachedMustNotBeStored() {
         LaunchesFeed feed = mock(LaunchesFeed.class);
         when(feed.upcoming()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, new AppProperties());
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, mock(SolarActivityFeed.class), new AppProperties());
 
         var response = controller.launches(8);
         assertEquals(503, response.getStatusCode().value());
         assertEquals("no-store", response.getHeaders().getCacheControl());
         assertEquals(null, response.getBody());
+    }
+
+    @Test
+    void solarActivityUsesTheSharedEnvelopeAndNamesDonkiOnlyWhenConfigured() throws Exception {
+        SolarActivityReport.Report noaa = new SolarActivityReport.Report(
+                new SolarActivityReport.Xray("M1.8", "M", 1.8e-5, "M5.2", "M", 5.2e-5,
+                        "2026-12-12T11:00:00Z",
+                        List.of(new SolarActivityReport.XrayPoint("2026-12-12T11:00:00Z", 5.2e-5))),
+                new SolarActivityReport.Sunspots(120.4, "monthly", "2026-10"),
+                null,
+                false);
+        SolarActivityFeed feed = mock(SolarActivityFeed.class);
+        when(feed.activity()).thenReturn(Optional.of(
+                new FeedCache.Snapshot<>(noaa, Instant.parse("2026-12-12T12:00:00Z"), false)));
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                feed, new AppProperties());
+
+        var response = controller.solarActivity();
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("public, max-age=300", response.getHeaders().getCacheControl());
+        assertEquals(List.of("data", "fetchedAt", "stale", "attribution"), List.copyOf(response.getBody().keySet()));
+        assertEquals(false, response.getBody().get("stale"));
+        assertEquals("2026-12-12T12:00:00Z", response.getBody().get("fetchedAt"));
+        assertEquals(FeedsController.SOLAR_ATTRIBUTION, response.getBody().get("attribution"));
+        assertEquals("/api/solar-activity",
+                FeedsController.class.getMethod("solarActivity").getAnnotation(GetMapping.class).value()[0]);
+        assertEquals(300, FeedsController.halfTtlSeconds(new AppProperties().getFeeds().getSolarXrayTtl()));
+        String json = JSON.writeValueAsString(response.getBody());
+        assertTrue(json.contains("\"currentClass\":\"M1.8\""), json);
+        assertTrue(json.contains("\"cadence\":\"monthly\""), json);
+        assertTrue(json.contains("Solar data by NOAA SWPC"), json);
+        assertTrue(!json.contains("NASA DONKI"), json);
+        assertTrue(!json.contains("DEMO_KEY"), json);
+
+        SolarActivityReport.Report withDonki = new SolarActivityReport.Report(
+                noaa.xray(), noaa.sunspots(),
+                new SolarActivityReport.Cme("CME-EARTH", "2026-12-13T12:00:00Z"),
+                true);
+        when(feed.activity()).thenReturn(Optional.of(
+                new FeedCache.Snapshot<>(withDonki, Instant.parse("2026-12-12T12:00:00Z"), true)));
+        var donki = controller.solarActivity();
+        assertEquals(FeedsController.SOLAR_ATTRIBUTION_DONKI, donki.getBody().get("attribution"));
+        assertEquals(true, donki.getBody().get("stale"));
+        String donkiJson = JSON.writeValueAsString(donki.getBody());
+        assertTrue(donkiJson.contains("Solar data by NOAA SWPC & NASA DONKI"), donkiJson);
+        assertTrue(donkiJson.contains("2026-12-13T12:00:00Z"), donkiJson);
+
+        when(feed.activity()).thenReturn(Optional.empty());
+        var empty = controller.solarActivity();
+        assertEquals(503, empty.getStatusCode().value());
+        assertEquals("no-store", empty.getHeaders().getCacheControl());
+        assertEquals(null, empty.getBody());
     }
 
     private static LaunchesReport.Launch launch(String id, boolean crewed) {

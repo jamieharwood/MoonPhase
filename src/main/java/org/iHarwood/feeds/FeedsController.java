@@ -16,9 +16,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Read-only JSON for the dashboard's space-weather strip and upcoming launches. The envelope
- * is the same for every feed: {@code data}, {@code fetchedAt}, {@code stale}, {@code attribution}.
- * These routes are not part of the snapshot, history, or MCP APIs.
+ * Read-only JSON for the dashboard's space-weather strip, solar activity card, and upcoming
+ * launches. The envelope is the same for every feed: {@code data}, {@code fetchedAt},
+ * {@code stale}, {@code attribution}. These routes are not part of the snapshot, history, or MCP APIs.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -27,6 +27,8 @@ public class FeedsController {
 
     static final String ATTRIBUTION = "Space weather data by NOAA SWPC";
     static final String LAUNCH_ATTRIBUTION = "Launch data by The Space Devs";
+    static final String SOLAR_ATTRIBUTION = "Solar data by NOAA SWPC";
+    static final String SOLAR_ATTRIBUTION_DONKI = "Solar data by NOAA SWPC & NASA DONKI";
 
     /** {@code GET /api/launches} when {@code limit} is omitted. */
     static final int LAUNCH_LIMIT_DEFAULT = 8;
@@ -35,11 +37,14 @@ public class FeedsController {
 
     private final SpaceWeatherFeed feed;
     private final LaunchesFeed launches;
+    private final SolarActivityFeed solar;
     private final AppProperties.Feeds feeds;
 
-    public FeedsController(SpaceWeatherFeed feed, LaunchesFeed launches, AppProperties properties) {
+    public FeedsController(SpaceWeatherFeed feed, LaunchesFeed launches, SolarActivityFeed solar,
+                           AppProperties properties) {
         this.feed = feed;
         this.launches = launches;
+        this.solar = solar;
         this.feeds = properties.getFeeds();
     }
 
@@ -51,6 +56,21 @@ public class FeedsController {
     @GetMapping(value = "/api/aurora/oval", produces = "application/json")
     public ResponseEntity<Map<String, Object>> auroraOval() {
         return envelope(feed.auroraOval(), feeds.getAuroraOvalTtl(), ATTRIBUTION);
+    }
+
+    /**
+     * GOES X-ray, the monthly sunspot number, and a future Earth-directed CME when DONKI is
+     * configured. The browser cache is half the 10-minute X-ray TTL ({@code max-age=300}).
+     * Attribution names DONKI only when a NASA API key is configured.
+     */
+    @GetMapping(value = "/api/solar-activity", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> solarActivity() {
+        Optional<FeedCache.Snapshot<SolarActivityReport.Report>> snapshot = solar.activity();
+        if (snapshot.isEmpty()) {
+            return ResponseEntity.status(503).cacheControl(CacheControl.noStore()).build();
+        }
+        String attribution = snapshot.get().value().donkiConfigured() ? SOLAR_ATTRIBUTION_DONKI : SOLAR_ATTRIBUTION;
+        return envelope(snapshot, feeds.getSolarXrayTtl(), attribution);
     }
 
     /**

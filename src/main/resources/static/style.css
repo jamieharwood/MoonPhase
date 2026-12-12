@@ -1774,12 +1774,31 @@ html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
 
 .night-row { padding-top: 2px; }
 
-/* ===== Aurora and space weather ===== */
-.data-table td.swx-cell {
-  white-space: normal;
-  padding-top: 0.75rem;
-  color: var(--text-primary);
+/* ===== Aurora strip and solar activity, one row ===== */
+.space-weather-band {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 42rem);
+  min-width: 0;
 }
+
+.swx-card,
+.sol-card {
+  min-width: 0;
+}
+
+@media (min-width: 701px) {
+  .space-weather-band:has(#solar-activity:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .space-weather-band { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ===== Aurora and space weather ===== */
 
 .swx-head,
 .swx-kp,
@@ -1913,6 +1932,118 @@ html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
 @media (max-width: 480px) {
   .swx-bars { gap: 1px; height: 44px; }
   .swx-wind { gap: 0.25rem 0.7rem; }
+}
+
+/* ===== Solar activity ===== */
+.sol-head,
+.sol-classes {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sol-head { margin-bottom: 0.45rem; }
+
+.sol-updated,
+.sol-peak,
+.sol-sunspots,
+.sol-attr,
+.sol-kicker {
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+}
+
+.sol-updated {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sol-now {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.sol-kicker {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sol-badge {
+  color: var(--text-primary);
+  font-size: 1.55rem;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.sol-badge[data-scale="A"] { color: var(--text-secondary); }
+.sol-badge[data-scale="B"] { color: var(--text-primary); }
+.sol-badge[data-scale="C"] { color: var(--text-glow); }
+.sol-badge[data-scale="M"] { color: var(--accent-amber); }
+.sol-badge[data-scale="X"] { color: var(--accent-red); }
+
+.sol-spark {
+  display: block;
+  width: 100%;
+  height: 76px;
+  margin-top: 0.45rem;
+}
+
+.sol-grid { stroke: var(--border); stroke-width: 1; }
+
+.sol-grid-label {
+  fill: var(--text-secondary);
+  font-size: 8px;
+  font-family: var(--font-mono);
+}
+
+.sol-line {
+  fill: none;
+  stroke: var(--chart-line);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.sol-sunspots,
+.sol-attr { margin: 0.45rem 0 0; }
+
+.sol-sunspots { color: var(--text-primary); font-size: 0.8rem; }
+
+.sol-cme {
+  margin: 0.55rem 0 0;
+  padding: 0.28rem 0.65rem;
+  border: 1px solid var(--accent-amber);
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.sol-cme-kicker {
+  display: block;
+  color: var(--accent-amber);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sol-card,
+  .sol-spark,
+  .sol-badge,
+  .sol-line,
+  .sol-cme { transition: none; animation: none; }
+}
+
+@media (max-width: 480px) {
+  .sol-badge { font-size: 1.35rem; }
+  .sol-spark { height: 64px; }
+  .sol-cme { padding: 0.22rem 0.5rem; }
 }
 
 /* ===== Tonight: planets and the Moon, on this device ===== */
