@@ -28,7 +28,7 @@
   var SATELLITE_JS = 'https://github.com/shashwatak/satellite-js';
   var NATURAL_EARTH = 'https://www.naturalearthdata.com/';
   var HORIZONS = 'https://ssd.jpl.nasa.gov/horizons/';
-  var IMO = 'https://www.imo.net/resources/calendar/';
+  var IMO = 'https://www.imo.net/resources/';
   var NASA_ECLIPSE = 'https://eclipse.gsfc.nasa.gov/eclipse.html';
   var OPEN_METEO = 'https://open-meteo.com/';
   var CNEOS = 'https://ssd-api.jpl.nasa.gov/doc/cad.html';
