@@ -322,12 +322,24 @@
     }
   }
 
+  /**
+   * Tells alerts.js about tonight's shower once the cloud check (if any) has
+   * finished. {@code cloud} is go / maybe / nogo, or null when unknown.
+   */
+  function announce(shower, cloud) {
+    if (typeof document === 'undefined' || typeof CustomEvent !== 'function') return;
+    document.dispatchEvent(new CustomEvent('orbitly:meteor-outlook', {
+      detail: { shower: shower || null, name: shower ? showerName(shower) : '', cloud: cloud || null }
+    }));
+  }
+
   function paint(shower, loc) {
     var panel = el('meteor-panel');
     if (!panel) return;
     if (!shower) {
       panel.hidden = true;
       panel.removeAttribute('data-zhr');
+      announce(null, null);
       return;
     }
     panel.hidden = false;
@@ -364,6 +376,7 @@
       setText(noloc, tr('meteor_noloc'), false);
       paintCloud(null);
       cloudGen++;
+      announce(shower, null);
       return;
     }
     setText(noloc, '', true);
@@ -379,32 +392,37 @@
     paintCloud(null);
     if (!cloudEligible(shower) || !track || track.noNight || !track.start || !track.end) {
       cloudGen++;
+      announce(shower, null);
       return;
     }
-    loadCloud(++cloudGen, loc, shower.date, track.start.getTime(), track.end.getTime());
+    loadCloud(++cloudGen, loc, shower, track.start.getTime(), track.end.getTime());
   }
 
-  function applyCloud(gen, hourly, startMs, endMs) {
+  function applyCloud(gen, hourly, startMs, endMs, shower) {
     if (gen !== cloudGen) return;
     var average = hourly && hourly.time && hourly.cloud_cover
       ? nightCloudAverage(hourly.time, hourly.cloud_cover, startMs, endMs)
       : null;
-    paintCloud(cloudVerdict(average));
+    var verdict = cloudVerdict(average);
+    paintCloud(verdict);
+    announce(shower, verdict);
   }
 
-  function loadCloud(gen, loc, peakDate, startMs, endMs) {
+  function loadCloud(gen, loc, shower, startMs, endMs) {
+    var peakDate = shower.date;
     var key = meteoKey(loc.lat, loc.lon, peakDate);
     var storage = null;
     try { storage = root.sessionStorage; } catch (e) { storage = null; }
     var cached = readCloudCache(storage, key, Date.now());
     if (cached && cached.hourly) {
-      applyCloud(gen, cached.hourly, startMs, endMs);
+      applyCloud(gen, cached.hourly, startMs, endMs, shower);
       return;
     }
     var la = tenth(loc.lat);
     var lo = tenth(loc.lon);
     if (la == null || lo == null || typeof fetch !== 'function') {
       paintCloud(null);
+      announce(shower, null);
       return;
     }
     var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + la
@@ -417,12 +435,15 @@
       if (gen !== cloudGen) return;
       if (!data || !data.hourly) {
         paintCloud(null);
+        announce(shower, null);
         return;
       }
       writeCloudCache(storage, key, data, Date.now());
-      applyCloud(gen, data.hourly, startMs, endMs);
+      applyCloud(gen, data.hourly, startMs, endMs, shower);
     }).catch(function () {
-      if (gen === cloudGen) paintCloud(null);
+      if (gen !== cloudGen) return;
+      paintCloud(null);
+      announce(shower, null);
     });
   }
 

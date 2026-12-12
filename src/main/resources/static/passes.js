@@ -521,6 +521,7 @@
       state.arcs = {};
       state.computing = false;
       paint();
+      announce([]);
       return;
     }
     var records = state.records.filter(function (record) { return record.satrec; });
@@ -539,6 +540,7 @@
       state.arcs = arcs;
       state.computing = false;
       paint();
+      announce(found);
     }
 
     function nextCraft() {
@@ -651,6 +653,12 @@
         onError: onError
       });
     }
+  }
+
+  /** Tells alerts.js which passes are ahead for the saved location. */
+  function announce(passes) {
+    if (typeof document === 'undefined' || typeof CustomEvent !== 'function') return;
+    document.dispatchEvent(new CustomEvent('orbitly:passes', { detail: { passes: passes.slice() } }));
   }
 
   var api = {
