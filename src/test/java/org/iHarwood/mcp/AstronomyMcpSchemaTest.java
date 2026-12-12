@@ -25,7 +25,9 @@ class AstronomyMcpSchemaTest {
                 spec("get_astronomical_data_for_date"),
                 spec("get_sky_events"),
                 spec("get_metric_history"),
-                spec("get_current_astronomical_data"));
+                spec("get_current_astronomical_data"),
+                spec("get_meteor_showers"),
+                spec("get_tides"));
 
         @SuppressWarnings("unchecked")
         List<SyncToolSpecification> published = (List<SyncToolSpecification>)
@@ -60,6 +62,20 @@ class AstronomyMcpSchemaTest {
         Map<String, Object> current = schema(published, "get_current_astronomical_data");
         assertEquals("object", current.get("type"));
         assertTrue(required(published, "get_current_astronomical_data").isEmpty());
+
+        Map<String, Object> showerDate = property(published, "get_meteor_showers", "date");
+        assertEquals(McpInputSchemas.ISO_DATE_PATTERN, showerDate.get("pattern"));
+        assertTrue(required(published, "get_meteor_showers").isEmpty());
+
+        Map<String, Object> tideDate = property(published, "get_tides", "date");
+        assertEquals("date", tideDate.get("format"));
+        Map<String, Object> latitude = property(published, "get_tides", "latitude");
+        assertEquals(-90, number(latitude.get("minimum")));
+        assertEquals(90, number(latitude.get("maximum")));
+        Map<String, Object> longitude = property(published, "get_tides", "longitude");
+        assertEquals(-180, number(longitude.get("minimum")));
+        assertEquals(180, number(longitude.get("maximum")));
+        assertTrue(required(published, "get_tides").isEmpty());
 
         for (int i = 0; i < raw.size(); i++) {
             assertSame(raw.get(i).callHandler(), published.get(i).callHandler());

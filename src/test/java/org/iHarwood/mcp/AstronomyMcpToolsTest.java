@@ -82,6 +82,74 @@ class AstronomyMcpToolsTest {
     }
 
     @Test
+    void meteorShowers_listsTheCalendarWithoutDrawingData() {
+        Map<String, Object> result = tools(false).getMeteorShowers("2026-08-12");
+        assertEquals("2026-08-12", result.get("asOf"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> showers = (List<Map<String, Object>>) result.get("showers");
+        assertFalse(showers.isEmpty());
+        Map<String, Object> perseids = showers.stream()
+                .filter(s -> "perseids".equals(s.get("id"))).findFirst().orElseThrow();
+        assertEquals("peaking", perseids.get("status"));
+        assertTrue(perseids.containsKey("zhr"));
+        assertTrue(perseids.containsKey("moonRating"));
+        assertFalse(perseids.containsKey("guideStars"));
+        assertNotNull(result.get("attribution"));
+        verifyNoInteractions(main, dataService);
+    }
+
+    @Test
+    void meteorShowers_defaultsToTodayAndRejectsBadDates() {
+        Map<String, Object> result = tools(false).getMeteorShowers(null);
+        assertEquals(java.time.LocalDate.now(ZoneOffset.UTC).toString(), result.get("asOf"));
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getMeteorShowers("2026-13-01"));
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getMeteorShowers("1899-12-31"));
+    }
+
+    @Test
+    void tides_reportsTheMonthAndNextSpringAndNeap() {
+        Map<String, Object> result = tools(false).getTides("2026-12-12", null, null);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> current = (Map<String, Object>) result.get("current");
+        assertTrue(((String) current.get("time")).startsWith("2026-12-12T12:00"));
+        double index = ((Number) current.get("tidalIndex")).doubleValue();
+        assertTrue(index > 0.3 && index < 2.0, "index " + index);
+        assertTrue(List.of("spring", "neap", "moderate").contains(current.get("regime")));
+        assertTrue(((String) result.get("nextSpring")).compareTo("2026-12-12T12:00") > 0);
+        assertTrue(((String) result.get("nextNeap")).compareTo("2026-12-12T12:00") > 0);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> month = (List<Map<String, Object>>) result.get("month");
+        assertTrue(month.size() >= 28 && month.size() <= AstronomyMcpTools.TIDE_CURVE_POINTS, "size " + month.size());
+        assertFalse(result.containsKey("place"));
+        assertEquals(AstronomyMcpTools.TIDE_NOTE, result.get("note"));
+        verifyNoInteractions(main, dataService);
+    }
+
+    @Test
+    void tides_withAPlaceGivesHighAndLowWaters() {
+        Map<String, Object> result = tools(false).getTides("2026-12-12", 51.48, 0.0);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> place = (Map<String, Object>) result.get("place");
+        assertNotNull(place);
+        assertTrue(List.of("high", "low", "rising", "falling").contains(place.get("state")));
+        assertTrue(((String) place.get("nextHigh")).compareTo("2026-12-12T12:00") > 0);
+        assertTrue(((String) place.get("nextLow")).compareTo("2026-12-12T12:00") > 0);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> day = (List<Map<String, Object>>) place.get("utcDay");
+        assertTrue(day.size() >= 3 && day.size() <= 5, "tides in a day: " + day.size());
+        assertTrue(day.stream().allMatch(t -> ((String) t.get("time")).startsWith("2026-12-12")));
+    }
+
+    @Test
+    void tides_rejectsHalfAPlaceAndOutOfRangeValues() {
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getTides(null, 51.0, null));
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getTides(null, null, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getTides(null, 91.0, 0.0));
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getTides(null, 0.0, 181.0));
+        assertThrows(IllegalArgumentException.class, () -> tools(false).getTides("2101-01-01", null, null));
+    }
+
+    @Test
     void dataForDate_computesAtNoonUtc() {
         when(main.calculateSnapshotForDate(any())).thenReturn(sampleSnapshot());
         tools(false).getAstronomicalDataForDate(" 2027-03-20 ");
