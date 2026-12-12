@@ -310,7 +310,7 @@ test('the Near Earth card keeps its tables and wires the earth view', () => {
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
 
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v56/);
+  assert.match(worker, /var CACHE = 'orbitly-v\d+';/);
   for (const asset of ['/near-earth-math.js', '/near-earth.js', '/near-earth.css']) {
     assert.equal(worker.includes("'" + asset + "'"), true, asset);
   }

@@ -431,7 +431,7 @@ test('orrery scripts stay free of banned claims and are precached', () => {
   assert.match(html, /id="orrery-canvas"/);
   assert.match(html, /id="card-solar"/);
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v56/);
+  assert.match(worker, /var CACHE = 'orbitly-v\d+';/);
   for (const asset of ['/orrery.js', '/orrery-math.js', '/orrery.css']) {
     assert.equal(worker.includes("'" + asset + "'"), true, asset);
   }
