@@ -40,6 +40,8 @@ function loadOrrery() {
 
 const Tides = loadTides();
 const Orrery = loadOrrery();
+const TonightSky = require('../../main/resources/static/tonight-sky.js');
+const SkyDome = require('../../main/resources/static/sky-dome.js');
 
 function parseColor(color) {
   let match = String(color).match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
@@ -178,14 +180,46 @@ test('tides keep the blue Earth by day and a two-tone grey diagram at night', ()
   assert.equal(Tides.scenePalette(false).ocean0, '#2f7dff');
 });
 
+test('tonight and the sky dome keep their day colours and switch to grey at night', () => {
+  assert.equal(TonightSky.palette(false).sky[0], '#07111f');
+  assert.equal(TonightSky.palette(false).moon, '#f3e7b2');
+  assert.equal(SkyDome.palette(false).iss, '#7fd0ff');
+  assert.equal(SkyDome.palette(false).tiangong, '#ffc14d');
+  assert.equal(SkyDome.palette(false).moon, '#f3e7b0');
+
+  walkStrings(TonightSky.palette(true), 'tonight', (color, path) => {
+    if (typeof color === 'string' && (color.startsWith('#') || color.startsWith('rgb'))) {
+      assertNightSafe(color, path);
+    }
+  });
+  walkStrings(SkyDome.palette(true), 'dome', (color, path) => {
+    if (typeof color === 'string' && (color.startsWith('#') || color.startsWith('rgb'))) {
+      assertNightSafe(color, path);
+    }
+  });
+  const levels = new Set(['iss', 'tiangong', 'hubble', 'moon', 'planet', 'radiant'].map((id) => {
+    const color = SkyDome.palette(true)[id];
+    assertNightSafe(color, id);
+    return color;
+  }));
+  assert.ok(levels.size >= 6, 'dome targets need distinct night greys');
+  assert.equal(TonightSky.palette(false).sky[0], '#07111f');
+  assert.equal(SkyDome.palette(false).iss, '#7fd0ff');
+});
+
 test('night mode is a live attribute change, and the new views listen for it', () => {
   const app = read('app.js');
   assert.match(app, /new CustomEvent\('orbitly:night'/);
-  ['meteor-showers.js', 'orrery.js', 'tides.js'].forEach((name) => {
+  ['meteor-showers.js', 'orrery.js', 'tides.js', 'tonight-sky.js', 'sky-dome.js'].forEach((name) => {
     assert.match(read(name), /addEventListener\('orbitly:night'/);
   });
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v47/);
+  assert.match(worker, /orbitly-v48/);
+  assert.match(worker, /\/tonight-sky\.js/);
+  assert.match(worker, /\/sky-dome\.js/);
+  assert.match(worker, /\/sky-views\.css/);
+  assert.match(read('sky-views.css'), /html\[data-night="on"\] \.tonight-canvas/);
+  assert.match(read('sky-views.css'), /html\[data-night="on"\] \.dome-progress-fill \{ background: #d8d8d8; \}/);
   assert.match(read('meteor-showers.css'), /html\[data-night="on"\] \.radiant-compass-needle[\s\S]*filter:\s*none/);
   assert.match(read('tour.css'), /html\[data-night="on"\] \.tour-progress-fill \{ background: #d8d8d8; \}/);
   assert.match(read('tides.css'), /html\[data-night="on"\] \{\s*--tide-solar: #8f8f8f;/);

@@ -262,7 +262,67 @@
 
     li.appendChild(span('tonight-name', tr(PLANET_KEY[body])));
     li.appendChild(meta);
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    li.setAttribute('aria-pressed', 'false');
+    li.addEventListener('click', function () { focusBody(body); });
+    li.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      focusBody(body);
+    });
     return li;
+  }
+
+  function focusBody(body) {
+    if (rootTonight() && typeof rootTonight().focus === 'function') rootTonight().focus(body);
+  }
+
+  function rootTonight() {
+    return window.OrbitlyTonightSky;
+  }
+
+  function trackBody(body, kind, ctx) {
+    var facts = kind === 'moon' ? moonFacts(ctx) : planetFacts(body, ctx);
+    var points = [];
+    if (ctx.samples && ctx.observer) {
+      for (var i = 0; i < ctx.samples.length; i += 3) {
+        points.push(samplePoint(body, kind, ctx.samples[i].when, ctx.observer));
+      }
+      var last = ctx.samples[ctx.samples.length - 1];
+      if (!points.length || points[points.length - 1].t !== last.when.getTime()) {
+        points.push(samplePoint(body, kind, last.when, ctx.observer));
+      }
+    }
+    return {
+      id: body,
+      kind: kind,
+      label: tr(kind === 'moon' ? 'tonight_moon' : PLANET_KEY[body]),
+      mag: facts.mag,
+      points: points
+    };
+  }
+
+  function samplePoint(body, kind, when, observer) {
+    var point = { t: when.getTime(), alt: altitude(body, when, observer) };
+    if (kind === 'moon') {
+      point.illum = Astronomy.Illumination('Moon', when).phase_fraction * 100;
+      point.phase = Astronomy.MoonPhase(when);
+    }
+    return point;
+  }
+
+  function buildBriefing(ctx) {
+    if (!ctx.samples || !ctx.samples.length || !window.OrbitlyTonightSky) return null;
+    var tracks = [];
+    MAIN.concat(EXTRA).forEach(function (body) { tracks.push(trackBody(body, 'planet', ctx)); });
+    tracks.push(trackBody('Moon', 'moon', ctx));
+    return {
+      start: ctx.samples[0].when.getTime(),
+      end: ctx.samples[ctx.samples.length - 1].when.getTime(),
+      sun: ctx.samples.map(function (sample) { return { t: sample.when.getTime(), sun: sample.sun }; }),
+      tracks: tracks
+    };
   }
 
   function fillList(list, bodies, ctx) {
@@ -292,7 +352,17 @@
     clear(box);
     var row = document.createElement('div');
     row.className = 'tonight-row tonight-moon-row';
+    row.setAttribute('data-body', 'Moon');
     row.setAttribute('data-phase', facts.phaseKey);
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-pressed', 'false');
+    row.addEventListener('click', function () { focusBody('Moon'); });
+    row.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      focusBody('Moon');
+    });
     var meta = span('tonight-meta');
     meta.appendChild(span('tonight-phase', tr('tonight_phase', tr(facts.phaseKey), facts.illumination)));
     row.appendChild(span('tonight-name', tr('tonight_moon')));
@@ -326,6 +396,9 @@
     fillList(document.getElementById('tonight-planets'), MAIN, ctx);
     fillList(document.getElementById('tonight-extra'), EXTRA, ctx);
     paintMoon(ctx);
+    if (window.OrbitlyTonightSky && typeof OrbitlyTonightSky.setScene === 'function') {
+      OrbitlyTonightSky.setScene(buildBriefing(ctx));
+    }
     var prompt = document.getElementById('tonight-prompt');
     if (prompt) prompt.hidden = !!loc;
     var note = document.getElementById('tonight-tz');
@@ -388,6 +461,10 @@
     var locBtn = document.getElementById('tonight-location');
     if (locBtn) locBtn.addEventListener('click', openLocationSettings);
     window.addEventListener('orbitly:location-changed', function () { render(); });
+    document.addEventListener('orbitly:tonight-focus', function (event) {
+      var id = event.detail && event.detail.id;
+      if (EXTRA.indexOf(id) >= 0) setMore(true);
+    });
     // app.js dispatches this on document, and the event does not bubble.
     document.addEventListener('orbitly:translated', function () { render(); });
     document.addEventListener('visibilitychange', onVisible);

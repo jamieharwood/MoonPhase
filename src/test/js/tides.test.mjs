@@ -135,7 +135,7 @@ test('the card, sources and cache are wired', () => {
   assert.equal(html.includes('tides_note'), false);
   assert.match(html, /tides\.js\?v=/);
   assert.match(html, /tides\.css\?v=/);
-  assert.match(worker, /orbitly-v47/);
+  assert.match(worker, /orbitly-v48/);
   const location = fs.readFileSync(new URL('location.js', root), 'utf8');
   assert.match(location, /parsed\.name/);
   assert.equal(worker.includes("'/tides.js'"), true);

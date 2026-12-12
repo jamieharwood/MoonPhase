@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="tides.css?v=4">
   <link rel="stylesheet" href="orrery.css?v=2">
   <link rel="stylesheet" href="meteor-showers.css?v=4">
+  <link rel="stylesheet" href="sky-views.css?v=1">
   <link rel="stylesheet" href="tour.css?v=3">
 </head>
 <body>
@@ -319,6 +320,19 @@
     <section class="card" id="card-tonight" aria-labelledby="tonight-title">
       <h2 id="tonight-title" data-i18n="card_tonight">&#127769; Tonight</h2>
       <p class="tonight-hint" data-i18n="tonight_hint">Planets and the Moon for the night ahead, calculated on this device.</p>
+      <div class="tonight-sky" id="tonight-sky">
+        <canvas id="tonight-canvas" class="tonight-canvas" tabindex="0" data-i18n-aria="tonight_sky_label" aria-label="Altitude through the night, calculated on this device. The marker is the current time."></canvas>
+        <div class="tonight-readout" id="tonight-readout">
+          <div class="tonight-readout-head">
+            <span class="tonight-clock" id="tonight-clock">—</span>
+            <span class="tonight-phase-chip" id="tonight-phase-chip" data-phase=""></span>
+            <span class="tonight-count" id="tonight-count"></span>
+            <span class="tonight-kp" id="tonight-kp" hidden></span>
+            <button type="button" class="tonight-now" id="tonight-now" data-i18n="tonight_now" aria-pressed="true">Now</button>
+          </div>
+          <div class="tonight-chips" id="tonight-chips"></div>
+        </div>
+      </div>
       <ul class="tonight-list" id="tonight-planets"></ul>
       <button type="button" class="tonight-more" id="tonight-more" aria-expanded="false" aria-controls="tonight-extra">
         <span data-i18n="tonight_more">More</span>
@@ -498,6 +512,21 @@
       <p class="passes-calculated" data-i18n="passes_calculated">Positions are calculated from the latest orbital elements.</p>
       <div class="passes-body">
         <div class="passes-map-col">
+          <div class="dome" id="sky-dome">
+            <div class="dome-frame">
+              <canvas id="dome-canvas" class="dome-canvas" tabindex="0" data-i18n-aria="dome_canvas" aria-label="Sky dome centred on the zenith. Rings mark 30°, 60° and the horizon."></canvas>
+            </div>
+            <div class="dome-readout" id="dome-readout">
+              <div class="dome-readout-head">
+                <span class="dome-readout-name" id="dome-name">—</span>
+                <span class="dome-readout-count" id="dome-count"></span>
+              </div>
+              <p class="dome-readout-meta" id="dome-meta"></p>
+              <div class="dome-progress" id="dome-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="0% of this pass">
+                <span class="dome-progress-fill" id="dome-progress-fill"></span>
+              </div>
+            </div>
+          </div>
           <div class="sky-map-wrap">
             <svg id="sky-map" class="sky-map" viewBox="0 0 360 180" role="img" data-i18n-aria="passes_map_label" aria-label="Ground tracks of ISS, Tiangong and Hubble, calculated from the latest orbital elements."></svg>
           </div>
@@ -739,14 +768,16 @@
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="orrery-math.js?v=2"></script>
   <script src="orrery.js?v=3"></script>
-  <script src="tonight.js?v=1"></script>
+  <script src="tonight-sky.js?v=1"></script>
+  <script src="tonight.js?v=2"></script>
   <script src="meteors.js?v=2"></script>
   <script src="feeds.js?v=3"></script>
   <script src="meteor-showers.js?v=4"></script>
   <script src="solar-activity.js?v=2"></script>
   <script src="vendor/satellite.min.js?v=6.0.1"></script>
   <script src="sky-map.js?v=1"></script>
-  <script src="passes.js?v=1"></script>
+  <script src="sky-dome.js?v=1"></script>
+  <script src="passes.js?v=2"></script>
   <script src="launches.js?v=1"></script>
   <script src="small-bodies.js?v=1"></script>
   <script src="tides.js?v=4"></script>

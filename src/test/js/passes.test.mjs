@@ -95,6 +95,28 @@ test('ground-track segments stop at the antimeridian', () => {
   assert.deepEqual(Sky.project(0, 0), { x: 180, y: 90 });
 });
 
+test('the next overhead arc is the pass still ahead, thinned from the samples', () => {
+  const samples = [
+    { t: 0, el: -2, az: 10 },
+    { t: 1000, el: 5, az: 20 },
+    { t: 2000, el: 40, az: 90 },
+    { t: 3000, el: -1, az: 180 },
+    { t: 4000, el: 12, az: 200 },
+    { t: 5000, el: -4, az: 220 }
+  ];
+  const now = Passes.nextArc(samples, 1500);
+  assert.equal(now.start, 1000);
+  assert.equal(now.end, 2000);
+  assert.equal(now.maxEl, 40);
+  assert.ok(now.points.length >= 2);
+  assert.ok(now.points.every((point) => point.el >= 0));
+  const later = Passes.nextArc(samples, 3500);
+  assert.equal(later.start, 4000);
+  assert.equal(later.end, 4000);
+  assert.equal(Passes.nextArc(samples, 6000), null);
+  assert.equal(Passes.nextArc([], 0), null);
+});
+
 test('the Earth-shadow test marks the night side and leaves the day side sunlit', () => {
   assert.equal(Passes.sunlit({ x: 7000, y: 0, z: 0 }, SUN), true);
   assert.equal(Passes.inEarthShadow({ x: -7000, y: 0, z: 0 }, SUN), true);
@@ -122,6 +144,8 @@ test('an ISS element set predicts a pass over Whitstable', () => {
   assert.ok(Passes.COMPASS_KEYS.includes(best.riseKey), best.riseKey);
   assert.ok(Passes.COMPASS_KEYS.includes(best.setKey), best.setKey);
   assert.equal(typeof best.visible, 'boolean');
+  assert.ok(best.end instanceof Date);
+  assert.ok(best.end.getTime() >= best.start.getTime());
   assert.equal(Object.hasOwn(best, 'sunAlt'), false);
   assert.equal(JSON.stringify(best).toLowerCase().includes('sunrise'), false);
   assert.equal(JSON.stringify(best).toLowerCase().includes('sunset'), false);
@@ -156,7 +180,7 @@ test('every language has the pass strings and the scripts add no English of thei
   }
 
   const worker = fs.readFileSync(new URL('../../main/resources/static/service-worker.js', import.meta.url), 'utf8');
-  assert.match(worker, /orbitly-v47/);
+  assert.match(worker, /orbitly-v48/);
   for (const asset of ['/passes.js', '/sky-map.js', '/vendor/satellite.min.js', '/vendor/world-110m.json']) {
     assert.equal(worker.includes("'" + asset + "'"), true, asset);
   }

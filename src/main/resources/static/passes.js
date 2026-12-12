@@ -33,6 +33,7 @@
     body: null,
     records: [],
     passes: [],
+    arcs: {},
     computing: false,
     generation: 0
   };
@@ -162,6 +163,7 @@
     var el = satelliteLib.radiansToDegrees(look.elevation);
     var az = satelliteLib.radiansToDegrees(look.azimuth);
     if (!isFinite(el) || !isFinite(az)) return null;
+    var rangeKm = look && isFinite(look.rangeSat) ? look.rangeSat : null;
     var lit = false;
     try {
       lit = sunlit(where.position, sunEciKm(date, satelliteLib));
@@ -169,7 +171,7 @@
       lit = false;
     }
     var alt = astronomyLib ? sunAltitude(date, observer.lat, observer.lon, astronomyLib) : null;
-    return { t: timeMs, el: el, az: ((az % 360) + 360) % 360, sunlit: lit, sunAlt: alt };
+    return { t: timeMs, el: el, az: ((az % 360) + 360) % 360, sunlit: lit, sunAlt: alt, rangeKm: rangeKm };
   }
 
   function lerpAngle(a, b, t) {
@@ -235,11 +237,54 @@
     passes.push({
       key: craftKey,
       start: new Date(pass.start),
+      end: new Date(pass.end),
       maxEl: pass.maxEl,
       riseKey: compassKey(pass.riseAz),
       setKey: compassKey(pass.setAz),
       visible: !!pass.visible
     });
+  }
+
+  /**
+   * The overhead arc in progress, or the next one, thinned to about two dozen
+   * points. Samples below the horizon are not part of the arc.
+   */
+  function nextArc(samples, nowMs) {
+    if (!samples || !samples.length) return null;
+    var now = isFinite(nowMs) ? nowMs : 0;
+    var runs = [];
+    var run = null;
+    for (var i = 0; i < samples.length; i++) {
+      var sample = samples[i];
+      if (sample && sample.el >= 0) {
+        if (!run) run = [];
+        run.push(sample);
+      } else if (run) {
+        runs.push(run);
+        run = null;
+      }
+    }
+    if (run) runs.push(run);
+    var chosen = null;
+    for (var r = 0; r < runs.length; r++) {
+      if (runs[r][runs[r].length - 1].t >= now) {
+        chosen = runs[r];
+        break;
+      }
+    }
+    if (!chosen) return null;
+    var points = [];
+    var step = Math.max(1, Math.round(chosen.length / 24));
+    for (var j = 0; j < chosen.length; j += step) {
+      points.push({ t: chosen[j].t, az: chosen[j].az, el: chosen[j].el });
+    }
+    var tail = chosen[chosen.length - 1];
+    if (points[points.length - 1].t !== tail.t) {
+      points.push({ t: tail.t, az: tail.az, el: tail.el });
+    }
+    var maxEl = chosen[0].el;
+    for (var k = 0; k < chosen.length; k++) if (chosen[k].el > maxEl) maxEl = chosen[k].el;
+    return { start: chosen[0].t, end: tail.t, maxEl: maxEl, points: points };
   }
 
   /**
@@ -373,8 +418,13 @@
     list.textContent = '';
     var upcoming = state.passes.slice().sort(function (a, b) { return a.start - b.start; });
     upcoming.forEach(function (pass) {
-      var row = document.createElement('li');
+      var item = document.createElement('li');
+      var row = document.createElement('button');
+      row.type = 'button';
       row.className = 'passes-row';
+      row.setAttribute('data-craft', pass.key);
+      row.setAttribute('data-start', String(pass.start.getTime()));
+      row.setAttribute('aria-pressed', 'false');
       var name = document.createElement('span');
       name.className = 'passes-name';
       name.textContent = tr(NAME_KEY[pass.key] || pass.key);
@@ -401,21 +451,74 @@
       row.appendChild(name);
       row.appendChild(when);
       row.appendChild(meta);
-      list.appendChild(row);
+      row.addEventListener('click', function () {
+        if (!root.OrbitlySkyDome || typeof root.OrbitlySkyDome.select !== 'function') return;
+        root.OrbitlySkyDome.select({
+          id: 'sat:' + pass.key,
+          craft: pass.key,
+          start: pass.start.getTime()
+        });
+      });
+      item.appendChild(row);
+      list.appendChild(item);
     });
     if (empty) empty.hidden = state.computing || upcoming.length > 0;
+    if (root.OrbitlySkyDome && typeof root.OrbitlySkyDome.selection === 'function') {
+      var chosen = root.OrbitlySkyDome.selection();
+      if (chosen && chosen.pass) {
+        var selected = list.querySelector('[data-craft="' + chosen.craft + '"][data-start="' + chosen.start + '"]');
+        if (selected) {
+          selected.classList.add('is-selected');
+          selected.setAttribute('aria-pressed', 'true');
+        }
+      }
+    }
+  }
+
+  function domeSnapshot() {
+    var loc = readLocation();
+    var satelliteLib = root.satellite;
+    var now = new Date();
+    var crafts = [];
+    if (loc && satelliteLib) {
+      state.records.forEach(function (record) {
+        if (!record.satrec) return;
+        var look = sampleAt(record.satrec, loc, now.getTime(), satelliteLib, root.Astronomy);
+        if (!look) return;
+        crafts.push({
+          key: record.key,
+          az: look.az,
+          el: look.el,
+          rangeKm: look.rangeKm,
+          sunlit: look.sunlit
+        });
+      });
+    }
+    return {
+      observer: loc ? { lat: loc.lat, lon: loc.lon } : null,
+      crafts: crafts,
+      passes: state.passes,
+      arcs: state.arcs
+    };
+  }
+
+  function publishDome() {
+    if (!root.OrbitlySkyDome || typeof root.OrbitlySkyDome.sync !== 'function') return;
+    root.OrbitlySkyDome.sync(domeSnapshot());
   }
 
   function paint() {
     paintWarnings();
     paintMap();
     paintPasses();
+    publishDome();
   }
 
   function predictAll(generation) {
     var loc = readLocation();
     if (!loc) {
       state.passes = [];
+      state.arcs = {};
       state.computing = false;
       paint();
       return;
@@ -423,14 +526,17 @@
     var records = state.records.filter(function (record) { return record.satrec; });
     state.computing = true;
     state.passes = [];
+    state.arcs = {};
     paint();
     var start = Date.now();
     var index = 0;
     var found = [];
+    var arcs = {};
 
     function finish() {
       if (generation !== state.generation) return;
       state.passes = found;
+      state.arcs = arcs;
       state.computing = false;
       paint();
     }
@@ -461,6 +567,7 @@
           return;
         }
         found = found.concat(passesFrom(record.key, samples));
+        arcs[record.key] = nextArc(samples, start);
         setTimeout(nextCraft, 0);
       }
       chunk();
@@ -518,6 +625,7 @@
     timer = setInterval(function () {
       if (document.visibilityState === 'hidden') return;
       paintMap();
+      publishDome();
     }, reduce ? 30000 : 5000);
   }
 
@@ -551,6 +659,8 @@
     inEarthShadow: inEarthShadow,
     sunlit: sunlit,
     predictPasses: predictPasses,
+    nextArc: nextArc,
+    upcoming: function () { return state.passes.slice(); },
     splitReady: function () { return true; }
   };
 
