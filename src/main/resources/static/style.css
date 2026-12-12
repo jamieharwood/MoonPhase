@@ -1820,3 +1820,165 @@ html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
   .swx-bars { gap: 1px; height: 44px; }
   .swx-wind { gap: 0.25rem 0.7rem; }
 }
+
+/* ===== Tonight: planets and the Moon, on this device ===== */
+#card-tonight { min-width: 0; }
+
+#card-tonight h2 { margin-bottom: 0.45rem; }
+
+.tonight-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.tonight-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tonight-list[hidden],
+.tonight-prompt[hidden],
+.tonight-tz[hidden],
+.tonight-moon-times[hidden] {
+  display: none;
+}
+
+.tonight-row {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 0.8fr) minmax(0, 1.4fr);
+  gap: 0.35rem 0.75rem;
+  align-items: center;
+  padding: 0.38rem 0;
+  border-top: 1px solid var(--row-border);
+}
+
+.tonight-list .tonight-row:first-child { border-top: 0; padding-top: 0; }
+
+.tonight-name {
+  color: var(--text-primary);
+  min-width: 0;
+}
+
+.tonight-row[data-tag="hidden"] .tonight-name { color: var(--text-secondary); }
+
+.tonight-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.3rem 0.45rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.tonight-alt,
+.tonight-mag,
+.tonight-phase {
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.tonight-alt.is-down { color: var(--text-secondary); }
+
+.tonight-tag,
+.tonight-low,
+.tonight-polar {
+  white-space: nowrap;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+}
+
+.tonight-tag {
+  display: inline-block;
+  padding: 0.08rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+}
+
+.tonight-tag[data-tag="evening"] {
+  color: var(--text-glow);
+  border-color: var(--text-glow);
+}
+
+.tonight-tag[data-tag="morning"] {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+.tonight-low,
+.tonight-polar { color: var(--accent-amber); }
+
+.tonight-more {
+  margin: 0.15rem 0 0.1rem;
+  padding: 0.2rem 0;
+  background: none;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--text-glow);
+  font: inherit;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.tonight-more:hover { color: var(--text-primary); }
+
+.tonight-more:focus-visible,
+.tonight-prompt .location-btn:focus-visible {
+  outline: 2px solid var(--text-glow);
+  outline-offset: 2px;
+}
+
+.tonight-moon {
+  margin-top: 0.65rem;
+  padding-top: 0.15rem;
+  border-top: 1px solid var(--border);
+}
+
+.tonight-moon-row { border-top: 0; }
+
+.tonight-moon-times {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tonight-tz { margin-top: 0.65rem; }
+
+.tonight-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.tonight-prompt p {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 480px) {
+  .tonight-row {
+    grid-template-columns: 1fr;
+    align-items: start;
+    gap: 0.15rem;
+  }
+
+  .tonight-meta { justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tonight-more,
+  #card-tonight .location-btn {
+    transition: none;
+  }
+}
