@@ -28,6 +28,39 @@ public class FeedHttp {
     /** Enough for the full Ovation grid (about 1 MB) with room to spare, and no more. */
     static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
 
+    /** Error bodies are only kept long enough to read a throttle message. */
+    static final int ERROR_SNIPPET_BYTES = 4 * 1024;
+
+    /**
+     * A non-2xx response. {@link #status()} is the HTTP status, {@link #retryAfter()} is the
+     * raw {@code Retry-After} header (null when the server did not send one), and {@link #body()}
+     * is the start of the response body.
+     */
+    public static final class UpstreamException extends IOException {
+        private final int status;
+        private final String retryAfter;
+        private final String body;
+
+        public UpstreamException(int status, URI uri, String retryAfter, String body) {
+            super("HTTP " + status + " from " + uri);
+            this.status = status;
+            this.retryAfter = retryAfter;
+            this.body = body == null ? "" : body;
+        }
+
+        public int status() {
+            return status;
+        }
+
+        public String retryAfter() {
+            return retryAfter;
+        }
+
+        public String body() {
+            return body;
+        }
+    }
+
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(10);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(15);
 
@@ -87,9 +120,13 @@ public class FeedHttp {
 
     private String read(URI uri, HttpResponse<InputStream> response) {
         int status = response.statusCode();
+        String retryAfter = response.headers().firstValue("Retry-After").orElse(null);
         try (InputStream body = response.body()) {
             if (status < 200 || status >= 300) {
-                throw new IOException("HTTP " + status + " from " + uri);
+                throw new UpstreamException(status, uri, retryAfter, body == null ? "" : readSnippet(body));
+            }
+            if (body == null) {
+                throw new IOException("empty response from " + uri);
             }
             byte[] bytes = body.readNBytes(maxBytes + 1);
             if (bytes.length > maxBytes) {
@@ -99,6 +136,12 @@ public class FeedHttp {
         } catch (IOException e) {
             throw new UncheckedFeedException(e);
         }
+    }
+
+    private static String readSnippet(InputStream body) throws IOException {
+        byte[] bytes = body.readNBytes(ERROR_SNIPPET_BYTES + 1);
+        int length = Math.min(bytes.length, ERROR_SNIPPET_BYTES);
+        return new String(bytes, 0, length, StandardCharsets.UTF_8);
     }
 
     /** Lets {@link #read} travel through {@code thenApply} and come back out as {@link IOException}. */

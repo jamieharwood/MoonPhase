@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,7 +31,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(report, Instant.parse("2026-05-11T12:30:00Z"), true)));
-        FeedsController controller = new FeedsController(feed, new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
 
         var response = controller.spaceWeather();
         assertEquals(200, response.getStatusCode().value());
@@ -58,7 +59,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.auroraOval()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(oval, Instant.parse("2026-05-11T12:30:00Z"), false)));
-        FeedsController controller = new FeedsController(feed, new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
 
         var response = controller.auroraOval();
         assertEquals(200, response.getStatusCode().value());
@@ -76,7 +77,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.empty());
         when(feed.auroraOval()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(feed, new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
 
         var weather = controller.spaceWeather();
         var oval = controller.auroraOval();
@@ -85,5 +86,66 @@ class FeedsControllerTest {
         assertEquals("no-store", weather.getHeaders().getCacheControl());
         assertEquals("no-store", oval.getHeaders().getCacheControl());
         assertEquals(null, weather.getBody());
+    }
+
+    @Test
+    void launchesUsesTheSharedEnvelopeAndClampsTheLimit() throws Exception {
+        List<LaunchesReport.Launch> all = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            all.add(launch("L" + i, i == 9));
+        }
+        LaunchesReport.Launch crewed = all.get(9);
+        LaunchesReport.Page page = new LaunchesReport.Page(all, crewed);
+        LaunchesFeed feed = mock(LaunchesFeed.class);
+        when(feed.upcoming()).thenReturn(Optional.of(
+                new FeedCache.Snapshot<>(page, Instant.parse("2026-12-12T12:00:00Z"), false)));
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, new AppProperties());
+
+        var omitted = controller.launches(null);
+        assertEquals(200, omitted.getStatusCode().value());
+        assertEquals("public, max-age=900", omitted.getHeaders().getCacheControl());
+        assertEquals(List.of("data", "fetchedAt", "stale", "attribution"), List.copyOf(omitted.getBody().keySet()));
+        assertEquals(false, omitted.getBody().get("stale"));
+        assertEquals("2026-12-12T12:00:00Z", omitted.getBody().get("fetchedAt"));
+        assertEquals(FeedsController.LAUNCH_ATTRIBUTION, omitted.getBody().get("attribution"));
+        assertEquals("/api/launches",
+                FeedsController.class.getMethod("launches", Integer.class).getAnnotation(GetMapping.class).value()[0]);
+        LaunchesReport.Page eight = (LaunchesReport.Page) omitted.getBody().get("data");
+        assertEquals(8, eight.launches().size());
+        assertEquals("L0", eight.launches().get(0).id());
+        assertEquals("L9", eight.nextCrewed().id());
+        assertEquals(900, FeedsController.halfTtlSeconds(new AppProperties().getFeeds().getLaunchesTtl()));
+
+        assertEquals(1, ((LaunchesReport.Page) controller.launches(0).getBody().get("data")).launches().size());
+        assertEquals(1, ((LaunchesReport.Page) controller.launches(-4).getBody().get("data")).launches().size());
+        assertEquals(3, ((LaunchesReport.Page) controller.launches(3).getBody().get("data")).launches().size());
+        assertEquals(10, ((LaunchesReport.Page) controller.launches(100).getBody().get("data")).launches().size());
+        assertEquals(8, FeedsController.clampLaunchLimit(null));
+        assertEquals(1, FeedsController.clampLaunchLimit(0));
+        assertEquals(10, FeedsController.clampLaunchLimit(50));
+
+        String json = JSON.writeValueAsString(omitted.getBody());
+        assertTrue(json.contains("Launch data by The Space Devs"), json);
+        assertTrue(json.contains("\"nextCrewed\""), json);
+        assertTrue(!json.contains("Space weather data by NOAA SWPC"), json);
+    }
+
+    @Test
+    void launchesWithNothingCachedMustNotBeStored() {
+        LaunchesFeed feed = mock(LaunchesFeed.class);
+        when(feed.upcoming()).thenReturn(Optional.empty());
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, new AppProperties());
+
+        var response = controller.launches(8);
+        assertEquals(503, response.getStatusCode().value());
+        assertEquals("no-store", response.getHeaders().getCacheControl());
+        assertEquals(null, response.getBody());
+    }
+
+    private static LaunchesReport.Launch launch(String id, boolean crewed) {
+        return new LaunchesReport.Launch(id, "Falcon 9 | " + id, "2026-12-18T12:00:00Z", "SEC",
+                new LaunchesReport.Status("Go", "Go for Launch"), "SpaceX", "Falcon 9 Block 5",
+                "SLC-40", "Cape Canaveral SFS, FL, USA", id, "Communications",
+                crewed ? "https://www.youtube.com/watch?v=crew" : null, crewed);
     }
 }
