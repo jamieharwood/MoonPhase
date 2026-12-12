@@ -17,10 +17,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Read-only JSON for the dashboard's space-weather strip, upcoming launches, and station
- * elements. The envelope is the same for every feed: {@code data}, {@code fetchedAt},
- * {@code stale}, {@code attribution}. These routes are not part of the snapshot, history,
- * or MCP APIs.
+ * Read-only JSON for the dashboard's space-weather strip, upcoming launches, station
+ * elements, close approaches, and bright comets. The envelope is the same for every feed:
+ * {@code data}, {@code fetchedAt}, {@code stale}, {@code attribution}. These routes are not
+ * part of the snapshot, history, or MCP APIs.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -30,22 +30,33 @@ public class FeedsController {
     static final String ATTRIBUTION = "Space weather data by NOAA SWPC";
     static final String LAUNCH_ATTRIBUTION = "Launch data by The Space Devs";
     static final String SATELLITE_ATTRIBUTION = "Orbital elements by CelesTrak";
+    static final String ASTEROID_ATTRIBUTION = "Close-approach data by NASA/JPL CNEOS";
+    static final String COMET_ATTRIBUTION = "Comet observations by COBS";
 
     /** {@code GET /api/launches} when {@code limit} is omitted. */
     static final int LAUNCH_LIMIT_DEFAULT = 8;
     static final int LAUNCH_LIMIT_MIN = 1;
     static final int LAUNCH_LIMIT_MAX = 10;
 
+    /** {@code GET /api/asteroids} when {@code max} is omitted, and the clamp around that default. */
+    static final int ASTEROID_MAX_DEFAULT = 8;
+    static final int ASTEROID_MAX_MIN = 1;
+    static final int ASTEROID_MAX_MAX = 20;
+
     private final SpaceWeatherFeed feed;
     private final LaunchesFeed launches;
     private final SatelliteElementsFeed satellites;
+    private final AsteroidsFeed asteroids;
+    private final CometsFeed comets;
     private final AppProperties.Feeds feeds;
 
     public FeedsController(SpaceWeatherFeed feed, LaunchesFeed launches, SatelliteElementsFeed satellites,
-                           AppProperties properties) {
+                           AsteroidsFeed asteroids, CometsFeed comets, AppProperties properties) {
         this.feed = feed;
         this.launches = launches;
         this.satellites = satellites;
+        this.asteroids = asteroids;
+        this.comets = comets;
         this.feeds = properties.getFeeds();
     }
 
@@ -101,12 +112,35 @@ public class FeedsController {
                 feeds.getSatelliteElementsTtl(), SATELLITE_ATTRIBUTION);
     }
 
+    /**
+     * Upcoming close approaches. {@code max} defaults to 8 and is clamped to 1–20.
+     * Approaches that have already passed are left out of {@code data}.
+     */
+    @GetMapping(value = "/api/asteroids", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> asteroids(@RequestParam(value = "max", required = false) Integer max) {
+        return envelope(asteroids.approaches(clampAsteroidMax(max)), feeds.getAsteroidsTtl(), ASTEROID_ATTRIBUTION);
+    }
+
+    /** Active comets at or brighter than {@code app.feeds.comets.max-mag}, brightest first. */
+    @GetMapping(value = "/api/comets", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> comets() {
+        return envelope(comets.bright(), feeds.getCometsTtl(), COMET_ATTRIBUTION);
+    }
+
     /** Missing, tiny, and oversized limits become a value in {@code 1..10}. */
     static int clampLaunchLimit(Integer limit) {
         if (limit == null || limit < LAUNCH_LIMIT_MIN) {
             return limit == null ? LAUNCH_LIMIT_DEFAULT : LAUNCH_LIMIT_MIN;
         }
         return Math.min(limit, LAUNCH_LIMIT_MAX);
+    }
+
+    /** Missing, tiny, and oversized counts become a value in {@code 1..20}. */
+    static int clampAsteroidMax(Integer max) {
+        if (max == null || max < ASTEROID_MAX_MIN) {
+            return max == null ? ASTEROID_MAX_DEFAULT : ASTEROID_MAX_MIN;
+        }
+        return Math.min(max, ASTEROID_MAX_MAX);
     }
 
     private static <T> ResponseEntity<Map<String, Object>> envelope(Optional<FeedCache.Snapshot<T>> snapshot, Duration ttl,
