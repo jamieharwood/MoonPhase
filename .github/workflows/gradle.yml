@@ -78,6 +78,9 @@ jobs:
     - name: Meteor and pass notifications
       run: node --test src/test/js/alerts.test.mjs
 
+    - name: Service worker precache
+      run: node --test src/test/js/service-worker.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 

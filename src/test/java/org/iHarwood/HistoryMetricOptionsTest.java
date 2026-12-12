@@ -12,6 +12,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
@@ -34,6 +35,7 @@ class HistoryMetricOptionsTest {
             offered.add(option.group(1));
         }
         assertEquals(new TreeSet<>(HistoryService.ALLOWED_METRICS), offered);
+        assertFalse(html.substring(start, end).contains("\"None"), "stray None token in an <option>");
     }
 
     @Test
