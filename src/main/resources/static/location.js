@@ -1,7 +1,7 @@
 /* Shared opt-in location for local-sky features (planet visibility, passes, cloud cover).
  * Stored only in localStorage. Nothing here contacts the server or an account.
  *
- *   var here = OrbitlyLocation.get(); // { lat, lon, source, savedAt } or null
+ *   var here = OrbitlyLocation.get(); // { lat, lon, source, savedAt, name? } or null
  *   window.addEventListener(OrbitlyLocation.EVENT, function (e) {
  *     // e.detail is the new location, or null after Clear location
  *   });
@@ -16,17 +16,27 @@
     return Math.round(n * 1e5) / 1e5;
   }
 
-  function normalize(lat, lon, source) {
+  function cleanName(value) {
+    if (typeof value !== 'string') return '';
+    var name = value.replace(/\s+/g, ' ').trim();
+    if (!name) return '';
+    return name.slice(0, 80);
+  }
+
+  function normalize(lat, lon, source, name) {
     var la = typeof lat === 'number' ? lat : parseFloat(String(lat == null ? '' : lat).trim().replace(',', '.'));
     var lo = typeof lon === 'number' ? lon : parseFloat(String(lon == null ? '' : lon).trim().replace(',', '.'));
     if (!Number.isFinite(la) || !Number.isFinite(lo)) return null;
     if (la < -90 || la > 90 || lo < -180 || lo > 180) return null;
-    return {
+    var loc = {
       lat: round(la),
       lon: round(lo),
       source: source === 'browser' ? 'browser' : 'manual',
       savedAt: new Date().toISOString()
     };
+    var cleaned = cleanName(name);
+    if (cleaned) loc.name = cleaned;
+    return loc;
   }
 
   function readRaw() {
@@ -35,7 +45,7 @@
       if (!raw) return null;
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== 'object') return null;
-      var loc = normalize(parsed.lat, parsed.lon, parsed.source);
+      var loc = normalize(parsed.lat, parsed.lon, parsed.source, parsed.name);
       if (!loc) return null;
       if (typeof parsed.savedAt === 'string') loc.savedAt = parsed.savedAt;
       return loc;
@@ -57,6 +67,8 @@
   function set(lat, lon, source) {
     var loc = normalize(lat, lon, source);
     if (!loc) return null;
+    var prev = readRaw();
+    if (prev && prev.name && prev.lat === loc.lat && prev.lon === loc.lon) loc.name = prev.name;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
     } catch (e) {

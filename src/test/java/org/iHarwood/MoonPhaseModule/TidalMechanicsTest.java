@@ -75,6 +75,32 @@ class TidalMechanicsTest {
     }
 
     @Test
+    void siderealTimePlacesALocationOnTheMoonAndBetweenTheBulges() {
+        assertEquals(280.46061837, TidalMechanics.greenwichSiderealDeg(2451545.0), 1e-9);
+
+        double jd = DateUtils.julianDate(ZonedDateTime.parse("2026-06-15T12:00:00Z"));
+        MoonEphemeris.Position pos = MoonEphemeris.at(jd);
+        double sublunar = TidalMechanics.sublunarLongitudeDeg(pos.moonLon(), jd);
+        assertEquals(0.0, TidalMechanics.lunarHourAngleDeg(sublunar, pos.moonLon(), jd), 1e-9);
+        assertEquals(90.0, TidalMechanics.lunarHourAngleDeg(sublunar + 90.0, pos.moonLon(), jd), 1e-9);
+        assertEquals(180.0, TidalMechanics.lunarHourAngleDeg(sublunar - 180.0, pos.moonLon(), jd), 1e-9);
+
+        double elongation = pos.elongationLongitude();
+        assertEquals(elongation, TidalMechanics.markerAngleDeg(elongation, 0.0), 1e-12);
+        assertEquals(DateUtils.normalizeAngle(elongation + 90.0),
+                TidalMechanics.markerAngleDeg(elongation, 90.0), 1e-12);
+
+        double greenwich = DateUtils.normalizeAngle(
+                TidalMechanics.greenwichSiderealDeg(jd) - pos.sunLon());
+        double savedLongitude = -0.12;
+        assertEquals(
+                DateUtils.normalizeAngle(greenwich + savedLongitude),
+                TidalMechanics.markerAngleDeg(elongation,
+                        TidalMechanics.lunarHourAngleDeg(savedLongitude, pos.moonLon(), jd)),
+                1e-9);
+    }
+
+    @Test
     void aLunarMonthHasSpringPeaksNeapTroughsAndUpcomingDates() {
         ZonedDateTime when = ZonedDateTime.parse("2026-06-15T12:00:00Z");
         TidalMechanics.Report report = TidalMechanics.report(when);
@@ -135,6 +161,10 @@ class TidalMechanicsTest {
 
         TidalMechanics.Sample current = report.current();
         assertEquals(0.0, current.offsetDays(), 1e-9);
+        assertEquals(DateUtils.normalizeAngle(current.moonLongitudeDeg() - current.sunLongitudeDeg()),
+                DateUtils.normalizeAngle(current.elongationDeg()), 1e-9);
+        assertTrue(current.moonLongitudeDeg() >= 0 && current.moonLongitudeDeg() < 360);
+        assertTrue(current.sunLongitudeDeg() >= 0 && current.sunLongitudeDeg() < 360);
         assertEquals(TidalMechanics.amplitude(current.lunarForce(), current.solarForce(), current.elongationDeg()),
                 current.amplitude(), 1e-9);
         assertTrue(current.moonDistanceKm() > 350_000 && current.moonDistanceKm() < 420_000);

@@ -8,10 +8,14 @@ const LANGS = ['en', 'de', 'es', 'fr', 'pt'];
 const KEYS = [
   'card_tides', 'src_tides',
   'tides_align_intermediate', 'tides_align_quadrature', 'tides_align_syzygy',
-  'tides_apogee', 'tides_bar', 'tides_canvas', 'tides_canvas_idle', 'tides_chart',
-  'tides_days', 'tides_distance', 'tides_error', 'tides_force', 'tides_index',
-  'tides_kicker', 'tides_km', 'tides_mean', 'tides_next_neap', 'tides_next_spring',
-  'tides_note', 'tides_now', 'tides_pause', 'tides_perigee', 'tides_phase',
+  'tides_apogee', 'tides_bar', 'tides_canvas', 'tides_canvas_at', 'tides_canvas_idle', 'tides_chart',
+  'tides_days', 'tides_disclaimer', 'tides_disclaimer_tip', 'tides_distance', 'tides_error',
+  'tides_explain', 'tides_explain_more', 'tides_force',
+  'tides_hem_e', 'tides_hem_n', 'tides_hem_s', 'tides_hem_w', 'tides_index',
+  'tides_kicker', 'tides_km', 'tides_legend_neap', 'tides_legend_spring',
+  'tides_local', 'tides_local_add', 'tides_local_falling', 'tides_local_high', 'tides_local_low',
+  'tides_local_rising', 'tides_mean', 'tides_next_high', 'tides_next_low', 'tides_next_neap',
+  'tides_next_spring', 'tides_now', 'tides_pause', 'tides_perigee', 'tides_phase',
   'tides_play', 'tides_regime_moderate', 'tides_regime_neap', 'tides_regime_spring',
   'tides_retry', 'tides_scrub', 'tides_sidereal', 'tides_synodic', 'tides_waiting'
 ];
@@ -60,6 +64,49 @@ test('regime, phase and distance follow the same bounds as the ephemeris', () =>
   assert.equal(Tides.distanceClass(384400), 'mean');
   assert.equal(Tides.distanceClass(400001), 'apogee');
   assert.equal(Tides.lerpAngle(350, 10, 0.5), 0);
+  assert.equal(Number.isNaN(Tides.lerpAngle(undefined, 10, 0.5)), true);
+});
+
+test('a saved longitude marks the Earth and names the local bulge', () => {
+  const j2000 = Date.UTC(2000, 0, 1, 12, 0, 0);
+  assert.ok(Math.abs(Tides.gmstDeg(j2000) - 280.46061837) < 1e-6);
+
+  const moonLon = 120;
+  const sunLon = 40;
+  const elongation = (moonLon - sunLon + 360) % 360;
+  const sublunar = Tides.sublunarLongitudeDeg(moonLon, j2000);
+  assert.ok(Math.abs(Tides.lunarHourAngleDeg(sublunar, moonLon, j2000)) < 1e-6);
+  assert.ok(Math.abs(Tides.lunarHourAngleDeg(sublunar + 90, moonLon, j2000) - 90) < 1e-6);
+  assert.equal(Tides.markerAngleDeg(elongation, 0), elongation);
+  assert.equal(Tides.markerAngleDeg(elongation, 90), (elongation + 90) % 360);
+
+  const longitude = -0.12;
+  const hour = Tides.lunarHourAngleDeg(longitude, moonLon, j2000);
+  const fromMeridian = (Tides.greenwichAngleDeg(sunLon, j2000) + longitude + 360) % 360;
+  assert.ok(Math.abs(Tides.markerAngleDeg(elongation, hour) - fromMeridian) < 1e-6);
+
+  assert.equal(Tides.localTideState(0), 'high');
+  assert.equal(Tides.localTideState(180), 'high');
+  assert.equal(Tides.localTideState(22.5), 'high');
+  assert.equal(Tides.localTideState(90), 'low');
+  assert.equal(Tides.localTideState(270), 'low');
+  assert.equal(Tides.localTideState(67.5), 'low');
+  assert.equal(Tides.localTideState(45), 'falling');
+  assert.equal(Tides.localTideState(135), 'rising');
+  assert.equal(Tides.localTideState(-90), 'low');
+
+  const atHigh = Tides.nextTideExtremum(0);
+  assert.equal(atHigh.kind, 'low');
+  assert.ok(atHigh.hours > 6 && atHigh.hours < 6.4, atHigh.hours);
+  const rising = Tides.nextTideExtremum(135);
+  assert.equal(rising.kind, 'high');
+  assert.ok(rising.hours > 2 && rising.hours < 4, rising.hours);
+
+  const letters = { n: 'N', s: 'S', e: 'E', w: 'W' };
+  assert.equal(Tides.formatPlace(51.4769, 0, '', letters), '51.48°N, 0.00°');
+  assert.equal(Tides.formatPlace(-33.8688, 151.2093, '  ', letters), '33.87°S, 151.21°E');
+  assert.equal(Tides.formatPlace(48.86, 2.35, '  Paris  ', letters), 'Paris');
+  assert.equal(Tides.formatPlace(51.5, -0.12, 'x'.repeat(90), letters).length, 80);
 });
 
 test('the card, sources and cache are wired', () => {
@@ -70,9 +117,19 @@ test('the card, sources and cache are wired', () => {
   assert.match(html, /id="tides-play"/);
   assert.match(html, /id="tides-scrub"/);
   assert.match(html, /id="tides-now"/);
+  assert.match(html, /id="tides-local"/);
+  assert.match(html, /id="tides-location"/);
+  assert.match(html, /data-i18n="tides_explain"/);
+  assert.match(html, /data-i18n="tides_explain_more"/);
+  assert.match(html, /data-i18n="tides_legend_spring"/);
+  assert.match(html, /data-i18n="tides_legend_neap"/);
+  assert.match(html, /data-i18n="tides_disclaimer"/);
+  assert.equal(html.includes('tides_note'), false);
   assert.match(html, /tides\.js\?v=/);
   assert.match(html, /tides\.css\?v=/);
   assert.match(worker, /orbitly-v44/);
+  const location = fs.readFileSync(new URL('location.js', root), 'utf8');
+  assert.match(location, /parsed\.name/);
   assert.equal(worker.includes("'/tides.js'"), true);
   assert.equal(worker.includes("'/tides.css'"), true);
   assert.equal(/real-?time|moonphase/i.test(src), false);
@@ -89,6 +146,13 @@ test('tides copy is translated and does not claim a live feed', () => {
     }
   }
   assert.equal(bundles.en.t('card_tides').includes('Earth'), true);
+  assert.equal(bundles.en.t('tides_explain').includes('oceans'), true);
+  assert.equal(bundles.en.t('tides_legend_spring'), 'Spring peak');
+  assert.equal(bundles.en.t('tides_legend_neap'), 'Neap trough');
+  assert.equal(bundles.en.t('tides_local_high'), 'Near high bulge');
+  assert.match(bundles.en.t('tides_disclaimer'), /harbour/i);
+  assert.equal(bundles.en.t('tides_local', 'Paris', 'Rising', 'high in about 2.4 h'),
+    'At Paris: Rising · high in about 2.4 h');
   assert.equal(bundles.en.t('tides_play'), 'Play');
   assert.equal(bundles.en.t('tides_now'), 'Now');
   assert.equal(bundles.en.t('tides_days', 27.321661), '27.3 d');

@@ -111,6 +111,43 @@ public final class TidalMechanics {
     }
 
     /**
+     * Greenwich mean sidereal time in degrees at a Julian Date (UT).
+     * The polynomial matches {@code gmstDeg} in {@code tides.js}; keep the two together.
+     */
+    public static double greenwichSiderealDeg(double jd) {
+        double t = (jd - 2451545.0) / 36525.0;
+        double gmst = 280.46061837
+                + 360.98564736629 * (jd - 2451545.0)
+                + 0.000387933 * t * t
+                - t * t * t / 38_710_000.0;
+        return DateUtils.normalizeAngle(gmst);
+    }
+
+    /**
+     * East longitude where the Moon is on the meridian, from ecliptic longitude and sidereal time.
+     * The same zero point as the card's top-down diagram, so a marker at this longitude faces the Moon.
+     */
+    public static double sublunarLongitudeDeg(double moonLongitudeDeg, double jd) {
+        return DateUtils.normalizeAngle(moonLongitudeDeg - greenwichSiderealDeg(jd));
+    }
+
+    /**
+     * Local lunar hour angle. 0° and 180° sit under the two lunar bulges; 90° and 270° sit between them.
+     * {@code longitudeDeg} is east-positive, the same sign as a saved location.
+     */
+    public static double lunarHourAngleDeg(double longitudeDeg, double moonLongitudeDeg, double jd) {
+        return DateUtils.normalizeAngle(longitudeDeg - sublunarLongitudeDeg(moonLongitudeDeg, jd));
+    }
+
+    /**
+     * Diagram angle of a place, degrees counterclockwise from the Sun.
+     * Adding the lunar hour angle to the Sun–Moon elongation puts hour angle 0 on the Moon.
+     */
+    public static double markerAngleDeg(double elongationDeg, double hourAngleDeg) {
+        return DateUtils.normalizeAngle(elongationDeg + hourAngleDeg);
+    }
+
+    /**
      * One synodic month from the previous new moon to the next, with the instant
      * {@code when} marked on the curve. Phase dates are the next syzygy (spring)
      * and the next quadrature (neap).
@@ -176,7 +213,9 @@ public final class TidalMechanics {
                 alignment(score),
                 score,
                 phaseKey(elong),
-                distanceClass(pos.moonDistanceKm()));
+                distanceClass(pos.moonDistanceKm()),
+                pos.moonLon(),
+                pos.sunLon());
     }
 
     private static long epochMillis(double jd) {
@@ -187,7 +226,11 @@ public final class TidalMechanics {
         return Instant.ofEpochMilli(epochMillis(jd)).toString();
     }
 
-    /** One point on the tidal curve. Angles are degrees. Forces are relative to a mean Moon. */
+    /**
+     * One point on the tidal curve. Angles are degrees.
+     * {@code moonLongitudeDeg} and {@code sunLongitudeDeg} are ecliptic longitudes of date,
+     * the inputs for a saved location's hour angle. Forces are relative to a mean Moon.
+     */
     public record Sample(
             double offsetDays,
             long epochMillis,
@@ -202,7 +245,9 @@ public final class TidalMechanics {
             String alignment,
             double alignmentScore,
             String phaseKey,
-            String distanceClass) {}
+            String distanceClass,
+            double moonLongitudeDeg,
+            double sunLongitudeDeg) {}
 
     /** A calculated lunar month and the tides at a single instant. */
     public record Report(
