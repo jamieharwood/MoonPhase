@@ -1238,8 +1238,20 @@
     if (distanceEl) {
       var word = sample.distanceClass === 'perigee' ? tr('tides_perigee')
         : sample.distanceClass === 'apogee' ? tr('tides_apogee') : tr('tides_mean');
-      distanceEl.textContent = tr('tides_km', sample.moonDistanceKm) + ' · ' + word;
+      writeDistance(tr('tides_km', sample.moonDistanceKm), word);
     }
+  }
+
+  function writeDistance(km, word) {
+    while (distanceEl.firstChild) distanceEl.removeChild(distanceEl.firstChild);
+    var kmEl = document.createElement('span');
+    kmEl.className = 'tides-distance-km';
+    kmEl.textContent = km;
+    var wordEl = document.createElement('span');
+    wordEl.className = 'tides-distance-word';
+    wordEl.textContent = word;
+    distanceEl.appendChild(kmEl);
+    distanceEl.appendChild(wordEl);
   }
 
   function writeLocal(sample) {

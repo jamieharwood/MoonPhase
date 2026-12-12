@@ -17,8 +17,9 @@
   var RANGE_START = Date.UTC(1900, 0, 1);
   var RANGE_END = Date.UTC(2100, 11, 31, 23, 59, 59);
 
-  var ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+  var ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
   var INNER = ['mercury', 'venus', 'earth', 'mars'];
+  var DWARF = { pluto: true };
 
   var SPEEDS = [
     { id: 'day', daysPerSecond: 1 },
@@ -79,6 +80,11 @@
       table2: [30.06952752, 0.00895439, 1.77005520, 304.22289287, 46.68158724, 131.78635853,
         0.00006447, 0.00000818, 0.00022400, 218.46515314, 0.01009938, -0.00606302],
       table2b: [-0.00041348, 0.68346318, -0.10162547, 7.67025000]
+    },
+    /* Last JPL Table 1 that listed Pluto (1800–2050). No Table 2 was published. */
+    pluto: {
+      table1: [39.48211675, 0.24882730, 17.14001206, 238.92903833, 224.06891629, 110.30393684,
+        -0.00031596, 0.00005170, 0.00004818, 145.20780515, -0.04062942, -0.01183482]
     }
   };
 
@@ -276,14 +282,25 @@
     return YEAR_DAYS * Math.pow(aAu, 1.5);
   }
 
-  /** Radial display scale. Inner is linear out to Mars; full is logarithmic. */
+  /**
+   * Radial display scale. Inner is linear out to Mars. Full is the existing
+   * logarithm out to 32 AU, so Mercury through Neptune stay where they were,
+   * then a short continuation so Pluto's aphelion sits outside that rim and
+   * the 0.25 eccentricity stays visible.
+   */
+  var FULL_RIM_AU = 32;
+  var PLUTO_REACH_AU = 49.6;
+  var PLUTO_EXTRA = 0.46;
+
   function compressRadius(au, mode) {
     var r = Math.max(au, 0.05);
     if (mode === 'inner') return r / 1.62;
-    var t = Math.log(r / 0.3) / Math.log(32 / 0.3);
+    var t = Math.log(r / 0.3) / Math.log(FULL_RIM_AU / 0.3);
     if (t < 0) t = 0;
-    if (t > 1) t = 1;
-    return 0.16 + t * 0.84;
+    if (r <= FULL_RIM_AU) return 0.16 + Math.min(t, 1) * 0.84;
+    var extra = Math.log(r / FULL_RIM_AU) / Math.log(PLUTO_REACH_AU / FULL_RIM_AU);
+    if (extra > 1.25) extra = 1.25;
+    return 1 + extra * PLUTO_EXTRA;
   }
 
   function scalePoint(x, y, z, mode) {
@@ -306,6 +323,122 @@
       azimuth: azimuth + dx * 0.0075,
       tilt: clamp(tilt - dy * 0.0055, 0, 1.2)
     };
+  }
+
+  /**
+   * Camera zoom. 1 is the view the card opens on. The minimum frames Pluto's
+   * inclined orbit with margin, and still leaves Neptune inset. The maximum
+   * spreads Mercury through Mars across the card.
+   */
+  var ZOOM_MIN = 0.48;
+  var ZOOM_MAX = 4.5;
+  var ZOOM_DEFAULT = 1;
+  /* One Firefox line is about a third of a Chrome notch (deltaY ≈ 100px). */
+  var WHEEL_LINE_PX = 33;
+  var WHEEL_PAGE_PX = 800;
+  /* A single event cannot slam the camera from the outer system to the inner. */
+  var WHEEL_PIXEL_CAP = 280;
+  var WHEEL_GAIN = 0.00115;
+
+  function clampZoom(zoom) {
+    return clamp(zoom, ZOOM_MIN, ZOOM_MAX);
+  }
+
+  function resetZoom() {
+    return ZOOM_DEFAULT;
+  }
+
+  /**
+   * Wheel delta in CSS pixels. deltaMode 0 is pixels, 1 is lines, 2 is pages.
+   * Trackpad pinch-zoom arrives as a pixel wheel with ctrlKey; the same scale
+   * keeps a notch and a stream of small deltas proportional.
+   */
+  function normalizeWheelDelta(deltaY, deltaMode) {
+    var mode = deltaMode | 0;
+    var pixels = +deltaY || 0;
+    if (mode === 1) pixels *= WHEEL_LINE_PX;
+    else if (mode === 2) pixels *= WHEEL_PAGE_PX;
+    return pixels;
+  }
+
+  /**
+   * Next zoom after a wheel event. Positive deltaY (wheel down, or a trackpad
+   * pinch closing) zooms out. Equal pixel distances are equal factors.
+   */
+  function wheelZoom(zoom, deltaY, deltaMode) {
+    var pixels = normalizeWheelDelta(deltaY, deltaMode);
+    if (pixels > WHEEL_PIXEL_CAP) pixels = WHEEL_PIXEL_CAP;
+    else if (pixels < -WHEEL_PIXEL_CAP) pixels = -WHEEL_PIXEL_CAP;
+    if (!pixels) return clampZoom(zoom);
+    return clampZoom(clampZoom(zoom) * Math.exp(-pixels * WHEEL_GAIN));
+  }
+
+  /** Distance between two pointer positions, in CSS pixels. */
+  function pointerSpan(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  /**
+   * Two-finger pinch. Spreading the fingers (distance > startDistance) zooms in.
+   * A missing distance keeps the zoom where the gesture started.
+   */
+  function pinchZoom(startZoom, startDistance, distance) {
+    var start = clampZoom(startZoom);
+    if (!(startDistance > 0) || !(distance > 0)) return start;
+    return clampZoom(start * (distance / startDistance));
+  }
+
+  /**
+   * Drag anchor for the finger that remains after a pinch. Angles stay as they
+   * are, and the origin is that finger's current point, so the next delta
+   * starts at zero and the camera does not jump. moved is set so lifting the
+   * finger is not a tap.
+   */
+  function handoffDrag(pointer, azimuth, tilt) {
+    return {
+      x: pointer.x,
+      y: pointer.y,
+      moved: true,
+      az: azimuth,
+      tilt: tilt
+    };
+  }
+
+  /**
+   * Stage pixels per scaled astronomical unit.
+   * Inner mode wins over the maximized framing, matching the card's buttons.
+   */
+  function viewUnit(minSide, mode, zoom, showAll) {
+    var base = 0.4;
+    if (mode === 'inner') base = 0.44;
+    else if (showAll) base = 0.33;
+    return minSide * base * clampZoom(zoom);
+  }
+
+  /**
+   * Planet discs stay near their un-zoomed size: a little larger when the
+   * orbits open up, never a blob, and never a speck when the system is small.
+   */
+  function markerZoomScale(zoom) {
+    var s = Math.pow(clampZoom(zoom), 0.12);
+    if (s < 0.88) s = 0.88;
+    if (s > 1.32) s = 1.32;
+    return s;
+  }
+
+  /**
+   * Sun disc in CSS pixels. At zoom 1 this is the original cap (5..14).
+   * Further zoom raises the cap a little so the Sun stays the focus.
+   */
+  function sunCoreRadius(unit, zoom) {
+    var z = clampZoom(zoom);
+    var cap = 14 * Math.pow(z, 0.22);
+    if (cap < 12) cap = 12;
+    if (cap > 22) cap = 22;
+    var core = unit * 0.055;
+    if (core < 5) core = 5;
+    if (core > cap) core = cap;
+    return core;
   }
 
   /**
@@ -558,7 +691,9 @@
         periodDays: periodDays(el.a),
         elongation: elong,
         raHours: sky.raHours,
-        decDeg: sky.decDeg
+        decDeg: sky.decDeg,
+        inc: el.inc,
+        dwarf: !!DWARF[id]
       });
     }
     return out;
@@ -589,6 +724,19 @@
     scalePoint: scalePoint,
     project: project,
     applyPointerDrag: applyPointerDrag,
+    ZOOM_MIN: ZOOM_MIN,
+    ZOOM_MAX: ZOOM_MAX,
+    ZOOM_DEFAULT: ZOOM_DEFAULT,
+    clampZoom: clampZoom,
+    resetZoom: resetZoom,
+    normalizeWheelDelta: normalizeWheelDelta,
+    wheelZoom: wheelZoom,
+    pointerSpan: pointerSpan,
+    pinchZoom: pinchZoom,
+    handoffDrag: handoffDrag,
+    viewUnit: viewUnit,
+    markerZoomScale: markerZoomScale,
+    sunCoreRadius: sunCoreRadius,
     sunward: sunward,
     elongationOf: elongationOf,
     visibilityKind: visibilityKind,

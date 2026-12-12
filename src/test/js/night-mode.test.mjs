@@ -131,7 +131,7 @@ test('the orrery keeps planet colours by day and separates them by grey luminanc
   assert.equal(Orrery.sunPalette(false).reach, 7.2);
   assert.equal(Orrery.labelInk(false).name, '#fff');
 
-  const ids = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+  const ids = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
   const levels = new Set();
   ids.forEach((id) => {
     const look = Orrery.bodyLook(id, true);
@@ -145,6 +145,10 @@ test('the orrery keeps planet colours by day and separates them by grey luminanc
     levels.add(look.rgb[0]);
   });
   assert.ok(levels.size >= 6, 'planets need distinct night luminances');
+  const plutoDay = Orrery.bodyLook('pluto', false);
+  assert.ok(plutoDay.rgb[0] > plutoDay.rgb[1] && plutoDay.rgb[1] > plutoDay.rgb[2], 'icy beige');
+  assert.ok(plutoDay.rgb[0] - plutoDay.rgb[2] < 70 && plutoDay.rgb[0] - plutoDay.rgb[2] > 20);
+  assert.ok(plutoDay.limb[0] > plutoDay.rgb[0]);
 
   ['warm', 'cool', 'white'].forEach((tone) => assertNightSafe(Orrery.starInk(tone, true), tone));
   const sun = Orrery.sunPalette(true);
@@ -214,7 +218,7 @@ test('night mode is a live attribute change, and the new views listen for it', (
     assert.match(read(name), /addEventListener\('orbitly:night'/);
   });
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v48/);
+  assert.match(worker, /orbitly-v51/);
   assert.match(worker, /\/tonight-sky\.js/);
   assert.match(worker, /\/sky-dome\.js/);
   assert.match(worker, /\/sky-views\.css/);

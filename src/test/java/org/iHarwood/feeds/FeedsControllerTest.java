@@ -313,7 +313,7 @@ class FeedsControllerTest {
     @Test
     void cometsUsesTheSharedEnvelope() throws Exception {
         CometsReport.Comet comet = new CometsReport.Comet(
-                "C/2025 B2 (Bright)", 5.5, 4.0, "2026-04-02", "2026-04-10");
+                "C/2025 B2 (Bright)", 5.5, 4.0, "2026-04-02", "2026-04-10", "2026-04-02", 4.0);
         CometsFeed feed = mock(CometsFeed.class);
         when(feed.bright()).thenReturn(Optional.of(new FeedCache.Snapshot<>(
                 new CometsReport.Page(List.of(comet)), Instant.parse("2026-12-12T12:00:00Z"), true)));
