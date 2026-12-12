@@ -51,6 +51,7 @@
   <link rel="stylesheet" href="style.css?v=26">
   <link rel="stylesheet" href="tides.css?v=4">
   <link rel="stylesheet" href="orrery.css?v=2">
+  <link rel="stylesheet" href="encounter.css?v=1">
   <link rel="stylesheet" href="meteor-showers.css?v=4">
   <link rel="stylesheet" href="tour.css?v=3">
 </head>
@@ -610,6 +611,47 @@
     <!-- Near-Earth close approaches. Hidden until the feed has something still ahead. -->
     <section class="card" id="card-asteroids" hidden>
       <h2 data-i18n="card_asteroids">&#129704; Close approaches</h2>
+      <div class="encounter" id="encounter" hidden>
+        <div class="encounter-stage">
+          <canvas id="encounter-canvas" class="encounter-canvas" tabindex="0" data-i18n-aria="enc_canvas" aria-label="Earth–Moon near encounter"></canvas>
+          <p class="encounter-hint" data-i18n="enc_hint">Drag to look around. Scroll or pinch to zoom.</p>
+        </div>
+        <div class="encounter-readout">
+          <p class="encounter-name" id="encounter-name"></p>
+          <p class="encounter-schematic" data-i18n="enc_schematic">Schematic flyby at the published miss distance.</p>
+          <dl class="encounter-facts">
+            <div>
+              <dt data-i18n="enc_when">Close approach</dt>
+              <dd id="encounter-when"></dd>
+            </div>
+            <div>
+              <dt data-i18n="enc_miss">Miss distance</dt>
+              <dd id="encounter-miss"></dd>
+            </div>
+            <div>
+              <dt data-i18n="enc_speed">Relative speed</dt>
+              <dd id="encounter-speed"></dd>
+            </div>
+            <div>
+              <dt data-i18n="enc_size">Estimated diameter</dt>
+              <dd id="encounter-size"></dd>
+            </div>
+            <div>
+              <dt data-i18n="enc_passage">Passage</dt>
+              <dd id="encounter-passage"></dd>
+            </div>
+          </dl>
+        </div>
+        <div class="encounter-controls">
+          <div class="encounter-cluster">
+            <button type="button" class="encounter-btn" id="encounter-prev" data-i18n="enc_prev">Previous</button>
+            <button type="button" class="encounter-btn encounter-play" id="encounter-play" aria-pressed="true">Pause</button>
+            <button type="button" class="encounter-btn" id="encounter-next" data-i18n="enc_next">Next</button>
+          </div>
+          <p class="encounter-index" id="encounter-index" aria-live="polite">1 / 1</p>
+          <div class="encounter-progress" aria-hidden="true"><span class="encounter-progress-fill" id="encounter-progress-fill"></span></div>
+        </div>
+      </div>
       <ul class="small-body-list" id="asteroid-list" data-i18n-aria="ast_list_label" aria-label="Close approaches"></ul>
       <p class="small-body-note" data-i18n="ast_note">Distances are predictions from current orbits.</p>
       <div class="small-body-foot">
@@ -734,7 +776,7 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=26"></script>
+  <script src="i18n.js?v=27"></script>
   <script src="location.js?v=2"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="orrery-math.js?v=2"></script>
@@ -748,7 +790,9 @@
   <script src="sky-map.js?v=1"></script>
   <script src="passes.js?v=1"></script>
   <script src="launches.js?v=1"></script>
-  <script src="small-bodies.js?v=1"></script>
+  <script src="encounter-math.js?v=1"></script>
+  <script src="encounter.js?v=1"></script>
+  <script src="small-bodies.js?v=2"></script>
   <script src="tides.js?v=4"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>

@@ -181,11 +181,12 @@ test('tides keep the blue Earth by day and a two-tone grey diagram at night', ()
 test('night mode is a live attribute change, and the new views listen for it', () => {
   const app = read('app.js');
   assert.match(app, /new CustomEvent\('orbitly:night'/);
-  ['meteor-showers.js', 'orrery.js', 'tides.js'].forEach((name) => {
+  ['meteor-showers.js', 'orrery.js', 'tides.js', 'encounter.js'].forEach((name) => {
     assert.match(read(name), /addEventListener\('orbitly:night'/);
   });
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v47/);
+  assert.match(worker, /orbitly-v48/);
+  assert.match(read('encounter.css'), /html\[data-night="on"\] \.encounter-progress-fill/);
   assert.match(read('meteor-showers.css'), /html\[data-night="on"\] \.radiant-compass-needle[\s\S]*filter:\s*none/);
   assert.match(read('tour.css'), /html\[data-night="on"\] \.tour-progress-fill \{ background: #d8d8d8; \}/);
   assert.match(read('tides.css'), /html\[data-night="on"\] \{\s*--tide-solar: #8f8f8f;/);

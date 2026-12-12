@@ -104,32 +104,40 @@
       return;
     }
     list.textContent = '';
-    next.forEach(function (item) { list.appendChild(asteroidRow(item)); });
+    next.forEach(function (item, i) { list.appendChild(asteroidRow(item, i)); });
+    if (window.OrbitlyEncounter) OrbitlyEncounter.setApproaches(next);
     paintUpdated('asteroid-updated', asteroids);
     arm();
   }
 
-  function asteroidRow(item) {
+  function asteroidRow(item, index) {
     var distance = finite(item.distanceLd);
     var close = distance != null && distance <= 1;
     var row = document.createElement('li');
     row.className = 'small-body-row' + (close ? ' is-close' : '');
     if (close) row.setAttribute('data-close', 'true');
 
+    var select = document.createElement('button');
+    select.type = 'button';
+    select.className = 'small-body-select';
+    select.addEventListener('click', function () {
+      if (window.OrbitlyEncounter) OrbitlyEncounter.focus(index);
+    });
+
     var name = document.createElement('div');
     name.className = 'small-body-name';
     name.textContent = item.name || '';
-    row.appendChild(name);
+    select.appendChild(name);
 
     var when = document.createElement('div');
     when.className = 'small-body-when';
     when.textContent = localWhen(item.time);
-    row.appendChild(when);
+    select.appendChild(when);
     if (item.timeUncertain) {
       var uncertain = document.createElement('div');
       uncertain.className = 'small-body-uncertain';
       uncertain.textContent = tr('ast_uncertain');
-      row.appendChild(uncertain);
+      select.appendChild(uncertain);
     }
 
     var meta = document.createElement('div');
@@ -140,7 +148,8 @@
     if (size) meta.appendChild(span(size));
     var speed = finite(item.speedKmS);
     if (speed != null) meta.appendChild(span(tr('ast_speed', speed)));
-    if (meta.childNodes.length) row.appendChild(meta);
+    if (meta.childNodes.length) select.appendChild(meta);
+    row.appendChild(select);
     return row;
   }
 
