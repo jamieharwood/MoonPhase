@@ -12,13 +12,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * Read-only JSON for the dashboard's space-weather strip and upcoming launches. The envelope
- * is the same for every feed: {@code data}, {@code fetchedAt}, {@code stale}, {@code attribution}.
- * These routes are not part of the snapshot, history, or MCP APIs.
+ * Read-only JSON for the dashboard's space-weather strip, upcoming launches, and station
+ * elements. The envelope is the same for every feed: {@code data}, {@code fetchedAt},
+ * {@code stale}, {@code attribution}. These routes are not part of the snapshot, history,
+ * or MCP APIs.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -27,6 +29,7 @@ public class FeedsController {
 
     static final String ATTRIBUTION = "Space weather data by NOAA SWPC";
     static final String LAUNCH_ATTRIBUTION = "Launch data by The Space Devs";
+    static final String SATELLITE_ATTRIBUTION = "Orbital elements by CelesTrak";
 
     /** {@code GET /api/launches} when {@code limit} is omitted. */
     static final int LAUNCH_LIMIT_DEFAULT = 8;
@@ -35,11 +38,14 @@ public class FeedsController {
 
     private final SpaceWeatherFeed feed;
     private final LaunchesFeed launches;
+    private final SatelliteElementsFeed satellites;
     private final AppProperties.Feeds feeds;
 
-    public FeedsController(SpaceWeatherFeed feed, LaunchesFeed launches, AppProperties properties) {
+    public FeedsController(SpaceWeatherFeed feed, LaunchesFeed launches, SatelliteElementsFeed satellites,
+                           AppProperties properties) {
         this.feed = feed;
         this.launches = launches;
+        this.satellites = satellites;
         this.feeds = properties.getFeeds();
     }
 
@@ -67,6 +73,32 @@ public class FeedsController {
         LaunchesReport.Page page = value.value().limited(clampLaunchLimit(limit));
         return envelope(Optional.of(new FeedCache.Snapshot<>(page, value.fetchedAt(), value.stale())),
                 feeds.getLaunchesTtl(), LAUNCH_ATTRIBUTION);
+    }
+
+    /**
+     * Elements for the allow-listed stations. {@code ids} defaults to ISS, Tiangong and Hubble.
+     * A catalog number outside that list is rejected and is never fetched.
+     */
+    @GetMapping(value = "/api/satellites/elements", produces = "application/json")
+    public ResponseEntity<Map<String, Object>> satelliteElements(
+            @RequestParam(value = "ids", required = false) String ids) {
+        final List<Integer> wanted;
+        try {
+            wanted = SatelliteElementsFeed.parseIds(ids);
+        } catch (IllegalArgumentException rejected) {
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).build();
+        }
+        Optional<FeedCache.Snapshot<SatelliteElements>> snapshot = satellites.elements();
+        if (snapshot.isEmpty()) {
+            return ResponseEntity.status(503).cacheControl(CacheControl.noStore()).build();
+        }
+        FeedCache.Snapshot<SatelliteElements> value = snapshot.get();
+        SatelliteElements selected = value.value().select(wanted);
+        if (selected.satellites().isEmpty()) {
+            return ResponseEntity.status(503).cacheControl(CacheControl.noStore()).build();
+        }
+        return envelope(Optional.of(new FeedCache.Snapshot<>(selected, value.fetchedAt(), value.stale())),
+                feeds.getSatelliteElementsTtl(), SATELLITE_ATTRIBUTION);
     }
 
     /** Missing, tiny, and oversized limits become a value in {@code 1..10}. */
