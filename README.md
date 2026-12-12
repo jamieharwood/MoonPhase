@@ -371,6 +371,9 @@ All configuration is via environment variables (or `application.properties`):
 | `FEEDS_SPACE_WEATHER_TTL` / `FEEDS_SPACE_WEATHER_STALE` | `10m` / `6h` | How long the Kp, G-scale and solar-wind feed stays fresh, and how long a failed refresh may keep serving the previous payload. |
 | `FEEDS_AURORA_OVAL_TTL` / `FEEDS_AURORA_OVAL_STALE` | `30m` / `6h` | Same, for the downsampled Ovation aurora oval. |
 | `FEEDS_LAUNCHES_TTL` / `FEEDS_LAUNCHES_STALE` | `30m` / `6h` | Same, for upcoming launches (`GET /api/launches`, Launch Library 2). One upstream call per refresh, so a healthy cache stays at two calls an hour. A `429` holds further calls until the throttle window opens; the previous list is served in the meantime. |
+| `FEEDS_ASTEROIDS_TTL` / `FEEDS_ASTEROIDS_STALE` | `12h` / `48h` | Same, for near-Earth close approaches (`GET /api/asteroids?max=8`, NASA/JPL CNEOS). `max` is clamped to 1–20. Distances are lunar distances from the current orbit solution. |
+| `FEEDS_COMETS_TTL` / `FEEDS_COMETS_STALE` | `6h` / `48h` | Same, for bright comets (`GET /api/comets`, COBS). The request is not gzip-encoded; a gzip body is inflated on the server. |
+| `FEEDS_COMETS_MAX_MAG` | `10.0` | Active comets fainter than this estimated brightness are left off `GET /api/comets` (`app.feeds.comets.max-mag`). |
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | MongoDB connection URI, e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | Set to `false` to disable the MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | When set, `/mcp` requires `Authorization: Bearer <key>` |

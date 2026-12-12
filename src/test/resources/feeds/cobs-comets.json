@@ -1,0 +1,18 @@
+{
+  "info": {"page": 1, "pages": 1, "recordsTotal": 10},
+  "objects": [
+    {"fullname": "C/2024 A1 (Ninth)", "current_mag": "9.4", "is_active": true, "peak_mag": "6.1", "peak_mag_date": "2026-03-01", "perihelion_date": "2026-02-20 12:00"},
+    {"fullname": "C/2020 Z1 (Dim)", "current_mag": "12.0", "is_active": true, "peak_mag": "11", "peak_mag_date": "2026-01-01", "perihelion_date": "2026-01-01"},
+    {"fullname": "C/2019 Y1 (Inactive)", "current_mag": "4.0", "is_active": false, "peak_mag": "3", "peak_mag_date": "2026-01-01", "perihelion_date": "2026-01-01"},
+    {"fullname": "C/2021 X1 (Blank)", "current_mag": "  ", "is_active": true, "peak_mag": "8", "peak_mag_date": "2026-01-01", "perihelion_date": "2026-01-01"},
+    {"fullname": "C/2021 X2 (Null)", "current_mag": null, "is_active": true, "peak_mag": "8", "peak_mag_date": "2026-01-01", "perihelion_date": "2026-01-01"},
+    {"fullname": "C/2021 X3 (Unreadable)", "current_mag": "n/a", "is_active": true, "peak_mag": "8", "peak_mag_date": "2026-01-01", "perihelion_date": "2026-01-01"},
+    {"fullname": "C/2025 B2 (Bright)", "current_mag": "5.5", "is_active": true, "peak_mag": "4.0", "peak_mag_date": "2026-04-02", "perihelion_date": "2026-04-10"},
+    {"fullname": "P/2023 C3 (Mid)", "current_mag": "7.25", "is_active": true, "peak_mag": null, "peak_mag_date": null, "perihelion_date": "2026-06-01 00:00"},
+    {"fullname": "A/2022 D4 (Edge)", "current_mag": "10.0", "is_active": true, "peak_mag": "9.5", "peak_mag_date": "2026-05-01", "perihelion_date": null},
+    {"fullname": "A/2022 D5 (Over)", "current_mag": "10.1", "is_active": true, "peak_mag": "9", "peak_mag_date": "2026-05-02", "perihelion_date": "2026-05-02"},
+    {"fullname": "C/2026 E1 (Sixth)", "current_mag": "6.0", "is_active": true, "peak_mag": "5.0", "peak_mag_date": "2026-07-01", "perihelion_date": "2026-07-04 08:00"},
+    {"fullname": "C/2026 F1 (Third)", "current_mag": "4.2", "is_active": true, "peak_mag": "3.1", "peak_mag_date": "2026-08-01", "perihelion_date": "2026-08-02"}
+  ],
+  "signature": {"source": "COBS Query API", "version": "1.3"}
+}

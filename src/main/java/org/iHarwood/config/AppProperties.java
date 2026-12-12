@@ -1,5 +1,6 @@
 package org.iHarwood.config;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -91,8 +92,8 @@ public class AppProperties {
 
     /**
      * In-memory feeds behind {@code /api/space-weather}, {@code /api/aurora/oval}, {@code /api/launches},
-     * and {@code /api/satellites/elements}. Turning history off does not turn these off.
-     * Durations use Spring's style ({@code 10m}, {@code 6h}).
+     * {@code /api/satellites/elements}, {@code /api/asteroids}, and {@code /api/comets}.
+     * Turning history off does not turn these off. Durations use Spring's style ({@code 10m}, {@code 6h}).
      */
     public static class Feeds {
         private boolean enabled = true;
@@ -131,6 +132,26 @@ public class AppProperties {
         /** How long a failed refresh may keep serving the previous station elements. */
         @NotNull
         private Duration satelliteElementsStale = Duration.ofHours(24);
+
+        /** How long {@code /api/asteroids} is fresh before a background refresh. */
+        @NotNull
+        private Duration asteroidsTtl = Duration.ofHours(12);
+
+        /** How long a failed refresh may keep serving the previous close-approach list. */
+        @NotNull
+        private Duration asteroidsStale = Duration.ofHours(48);
+
+        /** How long {@code /api/comets} is fresh before a background refresh. */
+        @NotNull
+        private Duration cometsTtl = Duration.ofHours(6);
+
+        /** How long a failed refresh may keep serving the previous comet list. */
+        @NotNull
+        private Duration cometsStale = Duration.ofHours(48);
+
+        /** Selection for {@code /api/comets}. {@code maxMag} is {@code app.feeds.comets.max-mag}. */
+        @Valid
+        private final Comets comets = new Comets();
 
         public boolean isEnabled() {
             return enabled;
@@ -202,6 +223,57 @@ public class AppProperties {
 
         public void setSatelliteElementsStale(Duration satelliteElementsStale) {
             this.satelliteElementsStale = satelliteElementsStale;
+        }
+
+        public Duration getAsteroidsTtl() {
+            return asteroidsTtl;
+        }
+
+        public void setAsteroidsTtl(Duration asteroidsTtl) {
+            this.asteroidsTtl = asteroidsTtl;
+        }
+
+        public Duration getAsteroidsStale() {
+            return asteroidsStale;
+        }
+
+        public void setAsteroidsStale(Duration asteroidsStale) {
+            this.asteroidsStale = asteroidsStale;
+        }
+
+        public Duration getCometsTtl() {
+            return cometsTtl;
+        }
+
+        public void setCometsTtl(Duration cometsTtl) {
+            this.cometsTtl = cometsTtl;
+        }
+
+        public Duration getCometsStale() {
+            return cometsStale;
+        }
+
+        public void setCometsStale(Duration cometsStale) {
+            this.cometsStale = cometsStale;
+        }
+
+        public Comets getComets() {
+            return comets;
+        }
+
+        /** Bright-comet cutoff. Fainter than {@code maxMag} is left off the card. */
+        public static class Comets {
+            @DecimalMin("0.0")
+            @DecimalMax("30.0")
+            private double maxMag = 10.0;
+
+            public double getMaxMag() {
+                return maxMag;
+            }
+
+            public void setMaxMag(double maxMag) {
+                this.maxMag = maxMag;
+            }
         }
     }
 }

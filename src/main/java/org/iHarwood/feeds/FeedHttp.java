@@ -1,5 +1,6 @@
 package org.iHarwood.feeds;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -8,9 +9,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipException;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
@@ -19,6 +23,10 @@ import org.springframework.stereotype.Component;
  * Shared HTTP client for upstream feeds. Connect timeout is 10 seconds and the whole
  * response must arrive within 15 seconds. Bodies larger than {@link #MAX_RESPONSE_BYTES}
  * are rejected so a runaway payload cannot be cached.
+ *
+ * <p>Requests do not send {@code Accept-Encoding}. {@code java.net.http} does not decompress
+ * a body on its own, so a gzip payload (COBS does this when a client asks for it) is inflated
+ * here before it is treated as text.
  */
 @Component
 public class FeedHttp {
@@ -132,10 +140,50 @@ public class FeedHttp {
             if (bytes.length > maxBytes) {
                 throw new IOException("response from " + uri + " exceeds " + maxBytes + " bytes");
             }
+            String encoding = response.headers().firstValue("Content-Encoding").orElse("");
+            bytes = inflateIfGzip(uri, encoding, bytes);
             return new String(bytes, StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedFeedException(e);
         }
+    }
+
+    /**
+     * Inflate a gzip body. A {@code Content-Encoding: gzip} header whose bytes are already
+     * JSON is left as-is, which covers a client that decompressed and left the header behind.
+     */
+    private byte[] inflateIfGzip(URI uri, String encoding, byte[] bytes) throws IOException {
+        boolean header = encoding != null && encoding.toLowerCase(Locale.ROOT).contains("gzip");
+        boolean magic = gzipMagic(bytes);
+        if (!header && !magic) {
+            return bytes;
+        }
+        try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(bytes))) {
+            byte[] inflated = in.readNBytes(maxBytes + 1);
+            if (inflated.length > maxBytes) {
+                throw new IOException("response from " + uri + " exceeds " + maxBytes + " bytes");
+            }
+            return inflated;
+        } catch (ZipException failed) {
+            if (header && !magic && looksLikeJson(bytes)) {
+                return bytes;
+            }
+            throw new IOException("gzip response from " + uri + " could not be read", failed);
+        }
+    }
+
+    private static boolean gzipMagic(byte[] bytes) {
+        return bytes.length >= 2 && (bytes[0] & 0xff) == 0x1f && (bytes[1] & 0xff) == 0x8b;
+    }
+
+    private static boolean looksLikeJson(byte[] bytes) {
+        for (byte value : bytes) {
+            if (value == ' ' || value == '\n' || value == '\r' || value == '\t') {
+                continue;
+            }
+            return value == '{' || value == '[';
+        }
+        return false;
     }
 
     private static String readSnippet(InputStream body) throws IOException {
