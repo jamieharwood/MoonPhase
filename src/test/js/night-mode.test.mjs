@@ -218,7 +218,7 @@ test('night mode is a live attribute change, and the new views listen for it', (
     assert.match(read(name), /addEventListener\('orbitly:night'/);
   });
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v52/);
+  assert.match(worker, /orbitly-v53/);
   assert.match(read('encounter.css'), /html\[data-night="on"\] \.encounter-progress-fill/);
   assert.match(worker, /\/tonight-sky\.js/);
   assert.match(worker, /\/sky-dome\.js/);

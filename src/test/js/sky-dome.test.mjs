@@ -6,6 +6,7 @@ import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const Dome = require('../../main/resources/static/sky-dome.js');
+const Passes = require('../../main/resources/static/passes.js');
 const Astronomy = require('../../main/resources/static/vendor/astronomy.browser.min.js');
 const root = new URL('../../main/resources/static/', import.meta.url);
 
@@ -56,16 +57,81 @@ test('the dome puts north up, east right, and the zenith in the centre', () => {
   assert.equal(Dome.hitTest([{ id: 'sat:iss', x: 10, y: 10 }], 40, 10, 14), null);
 });
 
-test('pass progress and the sweep stay inside one turn', () => {
+test('pass progress stays inside one pass and the countdown stays compact', () => {
   assert.equal(Dome.passProgress(0, 100, 25), 0.25);
   assert.equal(Dome.passProgress(0, 100, -1), null);
   assert.equal(Dome.passProgress(0, 100, 100), 1);
   assert.equal(Dome.passProgress(0, 0, 0), null);
-  assert.equal(Dome.sweepAngle(0, 9000), 0);
-  assert.ok(Math.abs(Dome.sweepAngle(4500, 9000) - 180) < 1e-9);
-  assert.ok(Math.abs(Dome.sweepAngle(9000, 9000)) < 1e-9);
   assert.equal(Dome.clockSpan(65000), '1m 05s');
   assert.equal(Dome.clockSpan(3600000), '1h 00m');
+});
+
+test('the overhead dial is a fixed compass rose with a bearing needle', () => {
+  const marks = Dome.compassMarks();
+  assert.equal(marks.length, 72);
+  assert.equal(marks.filter((mark) => mark.rank === 'minor').length, 48);
+  assert.equal(marks.filter((mark) => mark.rank === 'medium').length, 16);
+  assert.equal(marks.filter((mark) => mark.rank === 'major').length, 4);
+  assert.equal(marks.filter((mark) => mark.rank === 'cardinal').length, 4);
+  assert.deepEqual(marks.find((mark) => mark.deg === 5), { deg: 5, rank: 'minor' });
+  assert.deepEqual(marks.find((mark) => mark.deg === 10), { deg: 10, rank: 'minor' });
+  assert.deepEqual(marks.find((mark) => mark.deg === 15), { deg: 15, rank: 'medium' });
+  assert.deepEqual(marks.find((mark) => mark.deg === 30), { deg: 30, rank: 'medium' });
+  assert.deepEqual(marks.find((mark) => mark.deg === 45), { deg: 45, rank: 'major' });
+  assert.deepEqual(marks.find((mark) => mark.deg === 0), { deg: 0, rank: 'cardinal' });
+  assert.deepEqual(marks.find((mark) => mark.deg === 90), { deg: 90, rank: 'cardinal' });
+  assert.equal(marks.some((mark) => mark.deg % 5 !== 0), false);
+
+  const points = Dome.compassPoints();
+  assert.deepEqual(points.map((point) => point.deg), [0, 45, 90, 135, 180, 225, 270, 315]);
+  assert.deepEqual(points.map((point) => point.key), [
+    'passes_compass_n', 'passes_compass_ne', 'passes_compass_e', 'passes_compass_se',
+    'passes_compass_s', 'passes_compass_sw', 'passes_compass_w', 'passes_compass_nw'
+  ]);
+  assert.equal(points[0].north, true);
+  assert.equal(points.filter((point) => point.cardinal).length, 4);
+
+  const north = Dome.needleTip(0, 100, 100, 40);
+  const east = Dome.needleTip(90, 100, 100, 40);
+  const south = Dome.needleTip(180, 100, 100, 40);
+  assert.ok(Math.abs(north.x - 100) < 1e-9);
+  assert.ok(north.y < 100);
+  assert.ok(east.x > 100);
+  assert.ok(Math.abs(east.y - 100) < 1e-9);
+  assert.ok(Math.abs(south.x - 100) < 1e-6);
+  assert.ok(south.y > 100);
+
+  assert.deepEqual(Dome.bearingOf(0), { degrees: 0, key: 'passes_compass_n' });
+  assert.deepEqual(Dome.bearingOf(45), { degrees: 45, key: 'passes_compass_ne' });
+  assert.deepEqual(Dome.bearingOf(202.4), { degrees: 202, key: 'passes_compass_ssw' });
+  assert.deepEqual(Dome.bearingOf(359.6), { degrees: 0, key: 'passes_compass_n' });
+  assert.equal(Dome.bearingOf(NaN), null);
+  for (let deg = 0; deg < 360; deg += 7.5) {
+    assert.equal(Dome.bearingOf(deg).key, Passes.compassKey(deg), String(deg));
+  }
+
+  const frame = Dome.frameFor(240, 240);
+  assert.ok(frame.horizon < frame.bezel);
+  assert.ok(frame.bezel < 120);
+  assert.ok(frame.northTip < 120);
+  assert.ok(frame.radius === frame.horizon);
+  const phone = Dome.frameFor(390, 220);
+  assert.ok(phone.northTip < phone.size / 2);
+
+  assert.equal(Dome.palette(false).sweep, undefined);
+  assert.equal(Dome.palette(true).sweep, undefined);
+  assert.equal(typeof Dome.palette(true).bezel, 'string');
+  assert.equal(typeof Dome.palette(true).north, 'string');
+  assert.equal(Dome.sweepAngle, undefined);
+
+  const src = fs.readFileSync(new URL('sky-dome.js', root), 'utf8');
+  const css = fs.readFileSync(new URL('sky-views.css', root), 'utf8');
+  assert.equal(/sweep|radar/i.test(src), false);
+  assert.equal(/sweep|radar/i.test(css), false);
+  assert.match(src, /compassMarks/);
+  assert.match(src, /drawNeedle/);
+  assert.match(src, /visibilitychange/);
+  assert.match(src, /prefers-reduced-motion/);
 });
 
 test('planets and a radiant come from astronomy-engine horizons', () => {
@@ -106,6 +172,16 @@ test('every language has the dome strings and the script adds no English of its 
   assert.equal(I18n.t('dome_countdown', '12m 04s'), 'Pass in 12m 04s');
   assert.equal(I18n.t('dome_progress', 40), '40% of this pass');
   assert.equal(I18n.t('dome_alt', 42), 'Altitude 42°');
+  assert.equal(I18n.t('dome_az', 45, 'NE'), 'Azimuth 45° NE');
+  assert.equal(I18n.t('dome_canvas'), 'Compass view of the sky, north up. Rings mark 30°, 60° and the horizon.');
+  I18n.setLang('de');
+  assert.equal(I18n.t('dome_az', 45, 'NO'), 'Azimut 45° NO');
+  I18n.setLang('es');
+  assert.equal(I18n.t('dome_az', 202, 'SSO'), 'Acimut 202° SSO');
+  I18n.setLang('fr');
+  assert.equal(I18n.t('dome_az', 270, 'O'), 'Azimut 270° O');
+  I18n.setLang('pt');
+  assert.equal(I18n.t('dome_az', 180, 'S'), 'Azimute 180° S');
   I18n.setLang('de');
   assert.equal(I18n.t('dome_down'), 'Unter dem Horizont');
   assert.equal(I18n.t('dome_in_pass'), 'Im Überflug');

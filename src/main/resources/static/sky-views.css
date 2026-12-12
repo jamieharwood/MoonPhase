@@ -1,5 +1,6 @@
-/* Tonight timeline and overhead sky dome. Heights stay fixed so the cards
-   do not jump when samples, passes or a selection arrive. */
+/* Tonight timeline and overhead compass. Heights stay fixed so the cards
+   do not jump when samples, passes or a selection arrive. The compass bezel
+   is drawn on the canvas; this file only frames it. */
 
 .tonight-sky { min-width: 0; margin: 0 0 0.75rem; }
 
