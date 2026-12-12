@@ -57,6 +57,15 @@ jobs:
     - name: Solar system orrery
       run: node --test src/test/js/orrery.test.mjs
 
+    - name: Near Earth orbits
+      run: node --test src/test/js/near-earth.test.mjs
+
+    - name: Close approaches list
+      run: node --test src/test/js/small-bodies.test.mjs
+
+    - name: Close-approach flyby
+      run: node --test src/test/js/encounter.test.mjs
+
     - name: Dashboard card layout
       run: node --test src/test/js/layout.test.mjs
 
