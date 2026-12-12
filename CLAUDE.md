@@ -27,6 +27,12 @@ docker compose up -d
 docker build -t jamieharwood/moonphase:latest .
 ```
 
+```bash
+# Browser-side JS tests (Node's built-in runner; CI runs each file on its own)
+node --test 'src/test/js/*.test.mjs'
+node --test src/test/js/orrery.test.mjs
+```
+
 Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`, `EarthAxialTiltTest`, `EarthSpeedTest`, `EquinoxCalculatorTest` are JUnit; the moon-phase ones (`MoonPhaseDebugTest`, `PhaseBoundaryTest`, `JulianDayTest`, etc.) are `main()`-method diagnostic scripts that `./gradlew test` does not run.
 
 ## Architecture
@@ -55,13 +61,15 @@ Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`,
 
 10. `feeds/` — in-memory NOAA SWPC cache (`FeedCache`, `FeedHttp`) behind `GET /api/space-weather` and `GET /api/aurora/oval`, Launch Library 2 upcoming launches behind `GET /api/launches` (`LaunchesFeed`: one upstream call per refresh, 30 min fresh / 6 h stale, `429` hold-off from `Retry-After` or the throttle body), `GET /api/solar-activity` (`SolarActivityFeed`: GOES X-ray 10 min / 6 h, monthly sunspots 12 h / 48 h, and NASA DONKI CMEs 3 h / 24 h only when `NASA_API_KEY` is set; a blank key skips DONKI with no outbound call, the key is never sent to the browser and is masked in logs, and there is no `DEMO_KEY` fallback), CelesTrak OMM elements for ISS (`25544`), Tiangong / Tianhe (`48274`) and Hubble (`20580`) behind `GET /api/satellites/elements` (`SatelliteElementsFeed`: fixed allow-list, 2 h fresh / 24 h stale, TLE fallback at `tle.ivanstanojevic.me` when CelesTrak is unreachable), JPL CNEOS close approaches behind `GET /api/asteroids` (`AsteroidsFeed`: 12 h fresh / 48 h stale, `max` 1–20 default 8), and COBS upcoming bright comets behind `GET /api/comets` (`CometsFeed`: 6 h fresh / 48 h stale, soonest first, `app.feeds.comets.max-mag` default 10; the magnitude is the fainter of COBS's return and an orbit estimate at least 20° from the Sun). It does not write `AstronomicalSnapshot`, history, Awtrix, or `/mcp`. `AuroraKpFetcher` still fills the snapshot's single Kp value on its own schedule. `app.feeds.enabled` (default true) works with history turned off.
 
+11. `meteors/` and `tides/` — calculated on the server, no upstream call and no key. `GET /api/meteor-showers` (`MeteorShowersController`, optional `date` clamped to 1900-01-01..2100-12-31) returns the annual showers from `MeteorShowerCalendar` (IMO / IAU parameters kept in step with `SkyEvents`, status `active`/`peaking`/`peaking_soon`/`upcoming`, a moon rating from `MoonPhase`) in the feed envelope (`data`, `fetchedAt`, `stale`, `attribution`), held per date for 30 min by `MeteorShowerCache`. `GET /api/tides` (`TidesController`, 10 min public cache) returns `TidalMechanics.report(now)`: the equilibrium tide over one synodic month from `MoonEphemeris`, with spring/neap dates. It is not a coastal tide prediction. Like `feeds/`, neither writes the snapshot, history, Awtrix or `/mcp`.
+
 ### Calculation modules (`MoonPhaseModule/`)
 
 Each module is a pure-static utility class with two method styles:
 - `*Now()` — reads current `ZonedDateTime` internally (used by the live compute path)
 - `*(ZonedDateTime)` or `*(LocalDate)` — accepts a specific time (used by `computeForDate()` for historical backfill)
 
-Key modules: `MoonPhase`, `MoonEphemeris`, `MoonDistance`, `SunDistance`, `SunriseSunset`, `PlanetDistance` (interface), `Planets` (enum), `VoyagerDistance`, `NewHorizonsDistance` (via `SpacecraftTrajectory`), `JamesWebbDistance` (live, JPL Horizons), `LeoDataFetcher` (live TLE data from `tle.ivanstanojevic.me`, people-in-space from corquaid's ISS API), `AuroraKpFetcher` (live Kp index from NOAA), `LightTravelTime`, `DayLight`, `EarthSpeed`, `EarthAxialTilt`, `EquinoxCalculator`, `PerihelionAphelion`, `MoonRiseSet` (next moonrise/moonset), `SkyEvents` (meteor showers and eclipses to 2030), `DateUtils`.
+Key modules: `MoonPhase`, `MoonEphemeris`, `MoonDistance`, `SunDistance`, `SunriseSunset`, `PlanetDistance` (interface), `Planets` (enum), `VoyagerDistance`, `NewHorizonsDistance` (via `SpacecraftTrajectory`), `JamesWebbDistance` (live, JPL Horizons), `LeoDataFetcher` (live TLE data from `tle.ivanstanojevic.me`, people-in-space from corquaid's ISS API), `AuroraKpFetcher` (live Kp index from NOAA), `LightTravelTime`, `DayLight`, `EarthSpeed`, `EarthAxialTilt`, `EquinoxCalculator`, `PerihelionAphelion`, `MoonRiseSet` (next moonrise/moonset), `TidalMechanics` (equilibrium tide for the tides card), `SkyEvents` (meteor showers and eclipses to 2030), `DateUtils`.
 
 ### Important design constraints
 
@@ -107,6 +115,17 @@ All config can be set via environment variables. Key ones:
 ### Frontend
 
 Static files in `src/main/resources/static/`. The dashboard (`index.html` + `app.js`) is a PWA with a service worker. It connects to `/api/events` (SSE) for snapshot updates and uses Chart.js for the historical graph. The `↻ Refresh` button calls `POST /api/refresh`. `feeds.js` polls `/api/space-weather` and `/api/aurora/oval` for the aurora strip and does not own the snapshot. `solar-activity.js` uses that same poll for `/api/solar-activity` (the card beside the aurora strip). `launches.js` uses it for `/api/launches` (the upcoming-launches card and the next-crewed chip on People in Space). `passes.js` and `sky-map.js` use it for `/api/satellites/elements`: a ground-track map and passes above 10°, calculated in the browser from the latest elements (never described as real-time). `small-bodies.js` uses it for `/api/asteroids` and `/api/comets` (the next close approaches and up to five upcoming bright comets, soonest first; both cards stay hidden when there is nothing still ahead). A saved location stays in `localStorage`.
+
+Interactive canvas views keep their geometry in a DOM-free `*-math.js` file (tested from `src/test/js/`) beside the drawing file, and none of them refresh the snapshot or call the network on their own:
+- `orrery.js` / `orrery-math.js` — Solar System in Motion: an angled, draggable, zoomable orrery (Mercury to Pluto) from the same JPL Keplerian tables as the server, with astronomy-engine for constellations and altitude.
+- `near-earth.js` / `near-earth-math.js` — a draggable Earth on the Near Earth card. ISS, Tiangong and Hubble use the `/api/satellites/elements` orbits once loaded; Starlink and Kuiper shells use typical altitude and inclination. Radii are exaggerated; the readout stays in km.
+- `encounter.js` / `encounter-math.js` — a schematic Earth–Moon flyby at each close approach's miss distance (in lunar distances). It cycles through the approaches; clicking a row in `small-bodies.js` focuses and pauses it.
+- `meteor-showers.js` — the Radiant sky card, polling `/api/meteor-showers`. A sketch of each radiant (streaks follow ZHR, not a count), and with a saved location a compass bearing that follows the phone's compass.
+- `sky-dome.js` — the zenith compass on the Overhead card (satellite passes, planets and the Moon for the saved place, and radiants within two days of a peak).
+- `tonight-sky.js` — the altitude-through-the-night timeline on the Tonight card, from `tonight.js` samples, `/api/sky-events` and passes.
+- `tides.js` — the Earth–Moon Tides card, drawing `/api/tides` with play/pause and a scrubber. A saved location adds equilibrium high and low times for the scrubbed instant.
+
+Dashboard chrome: `cards.js` adds Maximize and the Data source popup to every card. `layout.js` lets the reader drag cards into a new order and hide them, saved only in this browser (one versioned `localStorage` record; cards it doesn't know are appended and shown). It is separate from the `hidden` attribute feed cards use while empty. `tour.js` is the guided tour (header **Tour** button or `T`; `→` skips). It maximizes each visible showcase card in turn with a caption from what that card drew, skips hidden ones, and puts the layout back on exit. Its dwell and loop settings are kept in `localStorage`. Night mode must dim every new view (`night-mode.test.mjs`).
 
 The animated moon is ported from (and kept in step with) the Orbitly desktop app: `flight.js` holds the flight paths and Sky Calendar shows (a port of its `flight.py` / `skyshow.py`) and `spaceart.js` the canvas drawings (`spaceart.py` / `moonart.py`). Now and then the rocket leaves its landing loop for an outing over the whole page (a tour, the catch tower, Mars with a landing, the other planets and Pluto, or JWST / Voyager / New Horizons), near-Earth craft (ISS, Tiangong, Hubble, Starlink and Kuiper trains) drift across, meteors fly on shower nights (±2 days of the peak), and eclipses play on the moon on their day. These draw on `#flight-layer`, a fixed see-through canvas that never takes clicks; they only run with the animated graphic on and not under `prefers-reduced-motion`. From the browser console, `orbitlyDemo.outing('saturn')`, `orbitlyDemo.pass('starlink')`, `orbitlyDemo.day('2027-08-02')` and `orbitlyDemo.state()` force and inspect them. New static files must be added to `service-worker.js`'s precache list (and its cache name bumped).
 

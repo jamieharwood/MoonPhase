@@ -71,6 +71,7 @@ The sticky header is the **☰ Menu**. A choice applies immediately and leaves t
 | **Language** | English, German, Spanish, French, or Portuguese. Defaults to the browser language. Strings are shared with the Orbitly Android app. |
 | **Location** | Optional. "Use my location", or type a latitude and longitude, then Save. Clear removes it. Used only for the on-device sky features above. |
 | **Flybys** | **Planets** (rocket trips, including tours and the catch tower), **Satellites** (ISS, Tiangong, Hubble, Starlink, and Kuiper), and **Sky events** (meteors and eclipses on their days). All on by default. |
+| **Dashboard layout** | Every card with move up / move down and show / hide. **Reset layout** restores the default order and shows everything. Saved only on this device. |
 | **Notifications** | Geomagnetic storms (NOAA G1 and above) and full moons. See [Browser notifications](#browser-notifications). |
 | **⇩ Install App** | Installs the PWA where the browser offers it. |
 | **Support / Sponsor / Feedback** | [Ko-fi](https://ko-fi.com/F1F24JHIW), [GitHub Sponsors](https://github.com/sponsors/jamieharwood), and an email to feedback@greenlarma.com. | <!-- // pragma: allowlist secret -->
@@ -79,6 +80,10 @@ The sticky header is the **☰ Menu**. A choice applies immediately and leaves t
 ### Card controls
 
 Every card has **Maximize** and **Data source**. Maximize fills the page (Restore, or Escape, puts it back). Data source opens a popup for that card. Feed cards also show the attribution string from the API once the response has arrived. The sources are listed under [Data sources](#data-sources).
+
+Drag a card by its handle to move it; the order, and any cards hidden under Settings → Dashboard layout, stay in this browser only. Cards added in a later release appear at the end.
+
+**Tour** in the header (or the `T` key) starts a guided tour: each visible card is maximized in turn with a caption from what it is showing. `→` skips ahead, and Escape or **Exit** puts the dashboard back as it was. The time per card (10–20 s) and whether it loops are remembered.
 
 ### Cards
 
@@ -93,13 +98,17 @@ Illumination, phase name, a lunar-cycle bar ("Day N of 29.5"), the eight phases 
   - **Sky calendar** — meteors for two nights either side of a shower peak; the Earth's shadow on a lunar eclipse; the Sun behind the Moon on a solar eclipse.
   - Drawn on `#flight-layer`, which does not take clicks, and switched off when the system asks for reduced motion. From the console: `orbitlyDemo.outing('saturn')`, `orbitlyDemo.pass('starlink')`, `orbitlyDemo.day('2027-08-02')`, `orbitlyDemo.state()`.
 
+#### Earth–Moon Tides
+
+The equilibrium tide for the current lunar month from `GET /api/tides`: Earth, Moon and the two tidal bulges, a tidal index (1 = the Moon at its mean distance), lunar distance, phase, and the next spring and neap tides. **Play** and the scrubber move through the month. With a saved location the card adds the equilibrium high and low times for that place at the scrubbed instant; times follow longitude, and latitude only scales the range. It is the open-ocean astronomical tide, not a coastal tide table.
+
 #### Tonight
 
-Planets for the night ahead, calculated in the browser with the vendored [astronomy-engine](https://github.com/cosinekitty/astronomy) (2.1.19). Mercury through Saturn are listed; **More** opens Uranus and Neptune. With a saved location the card adds altitude and moonrise and moonset for that place. Times follow the device clock, and a note appears when the saved longitude sits in another zone. The Sun's altitude is only the darkness check inside the calculation.
+Planets for the night ahead, calculated in the browser with the vendored [astronomy-engine](https://github.com/cosinekitty/astronomy) (2.1.19). Mercury through Saturn are listed; **More** opens Uranus and Neptune. With a saved location the card adds altitude and moonrise and moonset for that place. Times follow the device clock, and a note appears when the saved longitude sits in another zone. The Sun's altitude is only the darkness check inside the calculation. A timeline shows altitude through the dark window, with meteor showers, eclipses, and (when the Overhead card has them) satellite passes.
 
-#### Solar System
+#### Solar System in Motion
 
-Mercury through Pluto: distance from the Sun, and light-travel time, in the selected units.
+Mercury through Pluto: distance from the Sun, and light-travel time, in the selected units. Above the list, an angled orrery from the same JPL Keplerian elements: drag to rotate, scroll or pinch to zoom, switch between angled and top-down, inner planets or the whole system, and play or scrub the date at a day, week, or month per second. Selecting a planet shows its period, speed, distance from the Sun and Earth, constellation, and — with a saved location — whether it is in the evening, morning, or dark sky.
 
 #### Earth
 
@@ -129,6 +138,10 @@ The next sky events from `GET /api/sky-events` (default 8, `count` up to 40, opt
 
 The shower panel adds a countdown, a dark-skies tag from the moonlight (dark at or below 25% lit, some through 60%, bright above that), the radiant constellation, and — with a saved location — radiant altitude from astronomy-engine. Within three days of the peak the browser asks [Open-Meteo](https://open-meteo.com/) for cloud cover and shows go / maybe / no-go.
 
+#### Radiant sky
+
+Annual meteor showers from `GET /api/meteor-showers`: active, peaking, peaking soon, or upcoming, with the window, zenithal hourly rate, entry speed, parent body, and a moonlight rating (excellent, good, fair, poor). A sketch of the selected radiant among bright guide stars has streaks that follow the peak rate, not a count of meteors overhead. With a saved location the radiant becomes a compass bearing, and on a phone the dial follows the phone as it turns. Attribution: "Shower parameters by the IMO and the IAU Meteor Data Center. Moonlight by Orbitly."
+
 #### Near Earth
 
 Altitudes in km or miles, never AU.
@@ -140,9 +153,11 @@ Altitudes in km or miles, never AU.
 | People in space | Per spacecraft, with the total in the header. Craft docked to the ISS are marked **★**. A footnote gives the ISS crew count. |
 | Next crewed flight | A chip from Launch Library 2 when a crewed launch is in the cached list |
 
+A draggable Earth above the table shows the orbits: ISS, Tiangong and Hubble from their latest elements once the Overhead feed has loaded them, and the Starlink and Kuiper shells at a typical altitude and inclination. The picture spreads the altitudes out so low Earth orbit is readable; the readout stays in km.
+
 #### Overhead
 
-Ground tracks of ISS (25544), Tiangong / Tianhe (48274), and Hubble (20580), drawn in the browser with vendored [satellite.js](https://github.com/shashwatak/satellite-js) (6.0.1) and a [Natural Earth](https://www.naturalearthdata.com/) 1:110m land outline. Elements come from `GET /api/satellites/elements` (CelesTrak OMM, TLE API if CelesTrak cannot be reached). The card says positions are calculated from the latest elements. Passes above 10° in the next 48 hours need a saved location; the list is hidden until then. The card itself stays hidden until elements arrive.
+Ground tracks of ISS (25544), Tiangong / Tianhe (48274), and Hubble (20580), drawn in the browser with vendored [satellite.js](https://github.com/shashwatak/satellite-js) (6.0.1) and a [Natural Earth](https://www.naturalearthdata.com/) 1:110m land outline. Elements come from `GET /api/satellites/elements` (CelesTrak OMM, TLE API if CelesTrak cannot be reached). The card says positions are calculated from the latest elements. Passes above 10° in the next 48 hours need a saved location; the list is hidden until then. The card itself stays hidden until elements arrive. A zenith compass (north up, rings at 30° and 60°) places the passing satellites, the planets and the Moon for the saved place, and any shower radiant within two days of its peak; selecting one draws its bearing.
 
 #### Deep space
 
@@ -154,7 +169,7 @@ James Webb (L2) in km or miles. Voyager 1, Voyager 2, and New Horizons in the se
 
 #### Close approaches
 
-`GET /api/asteroids` (NASA/JPL CNEOS). Up to five approaches still ahead, distances in lunar distances from the current orbit solution, with a size range when the feed has one. Hidden when nothing is still ahead. Attribution: "Close-approach data by NASA/JPL CNEOS".
+`GET /api/asteroids` (NASA/JPL CNEOS). Up to five approaches still ahead, distances in lunar distances from the current orbit solution, with a size range when the feed has one. A draggable Earth–Moon view flies each object past at its published miss distance, cycling through the list; click a row to hold on that one. The flyby is a schematic, not the real trajectory. Hidden when nothing is still ahead. Attribution: "Close-approach data by NASA/JPL CNEOS".
 
 #### Bright comets
 
@@ -290,6 +305,8 @@ Streams are `{service_name="orbitly", source="web", event="load"|"reload"|"back_
 | `GET` | `/api/launches?limit=N` | Upcoming launches. `limit` defaults to 8 and is clamped to 1–10. `nextCrewed` is chosen from the full cached list of 10. |
 | `GET` | `/api/satellites/elements?ids=` | OMM elements. `ids` defaults to `25544,48274,20580`. Any other catalogue number is `400` and is never fetched. |
 | `GET` | `/api/asteroids?max=N` | Close approaches still ahead. `max` defaults to 8 and is clamped to 1–20. |
+| `GET` | `/api/meteor-showers?date=YYYY-MM-DD` | Annual showers with status, window, ZHR, radiant, guide stars, and moonlight rating. Calculated on the server, no feed or key. `date` defaults to today (UTC) and is clamped to 1900-01-01..2100-12-31. Same envelope as the feeds below. |
+| `GET` | `/api/tides` | Equilibrium tide over the current synodic month: tidal index samples, lunar distance, phase, and spring and neap dates. Plain JSON, cached for 10 minutes. |
 | `GET` | `/api/comets` | Upcoming comets at or brighter than `FEEDS_COMETS_MAX_MAG`, soonest first, at most 5. |
 
 Feed routes exist only when `FEEDS_ENABLED` is true (the default) and the app is serving the web UI. Each success is:
@@ -313,6 +330,7 @@ Feed routes exist only when `FEEDS_ENABLED` is true (the default) and the app is
 | `/api/satellites/elements` | Orbital elements by CelesTrak |
 | `/api/asteroids` | Close-approach data by NASA/JPL CNEOS |
 | `/api/comets` | Comet observations by COBS |
+| `/api/meteor-showers` | Shower parameters by the IMO and the IAU Meteor Data Center. Moonlight by Orbitly. |
 
 ### Health
 
@@ -414,6 +432,8 @@ Calculated in Orbitly, and named in the card popups:
 | Solar system | JPL approximate planetary positions (E. M. Standish); Sun–Earth from Orbitly's mean-anomaly orbit |
 | Earth | NOAA solar calculator (daylight, and sunrise and sunset as UTC clock times); IAU obliquity; vis-viva speed |
 | Upcoming events | Average solstice dates; early-January perihelion and early-July aphelion |
+| Earth–Moon tides | Equilibrium tide (lunar and solar terms) on Paul Schlyter's lunar and solar elements |
+| Radiant sky | IMO working list and IAU Meteor Data Center parameters, with Orbitly's moon phase |
 | History | The same snapshot fields, stored for the chart |
 | Deep space | JPL Horizons for James Webb on each refresh; Horizons state vectors for Voyager 1, Voyager 2, and New Horizons |
 
@@ -440,6 +460,8 @@ Calculated in the browser from those feeds, with libraries vendored under `src/m
 |---|---|
 | Tonight, meteor radiant altitude, pass darkness | astronomy-engine 2.1.19 (MIT) |
 | Ground tracks and passes above 10° | satellite.js 6.0.1 (MIT) |
+| Solar System in Motion | JPL Keplerian elements (same tables as the server); astronomy-engine for constellations and altitude |
+| Near Earth orbits, Overhead compass | satellite.js and astronomy-engine |
 | Map outline | Natural Earth 1:110m land, public domain (`world-110m.json`) |
 | Cloud cover near a shower peak | Open-Meteo, called by the browser. Coordinates are sent only to Open-Meteo. |
 
@@ -497,13 +519,19 @@ Generate keys with `openssl rand -hex 32`. Never commit a real `NASA_API_KEY`, `
 ./gradlew test --tests "org.iHarwood.calculation.CalculationOrchestratorTest"
 ```
 
+Browser-side logic (orrery, tides, layout, tour, passes, and the rest) is tested with Node's built-in runner:
+
+```bash
+node --test 'src/test/js/*.test.mjs'
+```
+
 Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`, `EarthAxialTiltTest`, `EarthSpeedTest`, and `EquinoxCalculatorTest` are JUnit. The moon-phase `main()` scripts (`MoonPhaseDebugTest`, `PhaseBoundaryTest`, `JulianDayTest`, and the rest) are not run by `./gradlew test`.
 
 ## How it fits together
 
 `Main` runs the cron and one pass at startup. `CalculationOrchestrator` is the only place an `AstronomicalSnapshot` is built. The snapshot is published to the dashboard before Awtrix is pushed, so a slow clock does not hold the page. A `ReentrantLock` with `tryLock()` skips an overlapping cron and manual refresh instead of queueing it.
 
-`org.iHarwood.feeds` caches the NOAA, Launch Library, CelesTrak, CNEOS, COBS, and optional DONKI responses in memory, behind `FeedsController`. Those payloads stay off the snapshot, off history, off Awtrix, and off `/mcp`.
+`org.iHarwood.feeds` caches the NOAA, Launch Library, CelesTrak, CNEOS, COBS, and optional DONKI responses in memory, behind `FeedsController`. Those payloads stay off the snapshot, off history, off Awtrix, and off `/mcp`. `org.iHarwood.meteors` and `org.iHarwood.tides` are calculated on the server with no upstream call, and stay off those as well.
 
 `HistoryService` writes MongoDB only when `app.history.enabled=true`. Boot's Mongo auto-configuration is excluded; `MongoConfig` creates the client itself. Code that touches history takes `Optional<HistoryService>`.
 
