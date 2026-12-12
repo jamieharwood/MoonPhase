@@ -90,8 +90,9 @@ public class AppProperties {
     }
 
     /**
-     * In-memory feeds behind {@code /api/space-weather}, {@code /api/aurora/oval}, and {@code /api/launches}.
-     * Turning history off does not turn these off. Durations use Spring's style ({@code 10m}, {@code 6h}).
+     * In-memory feeds behind {@code /api/space-weather}, {@code /api/aurora/oval}, {@code /api/launches},
+     * and {@code /api/satellites/elements}. Turning history off does not turn these off.
+     * Durations use Spring's style ({@code 10m}, {@code 6h}).
      */
     public static class Feeds {
         private boolean enabled = true;
@@ -119,6 +120,17 @@ public class AppProperties {
         /** How long a failed refresh may keep serving the previous launch list. */
         @NotNull
         private Duration launchesStale = Duration.ofHours(6);
+
+        /**
+         * How long station elements stay fresh. Two hours matches CelesTrak's request to
+         * pull a GP set at most once in that window.
+         */
+        @NotNull
+        private Duration satelliteElementsTtl = Duration.ofHours(2);
+
+        /** How long a failed refresh may keep serving the previous station elements. */
+        @NotNull
+        private Duration satelliteElementsStale = Duration.ofHours(24);
 
         public boolean isEnabled() {
             return enabled;
@@ -174,6 +186,22 @@ public class AppProperties {
 
         public void setLaunchesStale(Duration launchesStale) {
             this.launchesStale = launchesStale;
+        }
+
+        public Duration getSatelliteElementsTtl() {
+            return satelliteElementsTtl;
+        }
+
+        public void setSatelliteElementsTtl(Duration satelliteElementsTtl) {
+            this.satelliteElementsTtl = satelliteElementsTtl;
+        }
+
+        public Duration getSatelliteElementsStale() {
+            return satelliteElementsStale;
+        }
+
+        public void setSatelliteElementsStale(Duration satelliteElementsStale) {
+            this.satelliteElementsStale = satelliteElementsStale;
         }
     }
 }

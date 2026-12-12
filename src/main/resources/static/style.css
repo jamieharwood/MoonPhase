@@ -2241,3 +2241,184 @@ html[data-night="on"] .theme-grid { opacity: 0.45; pointer-events: none; }
     animation: none;
   }
 }
+
+/* ===== Overhead: ground track and passes, calculated on this device ===== */
+#card-passes { min-width: 0; }
+#card-passes[hidden] { display: none; }
+#card-passes h2 { margin-bottom: 0.45rem; }
+
+.passes-calculated {
+  margin: 0 0 0.7rem;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.sky-map-wrap { min-width: 0; }
+
+.sky-map {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: hidden;
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sky-land { fill: var(--text-secondary); fill-opacity: 0.28; }
+.sky-graticule {
+  fill: none;
+  stroke: var(--text-secondary);
+  stroke-opacity: 0.22;
+  stroke-width: 0.35;
+}
+.sky-track {
+  fill: none;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.sky-track[data-craft="iss"] { stroke: var(--text-glow); }
+.sky-track[data-craft="tiangong"] { stroke: var(--accent-amber); stroke-dasharray: 5 3; }
+.sky-track[data-craft="hubble"] { stroke: var(--text-primary); stroke-dasharray: 1.5 2.5; }
+.sky-dot { stroke: var(--bg-deep); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sky-dot[data-craft="iss"] { fill: var(--text-glow); }
+.sky-dot[data-craft="tiangong"] { fill: var(--accent-amber); }
+.sky-dot[data-craft="hubble"] { fill: var(--text-primary); }
+.sky-you { fill: var(--text-primary); stroke: var(--bg-card); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sky-label {
+  fill: var(--text-primary);
+  font-size: 8px;
+  font-family: var(--font-mono);
+}
+
+.passes-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.passes-legend li { display: flex; align-items: center; gap: 0.35rem; }
+.passes-legend li[hidden] { display: none; }
+
+.passes-swatch {
+  width: 1.15rem;
+  height: 0;
+  border-top: 2px solid var(--text-glow);
+}
+.passes-legend [data-craft="tiangong"] .passes-swatch {
+  border-top-color: var(--accent-amber);
+  border-top-style: dashed;
+}
+.passes-legend [data-craft="hubble"] .passes-swatch {
+  border-top-color: var(--text-primary);
+  border-top-style: dotted;
+}
+.passes-legend [data-craft="you"] .passes-swatch {
+  width: 0.45rem;
+  height: 0.45rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-primary);
+}
+
+.passes-warnings {
+  list-style: none;
+  margin: 0.55rem 0 0;
+  padding: 0;
+}
+.passes-warnings:empty { display: none; }
+.passes-warnings li {
+  color: var(--accent-amber);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.passes-working,
+.passes-empty {
+  margin: 0.65rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.passes-working[hidden],
+.passes-empty[hidden],
+#passes-prompt[hidden] { display: none; }
+
+.passes-list {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  max-height: 16rem;
+  overflow: auto;
+}
+.passes-list:empty { display: none; }
+
+.passes-row {
+  display: grid;
+  grid-template-columns: minmax(4.2rem, 0.7fr) auto minmax(0, 1.4fr);
+  gap: 0.2rem 0.6rem;
+  align-items: baseline;
+  padding: 0.38rem 0;
+  border-top: 1px solid var(--row-border);
+}
+.passes-list .passes-row:first-child { border-top: 0; }
+
+.passes-name { color: var(--text-primary); }
+.passes-when {
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.passes-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem 0.45rem;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.passes-el { color: var(--text-primary); white-space: nowrap; }
+.passes-visible {
+  display: inline-block;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--accent-green);
+  border-radius: var(--radius);
+  color: var(--accent-green);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+#passes-prompt { margin-top: 0.75rem; }
+#card-passes .card-note { margin-top: 0.75rem; }
+
+@media (max-width: 480px) {
+  .passes-row {
+    grid-template-columns: 1fr auto;
+    align-items: start;
+  }
+  .passes-meta {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+  .sky-label { font-size: 9px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #card-passes,
+  .sky-map,
+  .passes-row,
+  .passes-visible,
+  #card-passes .location-btn {
+    transition: none;
+    animation: none;
+  }
+}

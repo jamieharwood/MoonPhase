@@ -14,6 +14,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FeedsControllerTest {
@@ -31,7 +33,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(report, Instant.parse("2026-05-11T12:30:00Z"), true)));
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SatelliteElementsFeed.class), new AppProperties());
 
         var response = controller.spaceWeather();
         assertEquals(200, response.getStatusCode().value());
@@ -59,7 +61,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.auroraOval()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(oval, Instant.parse("2026-05-11T12:30:00Z"), false)));
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SatelliteElementsFeed.class), new AppProperties());
 
         var response = controller.auroraOval();
         assertEquals(200, response.getStatusCode().value());
@@ -77,7 +79,7 @@ class FeedsControllerTest {
         SpaceWeatherFeed feed = mock(SpaceWeatherFeed.class);
         when(feed.spaceWeather()).thenReturn(Optional.empty());
         when(feed.auroraOval()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), new AppProperties());
+        FeedsController controller = new FeedsController(feed, mock(LaunchesFeed.class), mock(SatelliteElementsFeed.class), new AppProperties());
 
         var weather = controller.spaceWeather();
         var oval = controller.auroraOval();
@@ -99,7 +101,7 @@ class FeedsControllerTest {
         LaunchesFeed feed = mock(LaunchesFeed.class);
         when(feed.upcoming()).thenReturn(Optional.of(
                 new FeedCache.Snapshot<>(page, Instant.parse("2026-12-12T12:00:00Z"), false)));
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, new AppProperties());
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, mock(SatelliteElementsFeed.class), new AppProperties());
 
         var omitted = controller.launches(null);
         assertEquals(200, omitted.getStatusCode().value());
@@ -134,9 +136,72 @@ class FeedsControllerTest {
     void launchesWithNothingCachedMustNotBeStored() {
         LaunchesFeed feed = mock(LaunchesFeed.class);
         when(feed.upcoming()).thenReturn(Optional.empty());
-        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, new AppProperties());
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), feed, mock(SatelliteElementsFeed.class), new AppProperties());
 
         var response = controller.launches(8);
+        assertEquals(503, response.getStatusCode().value());
+        assertEquals("no-store", response.getHeaders().getCacheControl());
+        assertEquals(null, response.getBody());
+    }
+
+    @Test
+    void satelliteElementsUseTheSharedEnvelopeAndHalfOfTwoHours() throws Exception {
+        SatelliteElements elements = new SatelliteElements(List.of(
+                new SatelliteElements.Satellite(25544, "iss", "ISS (ZARYA)", "celestrak", null, null, null,
+                        "2026-12-12T05:26:46.910976Z"),
+                new SatelliteElements.Satellite(48274, "tiangong", "CSS (TIANHE)", "celestrak", null, null, null,
+                        "2026-12-12T05:13:47.275392Z"),
+                new SatelliteElements.Satellite(20580, "hubble", "HST", "tle", null, "1 20580U", "2 20580",
+                        "2026-12-12T05:12:51.619968Z")));
+        SatelliteElementsFeed feed = mock(SatelliteElementsFeed.class);
+        when(feed.elements()).thenReturn(Optional.of(
+                new FeedCache.Snapshot<>(elements, Instant.parse("2026-12-12T06:00:00Z"), false)));
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                feed, new AppProperties());
+
+        var response = controller.satelliteElements(null);
+        assertEquals(200, response.getStatusCode().value());
+        assertEquals("public, max-age=3600", response.getHeaders().getCacheControl());
+        assertEquals(List.of("data", "fetchedAt", "stale", "attribution"), List.copyOf(response.getBody().keySet()));
+        assertEquals(false, response.getBody().get("stale"));
+        assertEquals("2026-12-12T06:00:00Z", response.getBody().get("fetchedAt"));
+        assertEquals(FeedsController.SATELLITE_ATTRIBUTION, response.getBody().get("attribution"));
+        assertEquals("/api/satellites/elements", FeedsController.class.getMethod("satelliteElements", String.class)
+                .getAnnotation(GetMapping.class).value()[0]);
+        SatelliteElements body = (SatelliteElements) response.getBody().get("data");
+        assertEquals(List.of(25544, 48274, 20580), body.satellites().stream().map(SatelliteElements.Satellite::noradId).toList());
+        assertEquals(3600, FeedsController.halfTtlSeconds(new AppProperties().getFeeds().getSatelliteElementsTtl()));
+
+        SatelliteElements one = (SatelliteElements) controller.satelliteElements("20580").getBody().get("data");
+        assertEquals(List.of(20580), one.satellites().stream().map(SatelliteElements.Satellite::noradId).toList());
+        assertEquals("tle", one.satellites().get(0).source());
+
+        String json = JSON.writeValueAsString(response.getBody());
+        assertTrue(json.contains("Orbital elements by CelesTrak"), json);
+        assertTrue(json.contains("\"craft\":\"iss\""), json);
+    }
+
+    @Test
+    void anUnknownSatelliteIdIsRejectedAndNeverFetched() {
+        SatelliteElementsFeed feed = mock(SatelliteElementsFeed.class);
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                feed, new AppProperties());
+
+        var response = controller.satelliteElements("25544,99999");
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals("no-store", response.getHeaders().getCacheControl());
+        assertEquals(null, response.getBody());
+        verify(feed, never()).elements();
+    }
+
+    @Test
+    void satelliteElementsWithNothingCachedMustNotBeStored() {
+        SatelliteElementsFeed feed = mock(SatelliteElementsFeed.class);
+        when(feed.elements()).thenReturn(Optional.empty());
+        FeedsController controller = new FeedsController(mock(SpaceWeatherFeed.class), mock(LaunchesFeed.class),
+                feed, new AppProperties());
+
+        var response = controller.satelliteElements("25544");
         assertEquals(503, response.getStatusCode().value());
         assertEquals("no-store", response.getHeaders().getCacheControl());
         assertEquals(null, response.getBody());
