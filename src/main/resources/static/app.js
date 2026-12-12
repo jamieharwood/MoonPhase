@@ -403,6 +403,15 @@
         menuBtn.focus();
       }
     });
+
+    document.addEventListener('orbitly:open-settings', function (event) {
+      setMenu(true);
+      if (!event.detail || event.detail.focus !== 'layout') return;
+      var section = document.getElementById('layout-setting');
+      if (section && section.scrollIntoView) section.scrollIntoView({ block: 'nearest' });
+      var first = document.querySelector('#layout-list .layout-switch');
+      if (first) first.focus();
+    });
   }
 
   // ── Advanced: refresh / populate / delete, unlocked by the admin key ─────
@@ -1015,6 +1024,14 @@
   loadInitialData();
   connectSSE();
   initChart();
+  document.addEventListener('orbitly:card-layout', function () {
+    var history = document.getElementById('card-history');
+    if (!history || history.hidden || history.classList.contains('is-layout-hidden')) return;
+    var rect = history.getBoundingClientRect();
+    if (rect.width < 2 || rect.height < 2) return;
+    if (historyChart) historyChart.resize();
+    if (monthlyChart) monthlyChart.resize();
+  });
 
   // ── History metric + date-range pickers (selection remembered per browser) ─
   var METRIC_KEY = 'moonphase-history-metric';
