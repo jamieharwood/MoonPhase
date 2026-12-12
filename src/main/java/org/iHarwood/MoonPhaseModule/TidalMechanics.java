@@ -64,6 +64,26 @@ public final class TidalMechanics {
 
     private TidalMechanics() {}
 
+    /**
+     * Equilibrium tidal index at an instant: lunar tide (1 at the mean distance) plus the
+     * solar tide times {@code cos(2 × elongation)}. The value the tides card plots.
+     */
+    public static double tidalIndex(Instant when) {
+        MoonEphemeris.Position pos = MoonEphemeris.at(when.toEpochMilli() / 86_400_000.0 + JD_UNIX_EPOCH);
+        return amplitude(lunarForce(pos.moonDistanceKm()), solarForce(pos.sunDistanceKm()),
+                pos.elongationLongitude());
+    }
+
+    /** {@link #tidalIndex(Instant)} at a calendar instant. */
+    public static double tidalIndex(ZonedDateTime when) {
+        return tidalIndex(when.toInstant());
+    }
+
+    /** {@link #tidalIndex(Instant)} now. */
+    public static double tidalIndexNow() {
+        return tidalIndex(Instant.now());
+    }
+
     /** Lunar tide relative to the mean distance. 1 at {@link #MEAN_MOON_DISTANCE_KM}. */
     public static double lunarForce(double moonDistanceKm) {
         double ratio = MEAN_MOON_DISTANCE_KM / moonDistanceKm;

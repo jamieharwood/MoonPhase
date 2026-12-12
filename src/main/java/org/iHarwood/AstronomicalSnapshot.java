@@ -34,6 +34,9 @@ public record AstronomicalSnapshot(
         // Moon distance in km
         double moonDistanceKm,
 
+        // Equilibrium tidal index (1 = the Moon alone at its mean distance), see TidalMechanics
+        double tidalIndex,
+
         // Deep-space probes in AU
         double voyager1DistanceAu,
         double voyager2DistanceAu,
@@ -136,6 +139,7 @@ public record AstronomicalSnapshot(
         private double voyager1HelioDistanceAu;
         private double voyager2HelioDistanceAu;
         private double moonDistanceKm;
+        private double tidalIndex;
         private double voyager1DistanceAu;
         private double voyager2DistanceAu;
         private double newHorizonsDistanceAu;
@@ -200,6 +204,7 @@ public record AstronomicalSnapshot(
         public Builder voyager1HelioDistanceAu(double v)    { this.voyager1HelioDistanceAu = v; return this; }
         public Builder voyager2HelioDistanceAu(double v)    { this.voyager2HelioDistanceAu = v; return this; }
         public Builder moonDistanceKm(double v)             { this.moonDistanceKm = v; return this; }
+        public Builder tidalIndex(double v)                 { this.tidalIndex = v; return this; }
         public Builder voyager1DistanceAu(double v)      { this.voyager1DistanceAu = v; return this; }
         public Builder voyager2DistanceAu(double v)      { this.voyager2DistanceAu = v; return this; }
         public Builder newHorizonsDistanceAu(double v)   { this.newHorizonsDistanceAu = v; return this; }
@@ -252,7 +257,7 @@ public record AstronomicalSnapshot(
                     marsDistanceAu, jupiterDistanceAu, saturnDistanceAu,
                     uranusDistanceAu, neptuneDistanceAu, plutoDistanceAu,
                     voyager1HelioDistanceAu, voyager2HelioDistanceAu,
-                    moonDistanceKm,
+                    moonDistanceKm, tidalIndex,
                     voyager1DistanceAu, voyager2DistanceAu, newHorizonsDistanceAu, jamesWebbDistanceKm,
                     earthSpeedKmPerSec, earthSpeedKmPerHour,
                     daylightHours, earthAxialTiltDegrees,

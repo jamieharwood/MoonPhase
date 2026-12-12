@@ -91,6 +91,16 @@ class CalculationOrchestratorTest {
     }
 
     @Test
+    @DisplayName("computeForDate sets the equilibrium tidal index for that instant")
+    void computeForDate_setsTidalIndex() {
+        ZonedDateTime target = LocalDate.of(2026, 1, 15).atTime(12, 0).atZone(ZoneOffset.UTC);
+
+        AstronomicalSnapshot snapshot = orchestrator.computeForDate(target);
+
+        assertEquals(org.iHarwood.MoonPhaseModule.TidalMechanics.tidalIndex(target), snapshot.tidalIndex(), 1e-12);
+    }
+
+    @Test
     @DisplayName("computeForDate produces reasonable Sun-Earth distance")
     void computeForDate_sunDistanceIsReasonable() {
         ZonedDateTime target = LocalDate.of(2026, 1, 1).atStartOfDay(ZoneOffset.UTC);

@@ -181,7 +181,7 @@ One point per scheduled run (00:00 UTC). Startup and manual refresh update the d
 
 | Category | Metrics |
 |---|---|
-| Moon | Illumination (%), age (days), distance (km), days until full moon, daylight hours |
+| Moon | Illumination (%), age (days), distance (km), tidal index, days until full moon, daylight hours |
 | Solar system | Sun→Earth, Sun→Mercury, Sun→Venus, Earth→Mars, Earth→Jupiter, Earth→Saturn, Sun→Uranus, Sun→Neptune, Sun→Pluto, Sun→Voyager 1, Sun→Voyager 2 (AU) |
 | Deep space | Voyager 1, Voyager 2, New Horizons (AU) |
 | Earth | Orbital speed (km/s and km/h), axial tilt (°), Kp |
@@ -191,6 +191,8 @@ One point per scheduled run (00:00 UTC). Startup and manual refresh update the d
 `APP_HISTORY_RETENTION_DAYS` (0 = keep all) deletes older snapshots nightly at 03:00 UTC.
 
 **Populate Past** asks for a number of days (`1`–`80000`, default 30). Days that would fall before 1900-01-01 are trimmed to that date. LEO fields in a backfill are 0; Kp is −1; James Webb is −1.
+
+The tidal index (the Earth–Moon Tides card's equilibrium value) depends only on the time, so snapshots stored before it was recorded show the value calculated for their timestamp. Its timeline shows the spring–neap fortnight, with higher spring peaks near perigee.
 
 ### Browser notifications
 

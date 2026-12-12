@@ -761,8 +761,11 @@
 
   function isLeapYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
 
+  /** Metrics whose daily changes are smaller than one decimal place shows. */
+  var METRIC_DIGITS = { tidalIndex: 3 };
+
   function formatValue(v, metric) {
-    var digits = Math.abs(v) >= 1000 ? 0 : 1;
+    var digits = metric in METRIC_DIGITS ? METRIC_DIGITS[metric] : (Math.abs(v) >= 1000 ? 0 : 1);
     return v.toLocaleString(I18n.lang, { maximumFractionDigits: digits }) + (METRIC_UNITS[metric] || '');
   }
 
