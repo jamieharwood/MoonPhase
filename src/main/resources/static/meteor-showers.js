@@ -390,13 +390,66 @@
     return 1.05;
   }
 
+  function nightOn() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.getAttribute('data-night') === 'on';
+  }
+
+  /**
+   * Sky, streaks, radiant and horizon ticks. Day keeps the deep-blue scene.
+   * Night is grey only: the page filter turns that grey into dim red, so a
+   * white or cyan stroke here would still glare once it is tinted.
+   */
+  function skyPalette(night) {
+    if (night) {
+      return {
+        sky: ['#000000', '#080808', '#101010'],
+        fieldStar: '#8a8a8a',
+        star: 'rgba(168,168,168,',
+        starCap: 0.75,
+        meteorTail: 'rgba(170,170,170,0)',
+        meteor: 'rgba(186,186,186,0.58)',
+        fireball: 'rgba(200,200,200,0.68)',
+        fireGlow: ['rgba(190,190,190,0.4)', 'rgba(150,150,150,0.14)', 'rgba(150,150,150,0)'],
+        fireRadius: 9,
+        radiant: 'rgba(208,208,208,0.7)',
+        radiantCore: '#d0d0d0',
+        label: '#d8d8d8',
+        horizon: '#050505',
+        horizonLine: 'rgba(154,154,154,0.32)',
+        tick: 'rgba(154,154,154,0.42)',
+        tickCenter: 'rgba(216,216,216,0.7)',
+        tickLabel: 'rgba(184,184,184,0.8)'
+      };
+    }
+    return {
+      sky: ['#02030a', '#07101c', '#0b1424'],
+      fieldStar: '#fff',
+      star: 'rgba(255,255,255,',
+      starCap: 0,
+      meteorTail: 'rgba(255,255,255,0)',
+      meteor: 'rgba(255,255,255,0.92)',
+      fireball: 'rgba(255, 244, 220, 0.98)',
+      fireGlow: ['rgba(255, 236, 200, 0.95)', 'rgba(255, 220, 160, 0.35)', 'rgba(255, 220, 160, 0)'],
+      fireRadius: 16,
+      radiant: 'rgba(255,255,255,0.88)',
+      radiantCore: '#fff',
+      label: '#f7f9fc',
+      horizon: '#04060c',
+      horizonLine: 'rgba(190, 202, 216, 0.28)',
+      tick: 'rgba(190, 206, 220, 0.38)',
+      tickCenter: 'rgba(220, 236, 248, 0.7)',
+      tickLabel: 'rgba(214, 226, 236, 0.62)'
+    };
+  }
+
   function horizonY(x) {
     return viewH * 0.905
       - Math.sin(x * 0.012 + 0.5) * viewH * 0.011
       - Math.sin(x * 0.0037) * viewH * 0.018;
   }
 
-  function drawHorizon(ticks) {
+  function drawHorizon(ticks, ink) {
     ctx.beginPath();
     ctx.moveTo(0, viewH);
     var steps = 40;
@@ -406,7 +459,7 @@
     }
     ctx.lineTo(viewW, viewH);
     ctx.closePath();
-    ctx.fillStyle = '#04060c';
+    ctx.fillStyle = ink.horizon;
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(0, horizonY(0));
@@ -414,7 +467,7 @@
       var hx = (viewW * j) / steps;
       ctx.lineTo(hx, horizonY(hx));
     }
-    ctx.strokeStyle = 'rgba(190, 202, 216, 0.28)';
+    ctx.strokeStyle = ink.horizonLine;
     ctx.lineWidth = 1;
     ctx.stroke();
     if (!ticks || !ticks.length) return;
@@ -429,7 +482,7 @@
       if (x < 8 || x > viewW - 8) return;
       var y = horizonY(x);
       var tall = tick.center ? 11 : (tick.major ? 7 : 4);
-      ctx.strokeStyle = tick.center ? 'rgba(220, 236, 248, 0.7)' : 'rgba(190, 206, 220, 0.38)';
+      ctx.strokeStyle = tick.center ? ink.tickCenter : ink.tick;
       ctx.beginPath();
       ctx.moveTo(x, y - 1);
       ctx.lineTo(x, y - tall);
@@ -437,7 +490,7 @@
       if (!tick.label) return;
       if (x - lastLabel < 28) return;
       lastLabel = x;
-      ctx.fillStyle = 'rgba(214, 226, 236, 0.62)';
+      ctx.fillStyle = ink.tickLabel;
       ctx.fillText(tick.label, x, y - tall - 2);
     });
     ctx.restore();
@@ -463,13 +516,13 @@
     return left < avoid.right && right > avoid.left && (y + size / 2) > avoid.top && (y - size / 2) < avoid.bottom;
   }
 
-  function drawLabels(stars, avoid) {
+  function drawLabels(stars, avoid, ink) {
     var size = viewW > 720 ? 14 : 12;
     ctx.font = '500 ' + size + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
     ctx.shadowBlur = 3;
-    ctx.fillStyle = '#f7f9fc';
+    ctx.fillStyle = ink.label;
     var placed = [];
     stars.forEach(function (star) {
       var width = ctx.measureText(star.name).width;
@@ -492,15 +545,15 @@
     ctx.shadowBlur = 0;
   }
 
-  function drawMeteors(origin) {
+  function drawMeteors(origin, ink) {
     meteors.forEach(function (m) {
       var x2 = origin.x + Math.cos(m.ang) * m.dist;
       var y2 = origin.y + Math.sin(m.ang) * m.dist;
       var x1 = origin.x + Math.cos(m.ang) * (m.dist - m.len);
       var y1 = origin.y + Math.sin(m.ang) * (m.dist - m.len);
       var grad = ctx.createLinearGradient(x1, y1, x2, y2);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(1, m.fireball ? 'rgba(255, 244, 220, 0.98)' : 'rgba(255,255,255,0.92)');
+      grad.addColorStop(0, ink.meteorTail);
+      grad.addColorStop(1, m.fireball ? ink.fireball : ink.meteor);
       ctx.strokeStyle = grad;
       ctx.lineWidth = m.fireball ? 2.2 : 1.15;
       ctx.lineCap = 'round';
@@ -509,13 +562,13 @@
       ctx.lineTo(x2, y2);
       ctx.stroke();
       if (m.fireball) {
-        var glow = ctx.createRadialGradient(x2, y2, 0, x2, y2, 16);
-        glow.addColorStop(0, 'rgba(255, 236, 200, 0.95)');
-        glow.addColorStop(0.45, 'rgba(255, 220, 160, 0.35)');
-        glow.addColorStop(1, 'rgba(255, 220, 160, 0)');
+        var glow = ctx.createRadialGradient(x2, y2, 0, x2, y2, ink.fireRadius);
+        glow.addColorStop(0, ink.fireGlow[0]);
+        glow.addColorStop(0.45, ink.fireGlow[1]);
+        glow.addColorStop(1, ink.fireGlow[2]);
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(x2, y2, 16, 0, Math.PI * 2);
+        ctx.arc(x2, y2, ink.fireRadius, 0, Math.PI * 2);
         ctx.fill();
       }
     });
@@ -524,17 +577,18 @@
   function draw() {
     if (!ctx || viewW < 2 || viewH < 2) return;
     var shower = current();
+    var ink = skyPalette(nightOn());
     var sky = ctx.createLinearGradient(0, 0, 0, viewH);
-    sky.addColorStop(0, '#02030a');
-    sky.addColorStop(0.62, '#07101c');
-    sky.addColorStop(1, '#0b1424');
+    sky.addColorStop(0, ink.sky[0]);
+    sky.addColorStop(0.62, ink.sky[1]);
+    sky.addColorStop(1, ink.sky[2]);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, viewW, viewH);
 
     ensureField(shower);
     field.forEach(function (star) {
       ctx.globalAlpha = star.a;
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = ink.fieldStar;
       ctx.beginPath();
       ctx.arc(star.x * viewW, star.y * viewH, star.r, 0, Math.PI * 2);
       ctx.fill();
@@ -542,7 +596,7 @@
     ctx.globalAlpha = 1;
 
     if (!shower) {
-      drawHorizon();
+      drawHorizon(null, ink);
       return;
     }
     var plot = project(shower);
@@ -556,25 +610,26 @@
         label: tick.code ? dirLabel(tick.code) : ''
       };
     }) : null;
-    drawMeteors(plot.radiant);
+    drawMeteors(plot.radiant, ink);
     plot.stars.forEach(function (star) {
       var alpha = star.mag < 1.4 ? 1 : star.mag < 2.4 ? 0.92 : 0.78;
-      ctx.fillStyle = 'rgba(255,255,255,' + alpha + ')';
+      if (ink.starCap) alpha = Math.min(alpha, ink.starCap);
+      ctx.fillStyle = ink.star + alpha + ')';
       ctx.beginPath();
       ctx.arc(star.x, star.y, starRadius(star.mag), 0, Math.PI * 2);
       ctx.fill();
     });
-    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.strokeStyle = ink.radiant;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(plot.radiant.x, plot.radiant.y, 6.5, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = ink.radiantCore;
     ctx.beginPath();
     ctx.arc(plot.radiant.x, plot.radiant.y, 1.5, 0, Math.PI * 2);
     ctx.fill();
-    drawLabels(plot.stars, compassAvoid());
-    drawHorizon(ticks);
+    drawLabels(plot.stars, compassAvoid(), ink);
+    drawHorizon(ticks, ink);
   }
 
   function spawn(shower) {
@@ -1074,6 +1129,7 @@
       paintMotion();
       render();
     });
+    document.addEventListener('orbitly:night', function () { draw(); });
     window.addEventListener('orbitly:location-changed', function () {
       compassMemo = null;
       paintCompass();
@@ -1114,7 +1170,8 @@
     horizonSpan: horizonSpan,
     horizonTicks: horizonTicks,
     clockAtLongitude: clockAtLongitude,
-    phrases: phrases
+    phrases: phrases,
+    skyPalette: skyPalette
   };
 
   root.OrbitlyRadiantCompass = api;

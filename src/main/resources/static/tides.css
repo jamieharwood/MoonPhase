@@ -8,6 +8,10 @@ html[data-theme="light"] {
   --tide-solar: #c026d3;
 }
 
+html[data-night="on"] {
+  --tide-solar: #8f8f8f;
+}
+
 .tides-card {
   min-width: 0;
   container-type: inline-size;
@@ -352,3 +356,34 @@ html[data-theme="light"] {
 @media (prefers-reduced-motion: reduce) {
   .tides-bar-marker { transition: none; }
 }
+
+/* Night mode drops the cyan stage glow, the white marker and the solar magenta. */
+html[data-night="on"] .tides-stage {
+  background:
+    linear-gradient(var(--text-secondary), var(--text-secondary)) left 8px top 8px / 14px 1px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) left 8px top 8px / 1px 14px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) right 8px top 8px / 14px 1px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) right 8px top 8px / 1px 14px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) left 8px bottom 8px / 14px 1px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) left 8px bottom 8px / 1px 14px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) right 8px bottom 8px / 14px 1px no-repeat,
+    linear-gradient(var(--text-secondary), var(--text-secondary)) right 8px bottom 8px / 1px 14px no-repeat,
+    #000;
+}
+
+html[data-night="on"] .tides-bar-marker {
+  background: #d4d4d4;
+  box-shadow: none;
+}
+
+html[data-night="on"] .tides-swatch-spring {
+  background: #d4d4d4;
+  box-shadow: none;
+}
+
+html[data-night="on"] .tides-swatch-neap {
+  background: #8f8f8f;
+  box-shadow: none;
+}
+
+html[data-night="on"] .tides-scrub { accent-color: #bdbdbd; }
