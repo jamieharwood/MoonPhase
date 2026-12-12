@@ -15,6 +15,8 @@ var PRECACHE = [
   '/location.js',
   '/tonight.js',
   '/meteors.js',
+  '/meteor-showers.js',
+  '/meteor-showers.css',
   '/passes.js',
   '/sky-map.js',
   '/vendor/astronomy.browser.min.js',
