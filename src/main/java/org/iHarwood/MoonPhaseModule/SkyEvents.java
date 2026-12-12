@@ -17,6 +17,17 @@ import java.util.stream.Stream;
  * Sky calendar, ported from the Orbitly Android app: meteor shower peaks (annual, from the
  * International Meteor Organization calendar) with how bright the Moon will be that night,
  * and solar and lunar eclipses to 2030 (NASA eclipse catalogue).
+ *
+ * <p>Shower radiants are the IMO working-list positions at maximum (2026 calendar, Table 5).
+ * {@code radiantRaHours} is right ascension in sidereal hours (0–24), IMO right ascension in
+ * degrees divided by 15 — the unit {@code Astronomy.Horizon} expects. {@code radiantDecDeg} is
+ * declination in degrees, north positive. {@code radiantConstellation} and {@code bestViewingHint}
+ * are stable ids for translation, not English sentences. Hint ids are {@code pre_dawn},
+ * {@code after_midnight}, {@code evening}, {@code all_night} and {@code pre_dawn_south}.
+ *
+ * <p>The Quadrantids peak on 3 January (IMO 2026: near 21h UT, radiant α = 230°, δ = +49° in
+ * Boötes) and the Geminids on 14 December (α = 112°, δ = +33° in Gemini, ZHR 150). Peak
+ * month/day and ZHR stay the annual figures already published; Perseids remain 12 August.
  */
 public final class SkyEvents {
     private SkyEvents() {}
@@ -25,32 +36,56 @@ public final class SkyEvents {
 
     /**
      * One calendar entry. {@code date} is the UTC date of the shower peak or of greatest eclipse.
+     * Radiant fields are set for meteor showers and null for eclipses.
      *
      * @param key   stable id for translations: a shower id ("perseids") or an eclipse type ("solar_total")
      * @param zhr   meteor showers: peak zenithal hourly rate; 0 for eclipses
      * @param moonLit meteor showers: % of the Moon lit on the night of the peak; 0 for eclipses
+     * @param radiantConstellation stable constellation id ("gemini"), or null for eclipses
+     * @param radiantRaHours right ascension in sidereal hours (0–24), or null for eclipses
+     * @param radiantDecDeg declination in degrees, north positive, or null for eclipses
+     * @param bestViewingHint stable viewing-hint id, or null for eclipses
      */
-    public record Event(Kind kind, String key, String name, LocalDate date, String detail, int zhr, int moonLit) {
+    public record Event(Kind kind, String key, String name, LocalDate date, String detail, int zhr, int moonLit,
+                        String radiantConstellation, Double radiantRaHours, Double radiantDecDeg,
+                        String bestViewingHint) {
+        /** Eclipses and any caller that does not know a radiant. */
+        public Event(Kind kind, String key, String name, LocalDate date, String detail, int zhr, int moonLit) {
+            this(kind, key, name, date, detail, zhr, moonLit, null, null, null, null);
+        }
+
         public long daysFrom(LocalDate today) {
             return ChronoUnit.DAYS.between(today, date);
         }
     }
 
-    private record Shower(String id, String name, int month, int day, int zhr) {}
+    /**
+     * @param radiantRaDeg IMO right ascension at maximum, degrees
+     * @param radiantDecDeg IMO declination at maximum, degrees, north positive
+     * @param bestViewingHint stable id, translated in the dashboard
+     */
+    private record Shower(String id, String name, int month, int day, int zhr,
+                          String radiantConstellation, double radiantRaDeg, double radiantDecDeg,
+                          String bestViewingHint) {}
+
+    /** Sidereal hours for the API and for astronomy-engine, rounded to 0.0001 h. */
+    private static double raHours(double raDeg) {
+        return Math.round((raDeg / 15.0) * 10000.0) / 10000.0;
+    }
 
     private static final List<Shower> SHOWERS = List.of(
-            new Shower("quadrantids", "Quadrantids", 1, 3, 110),
-            new Shower("lyrids", "Lyrids", 4, 22, 18),
-            new Shower("eta_aquariids", "Eta Aquariids", 5, 6, 50),
-            new Shower("delta_aquariids", "Southern Delta Aquariids", 7, 30, 25),
-            new Shower("perseids", "Perseids", 8, 12, 100),
-            new Shower("draconids", "Draconids", 10, 8, 10),
-            new Shower("orionids", "Orionids", 10, 21, 20),
-            new Shower("s_taurids", "Southern Taurids", 11, 5, 5),
-            new Shower("n_taurids", "Northern Taurids", 11, 12, 5),
-            new Shower("leonids", "Leonids", 11, 17, 15),
-            new Shower("geminids", "Geminids", 12, 14, 150),
-            new Shower("ursids", "Ursids", 12, 22, 10));
+            new Shower("quadrantids", "Quadrantids", 1, 3, 110, "bootes", 230, 49, "pre_dawn"),
+            new Shower("lyrids", "Lyrids", 4, 22, 18, "lyra", 271, 34, "after_midnight"),
+            new Shower("eta_aquariids", "Eta Aquariids", 5, 6, 50, "aquarius", 338, -1, "pre_dawn_south"),
+            new Shower("delta_aquariids", "Southern Delta Aquariids", 7, 30, 25, "aquarius", 340, -16, "pre_dawn_south"),
+            new Shower("perseids", "Perseids", 8, 12, 100, "perseus", 48, 58, "after_midnight"),
+            new Shower("draconids", "Draconids", 10, 8, 10, "draco", 262, 54, "evening"),
+            new Shower("orionids", "Orionids", 10, 21, 20, "orion", 95, 16, "after_midnight"),
+            new Shower("s_taurids", "Southern Taurids", 11, 5, 5, "taurus", 52, 15, "all_night"),
+            new Shower("n_taurids", "Northern Taurids", 11, 12, 5, "taurus", 58, 22, "all_night"),
+            new Shower("leonids", "Leonids", 11, 17, 15, "leo", 152, 22, "pre_dawn"),
+            new Shower("geminids", "Geminids", 12, 14, 150, "gemini", 112, 33, "all_night"),
+            new Shower("ursids", "Ursids", 12, 22, 10, "ursa_minor", 217, 76, "all_night"));
 
     private static Event eclipse(Kind kind, int y, int m, int d, String name, String where) {
         String type = name.substring(0, name.indexOf(' ')).toLowerCase(Locale.ROOT);
@@ -98,7 +133,8 @@ public final class SkyEvents {
             int lit = MoonPhase.at(ZonedDateTime.of(date, LocalTime.MIDNIGHT, ZoneOffset.UTC)).getIlluminationPercent();
             String sky = lit <= 25 ? "dark skies" : lit <= 60 ? "some moonlight" : "bright Moon";
             out.add(new Event(Kind.METEOR_SHOWER, s.id(), s.name(), date,
-                    "up to ~" + s.zhr() + "/hr · Moon " + lit + "% lit (" + sky + ")", s.zhr(), lit));
+                    "up to ~" + s.zhr() + "/hr · Moon " + lit + "% lit (" + sky + ")", s.zhr(), lit,
+                    s.radiantConstellation(), raHours(s.radiantRaDeg()), s.radiantDecDeg(), s.bestViewingHint()));
         }
         return out;
     }
@@ -115,6 +151,11 @@ public final class SkyEvents {
         if (e.kind() == Kind.METEOR_SHOWER) {
             m.put("zhr", e.zhr());
             m.put("moonLitPercent", e.moonLit());
+            // Additive. Existing names and types above are unchanged. Eclipses omit these.
+            if (e.radiantConstellation() != null) m.put("radiantConstellation", e.radiantConstellation());
+            if (e.radiantRaHours() != null) m.put("radiantRaHours", e.radiantRaHours());
+            if (e.radiantDecDeg() != null) m.put("radiantDecDeg", e.radiantDecDeg());
+            if (e.bestViewingHint() != null) m.put("bestViewingHint", e.bestViewingHint());
         }
         return m;
     }

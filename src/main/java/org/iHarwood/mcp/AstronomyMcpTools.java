@@ -107,8 +107,10 @@ public class AstronomyMcpTools {
 
     @McpTool(name = "get_sky_events",
             title = "Meteor showers and eclipses",
-            description = "Lists the next meteor shower peaks (with peak hourly rate and how much of the Moon is lit "
-                    + "that night) and solar/lunar eclipses up to 2030, soonest first. Dates are UTC.",
+            description = "Lists the next meteor shower peaks (with peak hourly rate, how much of the Moon is lit "
+                    + "that night, and the radiant constellation, right ascension in sidereal hours, declination "
+                    + "in degrees and a best-viewing key) and solar/lunar eclipses up to 2030, soonest first. "
+                    + "Dates are UTC. Eclipse entries omit the shower fields.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false,
                     idempotentHint = true, openWorldHint = false))
     public List<Map<String, Object>> getSkyEvents(
