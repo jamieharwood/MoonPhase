@@ -327,9 +327,12 @@
     if (!panel) return;
     if (!shower) {
       panel.hidden = true;
+      panel.removeAttribute('data-zhr');
       return;
     }
     panel.hidden = false;
+    if (shower.zhr) panel.setAttribute('data-zhr', String(shower.zhr));
+    else panel.removeAttribute('data-zhr');
     var days = shower.daysFromToday;
     var name = el('meteor-name');
     if (name) {

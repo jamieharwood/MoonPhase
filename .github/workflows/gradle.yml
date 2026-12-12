@@ -45,6 +45,9 @@ jobs:
     - name: Dashboard card layout
       run: node --test src/test/js/layout.test.mjs
 
+    - name: Guided tour
+      run: node --test src/test/js/tour.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 
