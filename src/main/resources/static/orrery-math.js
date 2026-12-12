@@ -17,8 +17,9 @@
   var RANGE_START = Date.UTC(1900, 0, 1);
   var RANGE_END = Date.UTC(2100, 11, 31, 23, 59, 59);
 
-  var ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+  var ORDER = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
   var INNER = ['mercury', 'venus', 'earth', 'mars'];
+  var DWARF = { pluto: true };
 
   var SPEEDS = [
     { id: 'day', daysPerSecond: 1 },
@@ -79,6 +80,11 @@
       table2: [30.06952752, 0.00895439, 1.77005520, 304.22289287, 46.68158724, 131.78635853,
         0.00006447, 0.00000818, 0.00022400, 218.46515314, 0.01009938, -0.00606302],
       table2b: [-0.00041348, 0.68346318, -0.10162547, 7.67025000]
+    },
+    /* Last JPL Table 1 that listed Pluto (1800–2050). No Table 2 was published. */
+    pluto: {
+      table1: [39.48211675, 0.24882730, 17.14001206, 238.92903833, 224.06891629, 110.30393684,
+        -0.00031596, 0.00005170, 0.00004818, 145.20780515, -0.04062942, -0.01183482]
     }
   };
 
@@ -276,14 +282,25 @@
     return YEAR_DAYS * Math.pow(aAu, 1.5);
   }
 
-  /** Radial display scale. Inner is linear out to Mars; full is logarithmic. */
+  /**
+   * Radial display scale. Inner is linear out to Mars. Full is the existing
+   * logarithm out to 32 AU, so Mercury through Neptune stay where they were,
+   * then a short continuation so Pluto's aphelion sits outside that rim and
+   * the 0.25 eccentricity stays visible.
+   */
+  var FULL_RIM_AU = 32;
+  var PLUTO_REACH_AU = 49.6;
+  var PLUTO_EXTRA = 0.46;
+
   function compressRadius(au, mode) {
     var r = Math.max(au, 0.05);
     if (mode === 'inner') return r / 1.62;
-    var t = Math.log(r / 0.3) / Math.log(32 / 0.3);
+    var t = Math.log(r / 0.3) / Math.log(FULL_RIM_AU / 0.3);
     if (t < 0) t = 0;
-    if (t > 1) t = 1;
-    return 0.16 + t * 0.84;
+    if (r <= FULL_RIM_AU) return 0.16 + Math.min(t, 1) * 0.84;
+    var extra = Math.log(r / FULL_RIM_AU) / Math.log(PLUTO_REACH_AU / FULL_RIM_AU);
+    if (extra > 1.25) extra = 1.25;
+    return 1 + extra * PLUTO_EXTRA;
   }
 
   function scalePoint(x, y, z, mode) {
@@ -309,10 +326,11 @@
   }
 
   /**
-   * Camera zoom. 1 is the view the card opens on. The minimum frames Neptune
-   * with margin. The maximum spreads Mercury through Mars across the card.
+   * Camera zoom. 1 is the view the card opens on. The minimum frames Pluto's
+   * inclined orbit with margin, and still leaves Neptune inset. The maximum
+   * spreads Mercury through Mars across the card.
    */
-  var ZOOM_MIN = 0.52;
+  var ZOOM_MIN = 0.48;
   var ZOOM_MAX = 4.5;
   var ZOOM_DEFAULT = 1;
   /* One Firefox line is about a third of a Chrome notch (deltaY ≈ 100px). */
@@ -673,7 +691,9 @@
         periodDays: periodDays(el.a),
         elongation: elong,
         raHours: sky.raHours,
-        decDeg: sky.decDeg
+        decDeg: sky.decDeg,
+        inc: el.inc,
+        dwarf: !!DWARF[id]
       });
     }
     return out;

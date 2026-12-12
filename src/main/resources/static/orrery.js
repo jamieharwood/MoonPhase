@@ -18,7 +18,8 @@
     jupiter: { rgb: [216, 178, 132], limb: [255, 230, 196], r: 1.85, bands: true },
     saturn: { rgb: [226, 198, 146], limb: [255, 236, 204], r: 1.58, ring: true },
     uranus: { rgb: [142, 214, 210], limb: [226, 255, 252], r: 1.16 },
-    neptune: { rgb: [64, 104, 220], limb: [176, 200, 255], r: 1.12 }
+    neptune: { rgb: [64, 104, 220], limb: [176, 200, 255], r: 1.12 },
+    pluto: { rgb: [196, 176, 154], limb: [232, 220, 204], r: 0.68 }
   };
 
   var TRACK = {
@@ -29,7 +30,8 @@
     jupiter: [232, 196, 140],
     saturn: [220, 204, 164],
     uranus: [150, 220, 226],
-    neptune: [130, 168, 255]
+    neptune: [130, 168, 255],
+    pluto: [206, 184, 154]
   };
 
   /* Same shapes as LOOK/TRACK, in greys. Night mode's red filter keeps the luminance. */
@@ -41,7 +43,8 @@
     jupiter: { rgb: [170, 170, 170], limb: [206, 206, 206], r: 1.85, bands: true },
     saturn: { rgb: [156, 156, 156], limb: [196, 196, 196], r: 1.58, ring: true },
     uranus: { rgb: [148, 148, 148], limb: [190, 190, 190], r: 1.16 },
-    neptune: { rgb: [112, 112, 112], limb: [168, 168, 168], r: 1.12 }
+    neptune: { rgb: [112, 112, 112], limb: [168, 168, 168], r: 1.12 },
+    pluto: { rgb: [164, 164, 164], limb: [204, 204, 204], r: 0.68 }
   };
 
   var NIGHT_TRACK = {
@@ -52,7 +55,8 @@
     jupiter: [172, 172, 172],
     saturn: [158, 158, 158],
     uranus: [140, 140, 140],
-    neptune: [122, 122, 122]
+    neptune: [122, 122, 122],
+    pluto: [136, 136, 136]
   };
 
   var ANGLED = 0.96;
@@ -716,6 +720,16 @@
     if (!body) return;
     var name = document.getElementById('orrery-hud-name');
     if (name) name.textContent = tr('planet_' + body.id);
+    var note = document.getElementById('orrery-hud-note');
+    if (note) {
+      if (body.dwarf) {
+        note.hidden = false;
+        note.textContent = tr('orrery_dwarf') + '  ·  ' + tr('orrery_inclination') + ' ' + tr('orrery_deg', body.inc);
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
+    }
     setFact('orrery-hud-sun', tr('orrery_au', body.sunAu));
     setFact('orrery-hud-earth', body.id === 'earth' ? '—' : tr('orrery_au', body.earthAu));
     setFact('orrery-hud-period', formatPeriod(body.periodDays));
