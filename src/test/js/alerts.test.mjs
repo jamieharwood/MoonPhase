@@ -116,7 +116,7 @@ test('the page loads alerts.js before the scripts that report to it, with the sw
   assert.match(html, /data-notify="passes"/);
 
   const worker = fs.readFileSync(static_('service-worker.js'), 'utf8');
-  assert.match(worker, /orbitly-v55/);
+  assert.match(worker, /orbitly-v56/);
   assert.equal(worker.includes("'/alerts.js'"), true);
 
   assert.match(fs.readFileSync(static_('meteors.js'), 'utf8'), /orbitly:meteor-outlook/);

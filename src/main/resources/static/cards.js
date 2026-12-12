@@ -152,7 +152,37 @@
     return '';
   }
 
+  /**
+   * Link names for cards: the element id without "card-", plus friendlier names
+   * for the two cards whose ids say less. Every card in CATALOGUE gets one.
+   */
+  var LINK_NAMES = { swx: 'space-weather', 'card-passes': 'overhead' };
+
+  function linkName(id) {
+    if (!id) return '';
+    if (LINK_NAMES[id]) return LINK_NAMES[id];
+    return id.indexOf('card-') === 0 ? id.slice(5) : id;
+  }
+
+  /** The URL hash that opens a card, e.g. "#tides". */
+  function hashForCard(id) {
+    return CATALOGUE[id] ? '#' + linkName(id) : '';
+  }
+
+  /** The card a URL hash names: "#tides", "#card-tides" and "#Tides" all mean card-tides. */
+  function cardForHash(hash) {
+    var name = decodeURIComponent(String(hash || '').replace(/^#/, '')).trim().toLowerCase();
+    if (!name) return '';
+    var ids = Object.keys(CATALOGUE);
+    for (var i = 0; i < ids.length; i++) {
+      if (name === ids[i] || name === linkName(ids[i])) return ids[i];
+    }
+    return '';
+  }
+
   var api = {
+    hashForCard: hashForCard,
+    cardForHash: cardForHash,
     sourcesFor: sourcesFor,
     escapeTarget: escapeTarget,
     feedCard: feedCard,
@@ -292,8 +322,69 @@
     });
   }
 
+  // ── Card links (#tides opens Earth–Moon Tides maximized) ──────────────────
+
+  /** The tour maximizes cards too, but those steps are not links. */
+  function linking() {
+    return !document.documentElement.classList.contains('tour-active');
+  }
+
+  function bareUrl() {
+    return location.pathname + location.search;
+  }
+
+  /** replaceState so maximizing and restoring do not fill the Back history. */
+  function writeHash(card) {
+    if (!linking() || !window.history || !history.replaceState) return;
+    var hash = hashForCard(cardKey(card));
+    if (hash && location.hash !== hash) history.replaceState(history.state, '', bareUrl() + hash);
+  }
+
+  function clearHash(card) {
+    if (!linking() || !window.history || !history.replaceState) return;
+    if (location.hash && cardForHash(location.hash) === cardKey(card)) {
+      history.replaceState(history.state, '', bareUrl());
+    }
+  }
+
+  var linkWait = null;
+
+  function stopWaiting() {
+    if (!linkWait) return;
+    linkWait.observer.disconnect();
+    clearTimeout(linkWait.timer);
+    linkWait = null;
+  }
+
+  /**
+   * Opens the card the hash names. A feed card that has nothing to show yet is
+   * waited for (up to 30 s); a card the reader hid in Dashboard layout stays hidden.
+   */
+  function openFromHash() {
+    stopWaiting();
+    var id = cardForHash(location.hash);
+    if (!id) {
+      if (current && !location.hash) restore(current, false);
+      return;
+    }
+    var card = document.getElementById(id) || (id === 'swx' ? document.querySelector('.swx-card') : null);
+    if (!card || card.classList.contains('is-layout-hidden')) return;
+    if (!card.hidden) {
+      maximize(card);
+      return;
+    }
+    var observer = new MutationObserver(function () {
+      if (card.hidden) return;
+      stopWaiting();
+      if (cardForHash(location.hash) === id) maximize(card);
+    });
+    observer.observe(card, { attributes: true, attributeFilter: ['hidden'] });
+    linkWait = { observer: observer, timer: setTimeout(stopWaiting, 30000) };
+  }
+
   function restore(card, focus) {
     if (!card || !card.classList.contains('is-maximized')) return;
+    clearHash(card);
     releasePlace(card);
     card.classList.remove('is-maximized');
     var btn = card.querySelector('.card-expand');
@@ -317,6 +408,7 @@
     lockPage();
     var btn = card.querySelector('.card-expand');
     if (btn) labelExpand(btn, true);
+    writeHash(card);
     refit(card);
   }
 
@@ -599,4 +691,10 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+
+  // After every script has run: layout.js restores maximized cards while it applies the saved order.
+  function openLinkedCard() { requestAnimationFrame(openFromHash); }
+  if (document.readyState === 'complete') openLinkedCard();
+  else window.addEventListener('load', openLinkedCard);
+  window.addEventListener('hashchange', openFromHash);
 })();

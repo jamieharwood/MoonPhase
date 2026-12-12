@@ -414,7 +414,7 @@ test('page wires the tour control, translations and precache', () => {
   assert.match(html, /tour\.js\?v=/);
   assert.match(html, /tour\.css\?v=/);
   assert.match(html, /data-i18n="tour_button"/);
-  assert.match(worker, /orbitly-v55/);
+  assert.match(worker, /orbitly-v56/);
   assert.equal(worker.includes("'/tour.js'"), true);
   assert.equal(worker.includes("'/tour.css'"), true);
   assert.match(cards, /tour-active/);

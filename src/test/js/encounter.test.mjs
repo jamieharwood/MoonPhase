@@ -285,7 +285,7 @@ test('the close-approach view is wired for drag, zoom, cycling, and night mode',
   assert.match(html, /encounter-math\.js\?v=/);
   assert.match(html, /encounter\.js\?v=/);
   assert.match(html, /encounter\.css\?v=/);
-  assert.match(worker, /orbitly-v55/);
+  assert.match(worker, /orbitly-v56/);
   for (const asset of ['/encounter.js', '/encounter-math.js', '/encounter.css']) {
     assert.match(worker, new RegExp(asset.replace('/', '\\/')));
   }

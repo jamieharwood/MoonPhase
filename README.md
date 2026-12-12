@@ -81,6 +81,8 @@ The sticky header is the **☰ Menu**. A choice applies immediately and leaves t
 
 Every card has **Maximize** and **Data source**. Maximize fills the page (Restore, or Escape, puts it back). Data source opens a popup for that card. Feed cards also show the attribution string from the API once the response has arrived. The sources are listed under [Data sources](#data-sources).
 
+**Card links.** Maximizing a card puts its name in the address bar, so the link opens that card maximized: for example `https://getorbitly.app/#tides`. Restoring it (or Escape) removes the name again, and neither adds a Back step. The names are the card ids without `card-` (`moon`, `tides`, `tonight`, `solar`, `earth`, `solar-activity`, `near`, `deep`, `events`, `sky`, `radiant`, `launches`, `asteroids`, `comets`, `history`), plus `overhead` and `space-weather`. A feed card that is still empty is opened when it fills, within 30 seconds. A card hidden in Dashboard layout stays hidden.
+
 Drag a card by its handle to move it; the order, and any cards hidden under Settings → Dashboard layout, stay in this browser only. Cards added in a later release appear at the end.
 
 **Tour** in the header (or the `T` key) starts a guided tour: each visible card is maximized in turn with a caption from what it is showing. `→` skips ahead, and Escape or **Exit** puts the dashboard back as it was. The time per card (10–20 s) and whether it loops are remembered.
