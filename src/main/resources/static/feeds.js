@@ -76,6 +76,7 @@
           failures = 0;
           lastOk = Date.now();
           if (options.onData) options.onData(body);
+          document.dispatchEvent(new CustomEvent('orbitly:feed', { detail: { url: url, body: body } }));
           arm(interval);
         })
         .catch(function (err) {
