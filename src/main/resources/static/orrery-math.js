@@ -295,6 +295,20 @@
   }
 
   /**
+   * Azimuth and tilt after a pointer drag that grabs the near side of the orrery.
+   * dx and dy are pixels from the drag origin. Canvas y grows downward, and
+   * negative depth is the front of the scene (the bottom of the canvas).
+   * Increasing azimuth slides that front point to the right; decreasing tilt
+   * drops it down the screen. Tilt stays in [0, 1.2].
+   */
+  function applyPointerDrag(azimuth, tilt, dx, dy) {
+    return {
+      azimuth: azimuth + dx * 0.0075,
+      tilt: clamp(tilt - dy * 0.0055, 0, 1.2)
+    };
+  }
+
+  /**
    * Tilted view of ecliptic coordinates.
    * tilt 0 is top-down. Screen y is positive downward, matching a canvas.
    */
@@ -574,6 +588,7 @@
     compressRadius: compressRadius,
     scalePoint: scalePoint,
     project: project,
+    applyPointerDrag: applyPointerDrag,
     sunward: sunward,
     elongationOf: elongationOf,
     visibilityKind: visibilityKind,
