@@ -365,6 +365,7 @@
     // Flash all cards
     ['card-moon', 'card-solar', 'card-earth', 'card-near', 'card-deep', 'card-events']
       .forEach(flashCard);
+    document.dispatchEvent(new CustomEvent('orbitly:snapshot', { detail: data }));
 
   }
 
@@ -988,6 +989,7 @@
     if (lastSnapshot) applySnapshot(lastSnapshot);
     renderSkyEvents();
     if (typeof loadHistory === 'function' && metricSelect) loadHistory(metricSelect.value);
+    document.dispatchEvent(new CustomEvent('orbitly:translated'));
   }
 
   var langSelect = document.getElementById('lang-select');

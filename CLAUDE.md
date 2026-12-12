@@ -53,6 +53,8 @@ Tests in the default package (`src/test/java/*.java`) are mixed: `DayLightTest`,
 
 9. `visits/` — visitor analytics. `app.js` posts each page load/refresh (not with Global Privacy Control; Do Not Track is not honoured) to `POST /api/hello` (`VisitController`, always 204; `/api/visit` is still accepted). Keep the path neutral: blockers drop analytics-looking paths. `VisitRecord` builds the record: time, event (`load`/`reload`/`back_forward`), an anonymous daily-salted visitor ID (`VisitorIds`, salt in memory only), Cloudflare location headers (`CF-IPCountry`, `cf-ipcity`, …), browser/OS/device (`UserAgents`; bots dropped) and sanitised page fields. Never store or send IP addresses or full user agents. `LokiShipper` batches records to Grafana Cloud Loki's push API (stream `{service_name="orbitly", source="web", event=…}`, JSON line) every `app.visits.flush-ms`, keeping them in memory while Loki is down. `grafana/orbitly-visitors-dashboard.json` is the importable dashboard.
 
+10. `feeds/` — in-memory NOAA SWPC cache (`FeedCache`, `FeedHttp`) behind `GET /api/space-weather` and `GET /api/aurora/oval`. It does not write `AstronomicalSnapshot`, history, Awtrix, or `/mcp`. `AuroraKpFetcher` still fills the snapshot's single Kp value on its own schedule. `app.feeds.enabled` (default true) works with history turned off.
+
 ### Calculation modules (`MoonPhaseModule/`)
 
 Each module is a pure-static utility class with two method styles:
@@ -66,7 +68,8 @@ Key modules: `MoonPhase`, `MoonEphemeris`, `MoonDistance`, `SunDistance`, `Sunri
 - **LEO data and JWST are live-only.** `LeoDataFetcher` fetches real-time data (TLE API + people-in-space JSON) and `JamesWebbDistance` fetches JWST's range from JPL Horizons (its L2 halo orbit can't be modelled offline). Historical snapshots (`computeForDate`) set LEO fields to `0` and JWST to `-1`.
 - **Ephemeris accuracy is tested against JPL Horizons.** Planets use JPL's Keplerian element tables (`Planets`/`PlanetDistance`, 3-D Kepler solution), the Moon uses `MoonEphemeris` (lunar perturbation terms; phase from the true Sun–Moon elongation), and Voyager/New Horizons integrate two-body motion from Horizons state vectors (`SpacecraftTrajectory`). `EphemerisAccuracyTest` holds Horizons reference values — keep it passing when touching these. For Mars/Jupiter/Saturn, `*DistanceAu` is Earth→planet (history/Awtrix) and `*HelioDistanceAu` is Sun→planet (dashboard, light times).
 - **MongoDB is gated by `app.history.enabled`.** Boot 4 Mongo auto-configurations are always excluded (`MongoAutoConfiguration`, `DataMongoAutoConfiguration`, `DataMongoRepositoriesAutoConfiguration`); `MongoConfig` and `HistoryService` are `@ConditionalOnProperty(app.history.enabled=true)` and create the Mongo beans manually. Defaults to `false`; `docker-compose.yml` enables it alongside its bundled MongoDB. Code that touches history must handle `Optional<HistoryService>`.
-- **Headless mode.** Set `SPRING_MAIN_WEB-APPLICATION-TYPE=none` to disable Tomcat entirely. `AstronomicalDataService` and `DashboardController` are both `@ConditionalOnWebApplication` for this reason.
+- **Headless mode.** Set `SPRING_MAIN_WEB-APPLICATION-TYPE=none` to disable Tomcat entirely. `AstronomicalDataService` and `DashboardController` are both `@ConditionalOnWebApplication` for this reason. The space-weather feeds are too: with no web server they are not created.
+- **Space-weather feeds stay off the snapshot.** `org.iHarwood.feeds` caches NOAA SWPC on its own. Do not fold that payload into `AstronomicalSnapshot`, `AuroraKpFetcher`, history metrics, Awtrix, or the MCP tools.
 
 ### Configuration
 
@@ -80,6 +83,9 @@ All config can be set via environment variables. Key ones:
 | `SERVER_PORT` | `8080` (local) / `8081` (Docker) | Dashboard port |
 | `APP_HISTORY_ENABLED` | `false` | Set `true` + provide MongoDB URI |
 | `APP_HISTORY_RETENTION_DAYS` | `0` | Days of history to keep (0 = unlimited); purges nightly at 03:00 UTC |
+| `FEEDS_ENABLED` | `true` | NOAA feeds for the aurora strip. In memory only; history can stay off |
+| `FEEDS_SPACE_WEATHER_TTL` / `FEEDS_SPACE_WEATHER_STALE` | `10m` / `6h` | Fresh TTL and stale-if-error window for `/api/space-weather` |
+| `FEEDS_AURORA_OVAL_TTL` / `FEEDS_AURORA_OVAL_STALE` | `30m` / `6h` | Fresh TTL and stale-if-error window for `/api/aurora/oval` |
 | `SPRING_DATA_MONGODB_URI` | _(none)_ | e.g. `mongodb://localhost:27017/moonphase` |
 | `MCP_ENABLED` | `true` | MCP server at `/mcp` |
 | `MCP_API_KEY` | _(none)_ | If set, `/mcp` requires `Authorization: Bearer <key>` |
@@ -91,7 +97,7 @@ All config can be set via environment variables. Key ones:
 
 ### Frontend
 
-Static files in `src/main/resources/static/`. The dashboard (`index.html` + `app.js`) is a PWA with a service worker. It connects to `/api/events` (SSE) for real-time updates and uses Chart.js for the historical graph. The `↻ Refresh` button calls `POST /api/refresh`.
+Static files in `src/main/resources/static/`. The dashboard (`index.html` + `app.js`) is a PWA with a service worker. It connects to `/api/events` (SSE) for snapshot updates and uses Chart.js for the historical graph. The `↻ Refresh` button calls `POST /api/refresh`. `feeds.js` polls `/api/space-weather` and `/api/aurora/oval` for the aurora strip and does not own the snapshot.
 
 The animated moon is ported from (and kept in step with) the Orbitly desktop app: `flight.js` holds the flight paths and Sky Calendar shows (a port of its `flight.py` / `skyshow.py`) and `spaceart.js` the canvas drawings (`spaceart.py` / `moonart.py`). Now and then the rocket leaves its landing loop for an outing over the whole page (a tour, the catch tower, Mars with a landing, the other planets and Pluto, or JWST / Voyager / New Horizons), near-Earth craft (ISS, Tiangong, Hubble, Starlink and Kuiper trains) drift across, meteors fly on shower nights (±2 days of the peak), and eclipses play on the moon on their day. These draw on `#flight-layer`, a fixed see-through canvas that never takes clicks; they only run with the animated graphic on and not under `prefers-reduced-motion`. From the browser console, `orbitlyDemo.outing('saturn')`, `orbitlyDemo.pass('starlink')`, `orbitlyDemo.day('2027-08-02')` and `orbitlyDemo.state()` force and inspect them. New static files must be added to `service-worker.js`'s precache list (and its cache name bumped).
 

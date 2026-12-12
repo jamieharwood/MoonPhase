@@ -1,0 +1,44 @@
+[
+  {
+    "time_tag": "2026-05-11T12:20:00",
+    "active": true,
+    "source": "DSCOVR",
+    "bz_gsm": -4.0,
+    "bt": 5.0
+  },
+  {
+    "time_tag": "2026-05-11T12:27:00",
+    "active": true,
+    "source": "DSCOVR",
+    "bz_gsm": -5.5,
+    "bt": 6.1
+  },
+  {
+    "time_tag": "2026-05-11T12:28:00",
+    "active": true,
+    "source": "DSCOVR",
+    "bz_gsm": null,
+    "bt": null
+  },
+  {
+    "time_tag": "2026-05-11T12:29:00",
+    "active": true,
+    "source": "DSCOVR",
+    "bz_gsm": -999.9,
+    "bt": 4.2
+  },
+  {
+    "time_tag": "2026-05-11T12:30:00",
+    "active": false,
+    "source": "ACE",
+    "bz_gsm": -1.0,
+    "bt": 9.9
+  },
+  {
+    "time_tag": "2026-05-11T12:31:00",
+    "active": true,
+    "source": "ACE",
+    "bz_gsm": -9999,
+    "bt": 99999
+  }
+]

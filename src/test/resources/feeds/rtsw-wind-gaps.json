@@ -1,0 +1,30 @@
+[
+  {
+    "time_tag": "2026-05-11T12:25:00",
+    "active": true,
+    "source": "DSCOVR",
+    "proton_speed": 640.2,
+    "proton_density": 12.4
+  },
+  {
+    "time_tag": "2026-05-11T12:31:00",
+    "active": true,
+    "source": "DSCOVR",
+    "proton_speed": null,
+    "proton_density": null
+  },
+  {
+    "time_tag": "2026-05-11T12:32:00",
+    "active": true,
+    "source": "DSCOVR",
+    "proton_speed": -999.9,
+    "proton_density": 99999
+  },
+  {
+    "time_tag": "2026-05-11T12:33:00",
+    "active": false,
+    "source": "ACE",
+    "proton_speed": 100.0,
+    "proton_density": 1.0
+  }
+]
