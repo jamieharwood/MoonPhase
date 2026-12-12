@@ -49,6 +49,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="meteor-showers.css?v=1">
 </head>
 <body>
   <header>
@@ -450,6 +451,38 @@
       <ul class="sky-list" id="sky-list"></ul>
     </section>
 
+    <!-- Active showers and a sketch of the radiant. Filled by meteor-showers.js. -->
+    <section class="card radiant-card" id="card-radiant" aria-labelledby="radiant-title">
+      <h2 id="radiant-title" data-i18n="rad_card">&#127776; Radiant sky</h2>
+      <div class="radiant-body">
+        <div class="radiant-sky-col">
+          <div class="radiant-sky-frame">
+            <canvas id="radiant-sky" class="radiant-sky" role="img" data-i18n-aria="rad_canvas" aria-label="Star field around the selected meteor shower's radiant"></canvas>
+            <button type="button" id="radiant-motion" class="radiant-motion" aria-pressed="false" data-i18n="rad_pause">Pause</button>
+          </div>
+          <p class="radiant-sketch" data-i18n="rad_sketch">A sketch of the radiant. Streaks follow the peak rate, not a count overhead.</p>
+        </div>
+        <div class="radiant-detail" id="radiant-detail" hidden>
+          <div class="radiant-chips">
+            <p class="radiant-name" id="radiant-name"></p>
+            <span class="radiant-status" id="radiant-status"></span>
+          </div>
+          <p class="radiant-line" id="radiant-when"></p>
+          <p class="radiant-line" id="radiant-peak"></p>
+          <p class="radiant-line" id="radiant-window"></p>
+          <p class="radiant-line" id="radiant-constellation"></p>
+          <p class="radiant-line" id="radiant-facts"></p>
+          <p class="radiant-line" id="radiant-parent"></p>
+          <p class="radiant-moon" id="radiant-moon"></p>
+          <p class="radiant-moon" id="radiant-peak-moon"></p>
+          <p class="radiant-tip" id="radiant-tip"></p>
+          <ul class="radiant-list" id="radiant-list" data-i18n-aria="rad_list_label" aria-label="Meteor showers"></ul>
+        </div>
+      </div>
+      <p class="radiant-note" id="radiant-empty" hidden data-i18n="rad_empty">Shower data is not available right now.</p>
+      <p class="radiant-attr" data-i18n="rad_attr">Shower parameters from the IMO and the IAU Meteor Data Center. Moonlight from Orbitly.</p>
+    </section>
+
     <!-- Upcoming launches. Hidden until the feed has something to show. -->
     <section class="card" id="card-launches" hidden>
       <h2 data-i18n="card_launches">&#128640; Upcoming launches</h2>
@@ -587,12 +620,13 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=20"></script>
+  <script src="i18n.js?v=21"></script>
   <script src="location.js?v=1"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="tonight.js?v=1"></script>
   <script src="meteors.js?v=1"></script>
   <script src="feeds.js?v=3"></script>
+  <script src="meteor-showers.js?v=1"></script>
   <script src="solar-activity.js?v=2"></script>
   <script src="vendor/satellite.min.js?v=6.0.1"></script>
   <script src="sky-map.js?v=1"></script>
@@ -601,7 +635,7 @@
   <script src="small-bodies.js?v=1"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="cards.js?v=2"></script>
+  <script src="cards.js?v=3"></script>
   <script src="app.js?v=26"></script>
   <script src="layout.js?v=1"></script>
 </body>

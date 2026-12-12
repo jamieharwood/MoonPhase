@@ -54,6 +54,7 @@ test('feed urls map onto the card that shows them', () => {
   assert.equal(Cards.feedCard('/api/satellites/elements?ids=25544,48274,20580'), 'card-passes');
   assert.equal(Cards.feedCard('/api/asteroids?max=8'), 'card-asteroids');
   assert.equal(Cards.feedCard('/api/comets'), 'card-comets');
+  assert.equal(Cards.feedCard('/api/meteor-showers'), 'card-radiant');
 });
 
 test('every dashboard card has sources, https links, and translations', () => {
@@ -109,6 +110,8 @@ test('every dashboard card has sources, https links, and translations', () => {
 
 test('service worker precaches the card controls', () => {
   const worker = fs.readFileSync(new URL('service-worker.js', root), 'utf8');
-  assert.match(worker, /orbitly-v40/);
+  assert.match(worker, /orbitly-v41/);
   assert.equal(worker.includes("'/cards.js'"), true);
+  assert.equal(worker.includes("'/meteor-showers.js'"), true);
+  assert.equal(worker.includes("'/meteor-showers.css'"), true);
 });
