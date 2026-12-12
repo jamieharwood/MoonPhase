@@ -53,6 +53,9 @@
     'card-moon': listed([
       item('Paul Schlyter', SCHLYTER, 'src_moon')
     ]),
+    'card-tides': listed([
+      item('Paul Schlyter', SCHLYTER, 'src_tides')
+    ]),
     'card-tonight': listed([
       item('astronomy-engine', ASTRO_ENGINE, 'src_tonight')
     ]),
@@ -130,6 +133,7 @@
     if (path.endsWith('/api/satellites/elements')) return 'card-passes';
     if (path.endsWith('/api/asteroids')) return 'card-asteroids';
     if (path.endsWith('/api/comets')) return 'card-comets';
+    if (path.endsWith('/api/tides')) return 'card-tides';
     return '';
   }
 

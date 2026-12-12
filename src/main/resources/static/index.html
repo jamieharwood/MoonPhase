@@ -49,6 +49,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="tides.css?v=1">
 </head>
 <body>
   <header>
@@ -238,6 +239,52 @@
           <tr><td data-i18n="stat_moonset">Next moonset</td><td id="moon-set" class="val">—</td></tr>
         </tbody>
       </table>
+    </section>
+
+    <!-- Earth–Moon tides: calculated equilibrium tide for one lunar month -->
+    <section class="card tides-card" id="card-tides" aria-labelledby="tides-title">
+      <h2 id="tides-title" data-i18n="card_tides">🌊 Earth–Moon Tides</h2>
+      <p class="tides-kicker" data-i18n="tides_kicker">Orbital mechanics</p>
+      <div class="tides-body">
+        <div class="tides-stage">
+          <canvas id="tides-canvas" class="tides-canvas" role="img" aria-label="Earth, Moon and tidal bulges"></canvas>
+        </div>
+        <div class="tides-panel">
+          <div class="tides-hero-readout">
+            <p class="tides-regime" id="tides-regime">—</p>
+            <p class="tides-index"><span data-i18n="tides_index">Tidal index</span> <b id="tides-index">—</b></p>
+          </div>
+          <div class="tides-bar" id="tides-bar" role="img">
+            <span data-i18n="tides_align_quadrature">Quadrature</span>
+            <div class="tides-bar-track"><div class="tides-bar-marker" id="tides-bar-marker"></div></div>
+            <span data-i18n="tides_align_syzygy">Syzygy</span>
+          </div>
+          <dl class="tides-stats">
+            <div><dt data-i18n="tides_sidereal">Sidereal</dt><dd id="tides-sidereal">27.3 d</dd></div>
+            <div><dt data-i18n="tides_synodic">Synodic</dt><dd id="tides-synodic">29.5 d</dd></div>
+            <div><dt data-i18n="tides_next_spring">Next spring</dt><dd id="tides-next-spring">—</dd></div>
+            <div><dt data-i18n="tides_next_neap">Next neap</dt><dd id="tides-next-neap">—</dd></div>
+            <div><dt data-i18n="tides_distance">Lunar distance</dt><dd id="tides-distance">—</dd></div>
+            <div><dt data-i18n="tides_phase">Phase</dt><dd id="tides-phase">—</dd></div>
+          </dl>
+          <div class="tides-chart-wrap">
+            <svg id="tides-chart" class="tides-chart" role="img" data-i18n-aria="tides_chart" aria-label="Relative tidal amplitude over one lunar month"></svg>
+          </div>
+          <div class="tides-controls">
+            <button type="button" id="tides-play" class="tides-btn" aria-pressed="false" data-i18n-aria="tides_play" aria-label="Play">
+              <span class="tides-btn-icon" id="tides-play-icon" aria-hidden="true">▶</span>
+              <span id="tides-play-label" data-i18n="tides_play">Play</span>
+            </button>
+            <input type="range" id="tides-scrub" class="tides-scrub" min="0" max="1000" step="1" value="0"
+                   data-i18n-aria="tides_scrub" aria-label="Time through the lunar month">
+            <button type="button" id="tides-now" class="tides-btn" data-i18n="tides_now">Now</button>
+          </div>
+          <p class="tides-when" id="tides-when"></p>
+          <p class="tides-status" id="tides-status" data-i18n="tides_waiting">Calculating the lunar month…</p>
+          <button type="button" id="tides-retry" class="tides-btn" hidden data-i18n="tides_retry">Retry</button>
+          <p class="card-note" data-i18n="tides_note">Calculated equilibrium tide from the lunar ephemeris.</p>
+        </div>
+      </div>
     </section>
 
     <!-- Tonight: planets and the Moon, calculated in the browser from a saved location -->
@@ -587,7 +634,7 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=20"></script>
+  <script src="i18n.js?v=21"></script>
   <script src="location.js?v=1"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="tonight.js?v=1"></script>
@@ -599,10 +646,11 @@
   <script src="passes.js?v=1"></script>
   <script src="launches.js?v=1"></script>
   <script src="small-bodies.js?v=1"></script>
+  <script src="tides.js?v=1"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="cards.js?v=2"></script>
+  <script src="cards.js?v=3"></script>
   <script src="app.js?v=26"></script>
-  <script src="layout.js?v=1"></script>
+  <script src="layout.js?v=2"></script>
 </body>
 </html>

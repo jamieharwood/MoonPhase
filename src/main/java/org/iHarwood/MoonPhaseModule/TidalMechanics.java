@@ -1,0 +1,219 @@
+package org.iHarwood.MoonPhaseModule;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Equilibrium tide of the Earth–Moon–Sun system for one synodic month.
+ *
+ * <p>The radial tidal acceleration of a body scales as mass over distance cubed.
+ * The mean solar tide is {@link #SOLAR_TO_LUNAR} times the mean lunar tide
+ * (Newton's equilibrium ratio, about 0.46). The two bulges add at syzygy
+ * (new and full moon, spring tides) and subtract at quadrature (quarter moons,
+ * neap tides), which is {@code lunar + solar × cos(2 × elongation)}.
+ *
+ * <p>Distance and elongation come from {@link MoonEphemeris} (Paul Schlyter's
+ * lunar and solar elements). A tidal index of 1 is the Moon at
+ * {@link #MEAN_MOON_DISTANCE_KM}; perigee raises it and apogee lowers it.
+ * This is a calculated equilibrium amplitude, not a coastal tide prediction.
+ */
+public final class TidalMechanics {
+    /** Mean Earth–Moon centre distance used as the unit of the tidal index (km). */
+    public static final double MEAN_MOON_DISTANCE_KM = 384_400.0;
+    /** One astronomical unit (km), the mean Earth–Sun distance. */
+    public static final double MEAN_SUN_DISTANCE_KM = 149_597_870.7;
+    /**
+     * Mean solar tide divided by the mean lunar tide.
+     * {@code (M☉/M☽) × (a☽/a☉)³ ≈ 0.46}.
+     */
+    public static final double SOLAR_TO_LUNAR = 0.460;
+    /** Mean sidereal month, in days. */
+    public static final double SIDEREAL_MONTH_DAYS = 27.321661;
+    /** Mean synodic month, in days. Same seed the ephemeris uses for phase finding. */
+    public static final double SYNODIC_MONTH_DAYS = MoonEphemeris.SYNODIC_MONTH;
+    /** Samples across the new-moon-to-new-moon window, including both endpoints. */
+    public static final int SAMPLE_COUNT = 121;
+    /** Below this distance the Moon is in the perigee range (km). */
+    public static final double PERIGEE_BELOW_KM = 370_000.0;
+    /** Above this distance the Moon is in the apogee range (km). */
+    public static final double APOGEE_ABOVE_KM = 400_000.0;
+    /**
+     * {@code |cos 2ε| > 0.5} is spring/syzygy or neap/quadrature.
+     * That is within 30° of new/full, or within 30° of a quarter.
+     */
+    public static final double REGIME_THRESHOLD = 0.5;
+
+    static final String ATTRIBUTION =
+            "Calculated from Paul Schlyter's lunar and solar elements (equilibrium tide, force scales as distance cubed).";
+
+    private static final double JD_UNIX_EPOCH = 2440587.5;
+
+    private TidalMechanics() {}
+
+    /** Lunar tide relative to the mean distance. 1 at {@link #MEAN_MOON_DISTANCE_KM}. */
+    public static double lunarForce(double moonDistanceKm) {
+        double ratio = MEAN_MOON_DISTANCE_KM / moonDistanceKm;
+        return ratio * ratio * ratio;
+    }
+
+    /** Solar tide in the same units as {@link #lunarForce}. About 0.46 at one AU. */
+    public static double solarForce(double sunDistanceKm) {
+        double ratio = MEAN_SUN_DISTANCE_KM / sunDistanceKm;
+        return SOLAR_TO_LUNAR * ratio * ratio * ratio;
+    }
+
+    /** {@code cos(2ε)}. +1 at syzygy, −1 at quadrature. */
+    public static double alignmentScore(double elongationDeg) {
+        return Math.cos(Math.toRadians(2.0 * elongationDeg));
+    }
+
+    /** Combined equilibrium amplitude. Never negative. */
+    public static double amplitude(double lunarForce, double solarForce, double elongationDeg) {
+        double value = lunarForce + solarForce * alignmentScore(elongationDeg);
+        return Math.max(0.0, value);
+    }
+
+    /** {@code spring}, {@code neap}, or {@code moderate}. */
+    public static String regime(double alignmentScore) {
+        if (alignmentScore > REGIME_THRESHOLD) return "spring";
+        if (alignmentScore < -REGIME_THRESHOLD) return "neap";
+        return "moderate";
+    }
+
+    /** {@code syzygy}, {@code quadrature}, or {@code intermediate}. Same angles as {@link #regime}. */
+    public static String alignment(double alignmentScore) {
+        if (alignmentScore > REGIME_THRESHOLD) return "syzygy";
+        if (alignmentScore < -REGIME_THRESHOLD) return "quadrature";
+        return "intermediate";
+    }
+
+    /** i18n key for the phase name at this Sun–Moon elongation. */
+    public static String phaseKey(double elongationDeg) {
+        double e = DateUtils.normalizeAngle(elongationDeg);
+        if (e < 22.5 || e >= 337.5) return "phase_new_moon";
+        if (e < 67.5) return "phase_waxing_crescent";
+        if (e < 112.5) return "phase_first_quarter";
+        if (e < 157.5) return "phase_waxing_gibbous";
+        if (e < 202.5) return "phase_full_moon";
+        if (e < 247.5) return "phase_waning_gibbous";
+        if (e < 292.5) return "phase_last_quarter";
+        return "phase_waning_crescent";
+    }
+
+    /** {@code perigee}, {@code apogee}, or {@code mean}. */
+    public static String distanceClass(double moonDistanceKm) {
+        if (moonDistanceKm < PERIGEE_BELOW_KM) return "perigee";
+        if (moonDistanceKm > APOGEE_ABOVE_KM) return "apogee";
+        return "mean";
+    }
+
+    /**
+     * One synodic month from the previous new moon to the next, with the instant
+     * {@code when} marked on the curve. Phase dates are the next syzygy (spring)
+     * and the next quadrature (neap).
+     */
+    public static Report report(ZonedDateTime when) {
+        ZonedDateTime utc = when.withZoneSameInstant(ZoneOffset.UTC);
+        double jd = DateUtils.julianDate(utc);
+        double start = MoonEphemeris.previousPhase(jd, 0.0);
+        double end = MoonEphemeris.nextPhase(jd, 0.0);
+        if (!(end > start + 1.0)) {
+            end = MoonEphemeris.nextPhase(start + 1.0, 0.0);
+        }
+        double span = end - start;
+        double nowFraction = span <= 0 ? 0.0 : (jd - start) / span;
+        if (nowFraction < 0) nowFraction = 0;
+        if (nowFraction > 1) nowFraction = 1;
+
+        List<Sample> samples = new ArrayList<>(SAMPLE_COUNT);
+        int nowIndex = 0;
+        double best = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < SAMPLE_COUNT; i++) {
+            double t = start + span * i / (SAMPLE_COUNT - 1.0);
+            samples.add(sampleAt(t, jd));
+            double miss = Math.abs(t - jd);
+            if (miss < best) {
+                best = miss;
+                nowIndex = i;
+            }
+        }
+
+        double nextSpring = Math.min(MoonEphemeris.nextPhase(jd, 0.0), MoonEphemeris.nextPhase(jd, 180.0));
+        double nextNeap = Math.min(MoonEphemeris.nextPhase(jd, 90.0), MoonEphemeris.nextPhase(jd, 270.0));
+        return new Report(
+                utc.toInstant().toString(),
+                SIDEREAL_MONTH_DAYS,
+                SYNODIC_MONTH_DAYS,
+                nowIndex,
+                nowFraction,
+                sampleAt(jd, jd),
+                iso(nextSpring),
+                iso(nextNeap),
+                List.copyOf(samples),
+                ATTRIBUTION);
+    }
+
+    private static Sample sampleAt(double jd, double jdNow) {
+        MoonEphemeris.Position pos = MoonEphemeris.at(jd);
+        double elong = pos.elongationLongitude();
+        double lunar = lunarForce(pos.moonDistanceKm());
+        double solar = solarForce(pos.sunDistanceKm());
+        double score = alignmentScore(elong);
+        return new Sample(
+                jd - jdNow,
+                epochMillis(jd),
+                elong,
+                pos.moonDistanceKm(),
+                pos.sunDistanceKm(),
+                pos.illuminatedFraction(),
+                lunar,
+                solar,
+                amplitude(lunar, solar, elong),
+                regime(score),
+                alignment(score),
+                score,
+                phaseKey(elong),
+                distanceClass(pos.moonDistanceKm()));
+    }
+
+    private static long epochMillis(double jd) {
+        return Math.round((jd - JD_UNIX_EPOCH) * 86_400_000.0);
+    }
+
+    private static String iso(double jd) {
+        return Instant.ofEpochMilli(epochMillis(jd)).toString();
+    }
+
+    /** One point on the tidal curve. Angles are degrees. Forces are relative to a mean Moon. */
+    public record Sample(
+            double offsetDays,
+            long epochMillis,
+            double elongationDeg,
+            double moonDistanceKm,
+            double sunDistanceKm,
+            double illuminated,
+            double lunarForce,
+            double solarForce,
+            double amplitude,
+            String regime,
+            String alignment,
+            double alignmentScore,
+            String phaseKey,
+            String distanceClass) {}
+
+    /** A calculated lunar month and the tides at a single instant. */
+    public record Report(
+            String calculatedAt,
+            double siderealDays,
+            double synodicDays,
+            int nowIndex,
+            double nowFraction,
+            Sample current,
+            String nextSpring,
+            String nextNeap,
+            List<Sample> samples,
+            String attribution) {}
+}

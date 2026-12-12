@@ -512,6 +512,7 @@
     if (card.classList.contains('history-card')) placeholder.classList.add('history-card');
     if (card.classList.contains('moon-card')) placeholder.classList.add('moon-card');
     if (card.classList.contains('near-card')) placeholder.classList.add('near-card');
+    if (card.classList.contains('tides-card')) placeholder.classList.add('tides-card');
     placeholder.style.height = Math.max(72, Math.round(rect.height)) + 'px';
     if (card.parentNode) card.parentNode.insertBefore(placeholder, card);
     drag.offsetX = event.clientX - rect.left;
