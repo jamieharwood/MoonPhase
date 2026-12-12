@@ -18,7 +18,8 @@
     jupiter: { rgb: [216, 178, 132], limb: [255, 230, 196], r: 1.85, bands: true },
     saturn: { rgb: [226, 198, 146], limb: [255, 236, 204], r: 1.58, ring: true },
     uranus: { rgb: [142, 214, 210], limb: [226, 255, 252], r: 1.16 },
-    neptune: { rgb: [64, 104, 220], limb: [176, 200, 255], r: 1.12 }
+    neptune: { rgb: [64, 104, 220], limb: [176, 200, 255], r: 1.12 },
+    pluto: { rgb: [196, 176, 154], limb: [232, 220, 204], r: 0.68 }
   };
 
   var TRACK = {
@@ -29,7 +30,8 @@
     jupiter: [232, 196, 140],
     saturn: [220, 204, 164],
     uranus: [150, 220, 226],
-    neptune: [130, 168, 255]
+    neptune: [130, 168, 255],
+    pluto: [206, 184, 154]
   };
 
   /* Same shapes as LOOK/TRACK, in greys. Night mode's red filter keeps the luminance. */
@@ -41,7 +43,8 @@
     jupiter: { rgb: [170, 170, 170], limb: [206, 206, 206], r: 1.85, bands: true },
     saturn: { rgb: [156, 156, 156], limb: [196, 196, 196], r: 1.58, ring: true },
     uranus: { rgb: [148, 148, 148], limb: [190, 190, 190], r: 1.16 },
-    neptune: { rgb: [112, 112, 112], limb: [168, 168, 168], r: 1.12 }
+    neptune: { rgb: [112, 112, 112], limb: [168, 168, 168], r: 1.12 },
+    pluto: { rgb: [164, 164, 164], limb: [204, 204, 204], r: 0.68 }
   };
 
   var NIGHT_TRACK = {
@@ -52,13 +55,15 @@
     jupiter: [172, 172, 172],
     saturn: [158, 158, 158],
     uranus: [140, 140, 140],
-    neptune: [122, 122, 122]
+    neptune: [122, 122, 122],
+    pluto: [136, 136, 136]
   };
 
   var ANGLED = 0.96;
   var stars = buildStars(200);
   var azimuth = -0.62;
   var tilt = ANGLED;
+  var zoom = M.ZOOM_DEFAULT;
   var scale = 'full';
   var speedId = 'week';
   var playing = false;
@@ -66,6 +71,10 @@
   var selected = null;
   var hoverId = null;
   var drag = null;
+  var pointers = {};
+  var pointerCount = 0;
+  var pinch = null;
+  var lastTap = null;
   var raf = 0;
   var lastTick = 0;
   var fps = 0;
@@ -341,7 +350,7 @@
 
   function drawSun(ctx, cx, cy, unit) {
     var ink = sunPalette(nightOn());
-    var core = Math.max(5, Math.min(14, unit * 0.055));
+    var core = M.sunCoreRadius(unit, zoom);
     var glow = core * ink.reach;
     var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glow);
     for (var i = 0; i < ink.glow.length; i++) g.addColorStop(ink.glow[i][0], ink.glow[i][1]);
@@ -632,8 +641,9 @@
 
     var card = document.getElementById('card-solar');
     var maximized = card && card.classList.contains('is-maximized');
-    var showAll = maximized && w >= 520 && h >= 280;
-    var unit = Math.min(w, h) * (scale === 'inner' ? 0.44 : (showAll ? 0.33 : 0.4));
+    var showAll = maximized && w >= 520 && h >= 280 && zoom >= 0.8;
+    var unit = M.viewUnit(Math.min(w, h), scale, zoom, showAll);
+    var disc = M.markerZoomScale(zoom);
     var cx = w / 2;
     var cy = h / 2 + (showAll ? 4 : 0);
     var bodies = M.systemAt(simMs);
@@ -669,7 +679,7 @@
         id: id,
         x: cx + q.x * unit,
         y: cy + q.y * unit,
-        r: base * bodyLook(id, nightOn()).r,
+        r: base * bodyLook(id, nightOn()).r * disc,
         depth: q.depth,
         body: body
       });
@@ -685,7 +695,8 @@
 
     var labeled = [];
     nextMarkers.forEach(function (marker) {
-      if (showAll || marker.id === selected || marker.id === hoverId) labeled.push(marker.body);
+      var framed = marker.x >= -36 && marker.y >= -36 && marker.x <= w + 36 && marker.y <= h + 36;
+      if ((showAll && framed) || marker.id === selected || marker.id === hoverId) labeled.push(marker.body);
     });
     drawCallouts(ctx, w, h, labeled);
 
@@ -709,6 +720,16 @@
     if (!body) return;
     var name = document.getElementById('orrery-hud-name');
     if (name) name.textContent = tr('planet_' + body.id);
+    var note = document.getElementById('orrery-hud-note');
+    if (note) {
+      if (body.dwarf) {
+        note.hidden = false;
+        note.textContent = tr('orrery_dwarf') + '  ·  ' + tr('orrery_inclination') + ' ' + tr('orrery_deg', body.inc);
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
+    }
     setFact('orrery-hud-sun', tr('orrery_au', body.sunAu));
     setFact('orrery-hud-earth', body.id === 'earth' ? '—' : tr('orrery_au', body.earthAu));
     setFact('orrery-hud-period', formatPeriod(body.periodDays));
@@ -755,7 +776,7 @@
     playing = !!on;
     syncTransport();
     if (playing) ensureLoop();
-    else if (!drag) stopLoop();
+    else if (!drag && !pinch) stopLoop();
     draw();
   }
 
@@ -794,18 +815,82 @@
       }
     }
     draw();
-    if (!playing && !drag) stopLoop();
+    if (!playing && !drag && !pinch) stopLoop();
+  }
+
+  function rememberPointer(event) {
+    var id = event.pointerId;
+    var fresh = !pointers[id];
+    if (fresh) pointerCount++;
+    pointers[id] = { x: event.clientX, y: event.clientY };
+    return fresh;
+  }
+
+  function forgetPointer(id) {
+    if (!pointers[id]) return;
+    delete pointers[id];
+    pointerCount--;
+  }
+
+  function pointerEntries() {
+    var list = [];
+    for (var id in pointers) {
+      if (!Object.prototype.hasOwnProperty.call(pointers, id)) continue;
+      list.push({ id: id, x: pointers[id].x, y: pointers[id].y });
+    }
+    return list;
+  }
+
+  function beginPinch() {
+    var list = pointerEntries();
+    if (list.length < 2) return;
+    pinch = {
+      a: list[0].id,
+      b: list[1].id,
+      dist: M.pointerSpan(list[0], list[1]),
+      zoom: zoom
+    };
+    drag = null;
+  }
+
+  function anchorRemainingPointer() {
+    var list = pointerEntries();
+    if (list.length !== 1) {
+      drag = null;
+      return;
+    }
+    drag = M.handoffDrag(list[0], azimuth, tilt);
   }
 
   function onPointerDown(event) {
     var canvas = event.currentTarget;
-    canvas.setPointerCapture(event.pointerId);
-    drag = { x: event.clientX, y: event.clientY, moved: false, az: azimuth, tilt: tilt };
+    try { canvas.setPointerCapture(event.pointerId); } catch (err) { /* pointer already ended */ }
+    var fresh = rememberPointer(event);
+    if (pointerCount >= 2) beginPinch();
+    else if (fresh) {
+      pinch = null;
+      drag = { x: event.clientX, y: event.clientY, moved: false, az: azimuth, tilt: tilt };
+    }
     ensureLoop();
   }
 
   function onPointerMove(event) {
     var canvas = event.currentTarget;
+    if (pointers[event.pointerId]) {
+      pointers[event.pointerId] = { x: event.clientX, y: event.clientY };
+    }
+    if (pinch && pointerCount >= 2) {
+      var a = pointers[pinch.a];
+      var b = pointers[pinch.b];
+      if (!a || !b) return;
+      var dist = M.pointerSpan(a, b);
+      if (!(pinch.dist > 0)) {
+        if (dist > 0) pinch.dist = dist;
+        return;
+      }
+      zoom = M.pinchZoom(pinch.zoom, pinch.dist, dist);
+      return;
+    }
     if (drag) {
       var dx = event.clientX - drag.x;
       var dy = event.clientY - drag.y;
@@ -827,19 +912,78 @@
     }
   }
 
-  function onPointerUp(event) {
+  function finishGesture(event, cancelled) {
     var canvas = event.currentTarget;
-    if (!drag) return;
+    var wasPinch = !!pinch;
+    forgetPointer(event.pointerId);
+    if (pointerCount >= 2) {
+      beginPinch();
+      return;
+    }
+    if (wasPinch) {
+      pinch = null;
+      anchorRemainingPointer();
+      if (!drag && !playing) {
+        draw();
+        stopLoop();
+      }
+      return;
+    }
+    if (!drag) {
+      if (!playing) stopLoop();
+      return;
+    }
     var moved = drag.moved;
     drag = null;
-    if (!moved) {
+    if (!cancelled && !moved) {
       var rect = canvas.getBoundingClientRect();
       select(hitTest(event.clientX - rect.left, event.clientY - rect.top));
+      noteTap(event);
     } else if (!playing) {
       draw();
       stopLoop();
     }
     canvas.style.cursor = hoverId ? 'pointer' : 'grab';
+  }
+
+  function onPointerUp(event) {
+    finishGesture(event, false);
+  }
+
+  function onPointerCancel(event) {
+    finishGesture(event, true);
+  }
+
+  function noteTap(event) {
+    if (event.pointerType === 'mouse') return;
+    var now = Date.now();
+    if (lastTap && now - lastTap.t < 350 &&
+        Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 28) {
+      lastTap = null;
+      resetZoomView();
+      return;
+    }
+    lastTap = { t: now, x: event.clientX, y: event.clientY };
+  }
+
+  function onDoubleClick(event) {
+    event.preventDefault();
+    resetZoomView();
+  }
+
+  function resetZoomView() {
+    var next = M.resetZoom();
+    if (next === zoom) return;
+    zoom = next;
+    draw();
+  }
+
+  function onWheel(event) {
+    event.preventDefault();
+    var next = M.wheelZoom(zoom, event.deltaY, event.deltaMode);
+    if (next === zoom) return;
+    zoom = next;
+    draw();
   }
 
   function onKey(event) {
@@ -915,13 +1059,17 @@
       }
     });
     // Pointer events cover mouse, pen, and touch, so one drag mapping serves all of them.
+    // A second pointer pinches; lifting back to one finger re-anchors the drag.
     canvas.addEventListener('pointerdown', onPointerDown);
     canvas.addEventListener('pointermove', onPointerMove);
     canvas.addEventListener('pointerup', onPointerUp);
-    canvas.addEventListener('pointercancel', function () { drag = null; if (!playing) stopLoop(); });
+    canvas.addEventListener('pointercancel', onPointerCancel);
+    canvas.addEventListener('dblclick', onDoubleClick);
+    // Wheel and trackpad pinch (ctrlKey) zoom the orrery. Non-passive so the page stays put.
+    canvas.addEventListener('wheel', onWheel, { passive: false });
     canvas.addEventListener('keydown', onKey);
     canvas.addEventListener('pointerleave', function () {
-      if (drag) return;
+      if (drag || pinch) return;
       if (hoverId) {
         hoverId = null;
         canvas.style.cursor = 'grab';
@@ -963,6 +1111,7 @@
         scale: scale,
         tilt: tilt,
         azimuth: azimuth,
+        zoom: zoom,
         simMs: simMs,
         selected: selected,
         fps: fps,
@@ -973,6 +1122,8 @@
     setSpeed: function (id) { speedId = id; syncTransport(); },
     setScale: function (next) { scale = next === 'inner' ? 'inner' : 'full'; syncTransport(); draw(); },
     setView: function (view) { tilt = view === 'top' ? 0 : ANGLED; syncTransport(); draw(); },
+    setZoom: function (next) { zoom = M.clampZoom(next); draw(); },
+    resetZoom: function () { zoom = M.resetZoom(); draw(); },
     setTime: function (ms) { simMs = M.clampTime(ms); draw(); },
     select: select,
     today: function () { simMs = M.clampTime(Date.now()); draw(); },

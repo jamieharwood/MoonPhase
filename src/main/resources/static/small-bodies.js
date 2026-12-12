@@ -166,10 +166,39 @@
     return el;
   }
 
+  function calendarDays(item) {
+    var days = [];
+    if (!item) return days;
+    [item.eventDate, item.perihelionDate, item.peakMagDate].forEach(function (raw) {
+      var match = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!match) return;
+      days.push(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+    });
+    return days;
+  }
+
+  function nextDay(item, start) {
+    var ahead = calendarDays(item).filter(function (day) { return day >= start; });
+    if (!ahead.length) return NaN;
+    return Math.min.apply(null, ahead);
+  }
+
+  function upcomingComets(list, now) {
+    var moment = now && typeof now.getUTCFullYear === 'function' ? now : new Date();
+    var start = Date.UTC(moment.getUTCFullYear(), moment.getUTCMonth(), moment.getUTCDate());
+    var rows = [];
+    (list || []).forEach(function (item) {
+      if (!item || !isFinite(nextDay(item, start))) return;
+      rows.push(item);
+    });
+    rows.sort(function (a, b) { return nextDay(a, start) - nextDay(b, start); });
+    return rows.slice(0, SHOW);
+  }
+
   function renderComets() {
     var card = document.getElementById('card-comets');
     var list = document.getElementById('comet-list');
-    var rows = comets && comets.data && Array.isArray(comets.data.comets) ? comets.data.comets.slice(0, SHOW) : [];
+    var rows = upcomingComets(comets && comets.data && comets.data.comets, new Date());
     if (card) card.hidden = rows.length === 0;
     if (!list) {
       arm();
@@ -184,7 +213,8 @@
   }
 
   function cometRow(item) {
-    var mag = finite(item.currentMag);
+    var mag = finite(item.eventMag);
+    if (mag == null) mag = finite(item.currentMag);
     var row = document.createElement('li');
     row.className = 'small-body-row';
 
@@ -291,4 +321,6 @@
   } else {
     start();
   }
+
+  window.OrbitlySmallBodies = { upcomingComets: upcomingComets };
 })();
