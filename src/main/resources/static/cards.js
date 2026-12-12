@@ -75,6 +75,7 @@
     'solar-activity': solarSources,
     'card-near': listed([
       item('TLE API', TLE, 'src_near_tle'),
+      item('satellite.js', SATELLITE_JS, 'src_near_orbits'),
       item('people-in-space', PEOPLE, 'src_near_people'),
       item('The Space Devs', SPACE_DEVS, 'src_near_crew')
     ]),

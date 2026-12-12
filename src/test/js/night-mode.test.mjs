@@ -214,11 +214,11 @@ test('tonight and the sky dome keep their day colours and switch to grey at nigh
 test('night mode is a live attribute change, and the new views listen for it', () => {
   const app = read('app.js');
   assert.match(app, /new CustomEvent\('orbitly:night'/);
-  ['meteor-showers.js', 'orrery.js', 'tides.js', 'encounter.js', 'tonight-sky.js', 'sky-dome.js'].forEach((name) => {
+  ['meteor-showers.js', 'orrery.js', 'tides.js', 'encounter.js', 'tonight-sky.js', 'sky-dome.js', 'near-earth.js'].forEach((name) => {
     assert.match(read(name), /addEventListener\('orbitly:night'/);
   });
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v52/);
+  assert.match(worker, /orbitly-v53/);
   assert.match(read('encounter.css'), /html\[data-night="on"\] \.encounter-progress-fill/);
   assert.match(worker, /\/tonight-sky\.js/);
   assert.match(worker, /\/sky-dome\.js/);

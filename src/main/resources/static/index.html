@@ -52,6 +52,7 @@
   <link rel="stylesheet" href="tides.css?v=5">
   <link rel="stylesheet" href="orrery.css?v=4">
   <link rel="stylesheet" href="encounter.css?v=1">
+  <link rel="stylesheet" href="near-earth.css?v=1">
   <link rel="stylesheet" href="meteor-showers.css?v=4">
   <link rel="stylesheet" href="sky-views.css?v=1">
   <link rel="stylesheet" href="tour.css?v=3">
@@ -481,19 +482,52 @@
     <!-- Near Earth: stations, constellations and people in space -->
     <section class="card near-card" id="card-near">
       <h2 data-i18n="card_near">&#128752;&#65039; Near Earth</h2>
+      <div class="neo" id="neo">
+        <div class="neo-stage">
+          <canvas id="neo-canvas" class="neo-canvas" tabindex="0" data-i18n-aria="neo_canvas" aria-label="Earth and the orbits of stations and satellite shells"></canvas>
+          <p class="neo-hint" data-i18n="neo_hint">Drag to look around. Scroll or pinch to zoom.</p>
+        </div>
+        <div class="neo-readout" id="neo-readout">
+          <p class="neo-name" id="neo-name" hidden></p>
+          <p class="neo-note" id="neo-note" data-i18n="neo_overview">Orbits are spread out so low Earth orbit stays readable. Altitudes are the real ones.</p>
+          <dl class="neo-facts" id="neo-facts" hidden>
+            <div>
+              <dt data-i18n="neo_altitude">Altitude</dt>
+              <dd id="neo-alt">—</dd>
+            </div>
+            <div>
+              <dt data-i18n="neo_inclination">Inclination</dt>
+              <dd id="neo-inc">—</dd>
+            </div>
+            <div id="neo-speed-wrap">
+              <dt data-i18n="neo_speed">Speed</dt>
+              <dd id="neo-speed">—</dd>
+            </div>
+            <div id="neo-count-wrap" hidden>
+              <dt data-i18n="near_satellites">Satellites</dt>
+              <dd id="neo-count">—</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="neo-controls">
+          <button type="button" class="neo-btn" id="neo-play" aria-pressed="true" data-i18n="neo_pause">Pause</button>
+          <button type="button" class="neo-btn is-on" id="neo-shells" aria-pressed="true" data-i18n="neo_shells">Shells</button>
+          <button type="button" class="neo-btn" id="neo-reset" data-i18n="neo_reset">Reset view</button>
+        </div>
+      </div>
       <table class="data-table section-table">
         <thead><tr><th data-i18n="near_stations">Stations &amp; telescopes</th><th class="val" data-i18n="near_altitude">Altitude</th></tr></thead>
         <tbody>
-          <tr><td>ISS</td><td id="leo-iss" class="val">—</td></tr>
-          <tr><td>Tiangong</td><td id="leo-tiangong" class="val">—</td></tr>
-          <tr><td>Hubble</td><td id="leo-hubble" class="val">—</td></tr>
+          <tr data-neo="iss"><td><button type="button" class="neo-name-btn" data-neo="iss" aria-pressed="false"><span class="neo-swatch" data-neo-swatch="iss" aria-hidden="true"></span><span data-i18n="sat_iss">ISS</span></button></td><td id="leo-iss" class="val">—</td></tr>
+          <tr data-neo="tiangong"><td><button type="button" class="neo-name-btn" data-neo="tiangong" aria-pressed="false"><span class="neo-swatch" data-neo-swatch="tiangong" aria-hidden="true"></span><span data-i18n="sat_tiangong">Tiangong</span></button></td><td id="leo-tiangong" class="val">—</td></tr>
+          <tr data-neo="hubble"><td><button type="button" class="neo-name-btn" data-neo="hubble" aria-pressed="false"><span class="neo-swatch" data-neo-swatch="hubble" aria-hidden="true"></span><span data-i18n="sat_hubble">Hubble</span></button></td><td id="leo-hubble" class="val">—</td></tr>
         </tbody>
       </table>
       <table class="data-table section-table">
         <thead><tr><th data-i18n="near_constellations">Constellations</th><th class="val" data-i18n="near_satellites">Satellites</th></tr></thead>
         <tbody>
-          <tr><td>Starlink</td><td id="leo-starlink" class="val">—</td></tr>
-          <tr><td data-i18n="leo_kuiper">Amazon Kuiper</td><td id="leo-kuiper" class="val">—</td></tr>
+          <tr data-neo="starlink"><td><button type="button" class="neo-name-btn" data-neo="starlink" aria-pressed="false"><span class="neo-swatch" data-neo-swatch="starlink" aria-hidden="true"></span><span data-i18n="neo_starlink">Starlink</span></button></td><td id="leo-starlink" class="val">—</td></tr>
+          <tr data-neo="kuiper"><td><button type="button" class="neo-name-btn" data-neo="kuiper" aria-pressed="false"><span class="neo-swatch" data-neo-swatch="kuiper" aria-hidden="true"></span><span data-i18n="leo_kuiper">Amazon Kuiper</span></button></td><td id="leo-kuiper" class="val">—</td></tr>
           <tr id="leo-total-row" hidden><td data-i18n="leo_total">Total in orbit</td><td id="leo-total" class="val">—</td></tr>
         </tbody>
       </table>
@@ -806,7 +840,7 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=27"></script>
+  <script src="i18n.js?v=28"></script>
   <script src="location.js?v=2"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
   <script src="orrery-math.js?v=4"></script>
@@ -821,6 +855,8 @@
   <script src="sky-map.js?v=1"></script>
   <script src="sky-dome.js?v=1"></script>
   <script src="passes.js?v=2"></script>
+  <script src="near-earth-math.js?v=1"></script>
+  <script src="near-earth.js?v=1"></script>
   <script src="launches.js?v=1"></script>
   <script src="encounter-math.js?v=1"></script>
   <script src="encounter.js?v=1"></script>
@@ -828,7 +864,7 @@
   <script src="tides.js?v=5"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
-  <script src="cards.js?v=5"></script>
+  <script src="cards.js?v=6"></script>
   <script src="app.js?v=28"></script>
   <script src="layout.js?v=3"></script>
   <script src="tour.js?v=2"></script>
