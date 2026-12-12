@@ -228,6 +228,8 @@
    * Bezel outside the horizon, with room for the north pointer inside the
    * square canvas (the element is clipped to a circle).
    */
+  var MIN_DIAL_PX = 40;
+
   function frameFor(viewW, viewH) {
     var size = Math.min(viewW, viewH);
     if (!(size > 0)) size = 0;
@@ -236,6 +238,8 @@
     var horizon = bezel * 0.58;
     var northTip = bezel + pad * 0.78;
     return {
+      // Too small to draw (a hidden card measures 0x0 and fit() floors it to 2px).
+      drawable: size >= MIN_DIAL_PX,
       cx: viewW / 2,
       cy: viewH / 2,
       radius: horizon,
@@ -545,13 +549,13 @@
     ctx.strokeStyle = ink.bezelInner;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(cx, cy, frame.bezel - Math.max(2.5, frame.size * 0.012), 0, Math.PI * 2);
+    ctx.arc(cx, cy, Math.max(0, frame.bezel - Math.max(2.5, frame.size * 0.012)), 0, Math.PI * 2);
     ctx.stroke();
 
     compassMarks().forEach(function (mark) {
       var len = tickSpan(mark.rank, frame.size);
       var outer = polar(mark.deg, frame.bezel, cx, cy);
-      var inner = polar(mark.deg, frame.bezel - len, cx, cy);
+      var inner = polar(mark.deg, Math.max(0, frame.bezel - len), cx, cy);
       ctx.strokeStyle = mark.rank === 'minor' ? ink.tick : ink.tickStrong;
       ctx.lineWidth = mark.rank === 'cardinal' || mark.rank === 'major' ? 1.35 : 1;
       ctx.beginPath();
@@ -628,7 +632,7 @@
 
     var len = tickSpan('cardinal', frame.size) + frame.size * 0.01;
     var tickOuter = polar(az, frame.bezel + frame.size * 0.006, frame.cx, frame.cy);
-    var tickInner = polar(az, frame.bezel - len, frame.cx, frame.cy);
+    var tickInner = polar(az, Math.max(0, frame.bezel - len), frame.cx, frame.cy);
     ctx.strokeStyle = color;
     ctx.lineWidth = 1.8;
     ctx.beginPath();
@@ -641,6 +645,8 @@
     if (!ctx || viewW < 2 || viewH < 2) return;
     var ink = palette(nightOn());
     var frame = frameFor(viewW, viewH);
+    // The ResizeObserver redraws once the card is shown and has a size.
+    if (!frame.drawable) return;
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
     ctx.lineJoin = 'miter';

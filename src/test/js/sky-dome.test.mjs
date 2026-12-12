@@ -117,6 +117,15 @@ test('the overhead dial is a fixed compass rose with a bearing needle', () => {
   assert.ok(frame.radius === frame.horizon);
   const phone = Dome.frameFor(390, 220);
   assert.ok(phone.northTip < phone.size / 2);
+  assert.equal(frame.drawable, true);
+  assert.equal(phone.drawable, true);
+  // A hidden card measures 0x0 (fit() floors it to 2px): nothing is drawn and no radius goes negative.
+  for (const [w, h] of [[0, 0], [2, 2], [20, 20], [NaN, NaN]]) {
+    const tiny = Dome.frameFor(w, h);
+    assert.equal(tiny.drawable, false, `${w}x${h}`);
+    assert.ok(tiny.bezel >= 0 && tiny.horizon >= 0, `${w}x${h}`);
+  }
+  assert.equal(Dome.frameFor(40, 40).drawable, true);
 
   assert.equal(Dome.palette(false).sweep, undefined);
   assert.equal(Dome.palette(true).sweep, undefined);
