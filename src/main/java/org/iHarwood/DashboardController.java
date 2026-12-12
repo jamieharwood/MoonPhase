@@ -107,7 +107,9 @@ public class DashboardController {
      * solar/lunar eclipses to 2030, soonest first. {@code count} is clamped to 1–40.
      * {@code from} (ISO date, default today, clamped to 1900–2100) starts the list on another
      * day: the dashboard's animations ask from two days ago, so a shower still shows for two
-     * nights after its peak. {@code daysFromToday} always counts from today.
+     * nights after its peak. {@code daysFromToday} always counts from today. Shower objects also
+     * carry {@code radiantConstellation}, {@code radiantRaHours} (sidereal hours), {@code radiantDecDeg}
+     * and {@code bestViewingHint}; eclipse objects do not.
      */
     @GetMapping(value = "/api/sky-events", produces = APPLICATION_JSON_VALUE)
     @ResponseBody

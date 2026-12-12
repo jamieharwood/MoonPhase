@@ -1332,6 +1332,100 @@ html[data-moon-graphic="animated"] .moon-ascii {
   color: var(--text-secondary);
 }
 
+/* Next shower, above the calendar list. Filled by meteors.js. */
+.meteor-panel {
+  margin: 0 0 0.85rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.meteor-panel[hidden],
+.meteor-name[hidden],
+.meteor-tag[hidden],
+.meteor-line[hidden],
+.meteor-note[hidden],
+.meteor-cloud[hidden],
+.meteor-attr[hidden] {
+  display: none;
+}
+
+.meteor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.meteor-name {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+}
+
+.meteor-chip,
+.meteor-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.72rem;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+}
+
+.meteor-chip {
+  color: var(--text-glow);
+  border-color: var(--text-glow);
+}
+
+.meteor-tag { color: var(--text-secondary); }
+
+.meteor-tag[data-moon="dark"] {
+  color: var(--accent-green);
+  border-color: var(--accent-green);
+}
+
+.meteor-tag[data-moon="some"] {
+  color: var(--accent-amber);
+  border-color: var(--accent-amber);
+}
+
+.meteor-tag[data-moon="bright"] {
+  color: var(--text-primary);
+  border-color: var(--text-primary);
+}
+
+.meteor-night,
+.meteor-line,
+.meteor-note,
+.meteor-cloud,
+.meteor-attr {
+  margin: 0.28rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.meteor-line[data-horizon="below"] { color: var(--accent-amber); }
+
+.meteor-cloud[data-verdict="go"] { color: var(--accent-green); }
+.meteor-cloud[data-verdict="maybe"] { color: var(--accent-amber); }
+.meteor-cloud[data-verdict="nogo"] { color: var(--accent-red); }
+
+.meteor-attr { font-size: 0.68rem; }
+
+@media (max-width: 480px) {
+  .meteor-chips { align-items: flex-start; }
+  .meteor-chip { white-space: normal; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meteor-panel,
+  .meteor-chip,
+  .meteor-tag { transition: none; animation: none; }
+}
+
 /* ===== History Card ===== */
 .history-card {
   grid-column: 1 / -1;  /* full width */
