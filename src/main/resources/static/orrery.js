@@ -32,6 +32,29 @@
     neptune: [130, 168, 255]
   };
 
+  /* Same shapes as LOOK/TRACK, in greys. Night mode's red filter keeps the luminance. */
+  var NIGHT_LOOK = {
+    mercury: { rgb: [176, 176, 176], limb: [208, 208, 208], r: 0.72 },
+    venus: { rgb: [198, 198, 198], limb: [220, 220, 220], r: 0.98, air: [176, 176, 176] },
+    earth: { rgb: [142, 142, 142], limb: [188, 188, 188], r: 1.02, air: [160, 160, 160] },
+    mars: { rgb: [118, 118, 118], limb: [168, 168, 168], r: 0.8 },
+    jupiter: { rgb: [170, 170, 170], limb: [206, 206, 206], r: 1.85, bands: true },
+    saturn: { rgb: [156, 156, 156], limb: [196, 196, 196], r: 1.58, ring: true },
+    uranus: { rgb: [148, 148, 148], limb: [190, 190, 190], r: 1.16 },
+    neptune: { rgb: [112, 112, 112], limb: [168, 168, 168], r: 1.12 }
+  };
+
+  var NIGHT_TRACK = {
+    mercury: [150, 150, 150],
+    venus: [168, 168, 168],
+    earth: [184, 184, 184],
+    mars: [132, 132, 132],
+    jupiter: [172, 172, 172],
+    saturn: [158, 158, 158],
+    uranus: [140, 140, 140],
+    neptune: [122, 122, 122]
+  };
+
   var ANGLED = 0.96;
   var stars = buildStars(200);
   var azimuth = -0.62;
@@ -82,6 +105,86 @@
     ];
   }
 
+  function nightOn() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.getAttribute('data-night') === 'on';
+  }
+
+  function bodyLook(id, night) {
+    return (night ? NIGHT_LOOK : LOOK)[id];
+  }
+
+  function trackColor(id, night) {
+    return (night ? NIGHT_TRACK : TRACK)[id];
+  }
+
+  function starInk(tone, night) {
+    if (night) {
+      if (tone === 'warm') return '#9a9a9a';
+      if (tone === 'cool') return '#7d7d7d';
+      return '#8c8c8c';
+    }
+    if (tone === 'warm') return '#ffe6c2';
+    if (tone === 'cool') return '#c9dcff';
+    return '#ffffff';
+  }
+
+  function sunPalette(night) {
+    if (night) {
+      return {
+        reach: 3.2,
+        glow: [
+          [0, 'rgba(200,200,200,0.42)'],
+          [0.1, 'rgba(140,140,140,0.16)'],
+          [0.28, 'rgba(90,90,90,0.05)'],
+          [1, 'rgba(40,40,40,0)']
+        ],
+        disk: ['#d2d2d2', '#a3a3a3', '#6e6e6e']
+      };
+    }
+    return {
+      reach: 7.2,
+      glow: [
+        [0, 'rgba(255, 252, 240, 0.95)'],
+        [0.07, 'rgba(255, 228, 160, 0.55)'],
+        [0.18, 'rgba(255, 176, 70, 0.2)'],
+        [0.42, 'rgba(255, 120, 40, 0.06)'],
+        [1, 'rgba(255, 80, 20, 0)']
+      ],
+      disk: ['#fffdf6', '#ffe7a3', '#ffb03a']
+    };
+  }
+
+  function labelInk(night) {
+    if (night) {
+      return {
+        line: 'rgba(184,184,184,0.7)',
+        dot: '#d0d0d0',
+        name: '#d8d8d8',
+        sub: 'rgba(176,176,176,0.78)',
+        ring: 'rgba(208,208,208,0.72)',
+        hover: 'rgba(154,154,154,0.5)'
+      };
+    }
+    return {
+      line: 'rgba(255,255,255,0.82)',
+      dot: '#fff',
+      name: '#fff',
+      sub: 'rgba(255,255,255,0.8)',
+      ring: 'rgba(255,255,255,0.9)',
+      hover: 'rgba(255,255,255,0.45)'
+    };
+  }
+
+  function ringFill(which, night) {
+    if (night) return which === 'back' ? 'rgba(120,120,120,0.4)' : 'rgba(170,170,170,0.62)';
+    return which === 'back' ? 'rgba(214, 190, 148, 0.38)' : 'rgba(242, 224, 186, 0.78)';
+  }
+
+  function ringEdge(night) {
+    return night ? 'rgba(190,190,190,0.45)' : 'rgba(255, 244, 220, 0.8)';
+  }
+
   function mulberry32(seed) {
     var a = seed >>> 0;
     return function () {
@@ -104,7 +207,7 @@
         a: 0.25 + rnd() * 0.7,
         phase: rnd() * Math.PI * 2,
         speed: 0.4 + rnd() * 1.4,
-        color: warm > 0.82 ? '#ffe6c2' : (warm < 0.12 ? '#c9dcff' : '#ffffff')
+        tone: warm > 0.82 ? 'warm' : (warm < 0.12 ? 'cool' : 'white')
       });
     }
     return out;
@@ -193,7 +296,8 @@
   }
 
   function drawBackground(ctx, w, h, dpr) {
-    var key = w + 'x' + h + '@' + dpr;
+    var night = nightOn();
+    var key = w + 'x' + h + '@' + dpr + (night ? ':night' : '');
     if (!bgCanvas || bgKey !== key) {
       bgCanvas = document.createElement('canvas');
       bgCanvas.width = Math.max(1, Math.round(w * dpr));
@@ -203,13 +307,17 @@
       bctx.fillStyle = '#000';
       bctx.fillRect(0, 0, w, h);
       var reach = Math.max(w, h);
-      paintBlob(bctx, w * 0.18, h * 0.78, reach * 0.5, 'rgba(46, 28, 92, 0.22)');
-      paintBlob(bctx, w * 0.86, h * 0.18, reach * 0.42, 'rgba(16, 36, 84, 0.2)');
-      paintBlob(bctx, w * 0.62, h * 0.62, reach * 0.28, 'rgba(92, 48, 18, 0.06)');
+      if (night) {
+        paintBlob(bctx, w * 0.62, h * 0.62, reach * 0.22, 'rgba(42,42,42,0.16)');
+      } else {
+        paintBlob(bctx, w * 0.18, h * 0.78, reach * 0.5, 'rgba(46, 28, 92, 0.22)');
+        paintBlob(bctx, w * 0.86, h * 0.18, reach * 0.42, 'rgba(16, 36, 84, 0.2)');
+        paintBlob(bctx, w * 0.62, h * 0.62, reach * 0.28, 'rgba(92, 48, 18, 0.06)');
+      }
       for (var i = 0; i < stars.length; i++) {
         var s = stars[i];
-        bctx.globalAlpha = s.a;
-        bctx.fillStyle = s.color;
+        bctx.globalAlpha = night ? Math.min(0.55, s.a * 0.6) : s.a;
+        bctx.fillStyle = starInk(s.tone, night);
         var px = s.nx * w;
         var py = s.ny * h;
         if (s.size > 1.4) {
@@ -237,22 +345,19 @@
   }
 
   function drawSun(ctx, cx, cy, unit) {
+    var ink = sunPalette(nightOn());
     var core = M.sunCoreRadius(unit, zoom);
-    var glow = core * 7.2;
+    var glow = core * ink.reach;
     var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glow);
-    g.addColorStop(0, 'rgba(255, 252, 240, 0.95)');
-    g.addColorStop(0.07, 'rgba(255, 228, 160, 0.55)');
-    g.addColorStop(0.18, 'rgba(255, 176, 70, 0.2)');
-    g.addColorStop(0.42, 'rgba(255, 120, 40, 0.06)');
-    g.addColorStop(1, 'rgba(255, 80, 20, 0)');
+    for (var i = 0; i < ink.glow.length; i++) g.addColorStop(ink.glow[i][0], ink.glow[i][1]);
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(cx, cy, glow, 0, Math.PI * 2);
     ctx.fill();
     var disk = ctx.createRadialGradient(cx - core * 0.18, cy - core * 0.22, core * 0.1, cx, cy, core);
-    disk.addColorStop(0, '#fffdf6');
-    disk.addColorStop(0.55, '#ffe7a3');
-    disk.addColorStop(1, '#ffb03a');
+    disk.addColorStop(0, ink.disk[0]);
+    disk.addColorStop(0.55, ink.disk[1]);
+    disk.addColorStop(1, ink.disk[2]);
     ctx.fillStyle = disk;
     ctx.beginPath();
     ctx.arc(cx, cy, core, 0, Math.PI * 2);
@@ -297,7 +402,7 @@
       }
       samples.push({ depth: depth, inner: at(0.58), gap: at(0.74), outerIn: at(0.8), outer: at(1) });
     }
-    ctx.fillStyle = which === 'back' ? 'rgba(214, 190, 148, 0.38)' : 'rgba(242, 224, 186, 0.78)';
+    ctx.fillStyle = ringFill(which, nightOn());
     band(ctx, samples, 'inner', 'gap', which);
     band(ctx, samples, 'outerIn', 'outer', which);
     if (which === 'front') {
@@ -309,7 +414,7 @@
         if (!started) { ctx.moveTo(p.x, p.y); started = true; }
         else ctx.lineTo(p.x, p.y);
       }
-      ctx.strokeStyle = 'rgba(255, 244, 220, 0.8)';
+      ctx.strokeStyle = ringEdge(nightOn());
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -337,7 +442,7 @@
   }
 
   function drawPlanet(ctx, marker, light) {
-    var look = LOOK[marker.id];
+    var look = bodyLook(marker.id, nightOn());
     var sx = marker.x, sy = marker.y, pr = marker.r;
     if (look.air) {
       var air = ctx.createRadialGradient(sx, sy, pr * 0.8, sx, sy, pr * 1.55);
@@ -370,7 +475,7 @@
       ctx.beginPath();
       ctx.arc(sx, sy, pr, 0, Math.PI * 2);
       ctx.clip();
-      ctx.strokeStyle = 'rgba(120, 74, 42, 0.42)';
+      ctx.strokeStyle = nightOn() ? 'rgba(72,72,72,0.55)' : 'rgba(120, 74, 42, 0.42)';
       ctx.lineWidth = Math.max(1, pr * 0.14);
       for (var s = -0.42; s <= 0.42; s += 0.28) {
         ctx.beginPath();
@@ -385,7 +490,8 @@
     if (marker.id === selected || marker.id === hoverId) {
       ctx.beginPath();
       ctx.arc(sx, sy, pr + 3.5, 0, Math.PI * 2);
-      ctx.strokeStyle = marker.id === selected ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.45)';
+      var ring = labelInk(nightOn());
+      ctx.strokeStyle = marker.id === selected ? ring.ring : ring.hover;
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -451,23 +557,24 @@
       var dist = Math.hypot(dx, dy) || 1;
       var startX = marker.x + (dx / dist) * (marker.r + 3);
       var startY = marker.y + (dy / dist) * (marker.r + 3);
-      ctx.strokeStyle = 'rgba(255,255,255,0.82)';
+      var ink = labelInk(nightOn());
+      ctx.strokeStyle = ink.line;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(startX, startY);
       ctx.lineTo(tipX, tipY);
       ctx.lineTo(left ? tipX - 7 : tipX + 7, tipY);
       ctx.stroke();
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = ink.dot;
       ctx.fillRect(startX - 1.15, startY - 1.15, 2.3, 2.3);
       var tx = left ? tipX - 10 : tipX + 10;
       ctx.textAlign = left ? 'right' : 'left';
       ctx.textBaseline = 'top';
       ctx.font = '600 11px ' + font;
-      paintLine(ctx, lines[0], tx, box.y, '#fff');
+      paintLine(ctx, lines[0], tx, box.y, ink.name);
       ctx.font = '11px ' + font;
-      paintLine(ctx, lines[1], tx, box.y + 13, 'rgba(255,255,255,0.8)');
-      paintLine(ctx, lines[2], tx, box.y + 26, 'rgba(255,255,255,0.8)');
+      paintLine(ctx, lines[1], tx, box.y + 13, ink.sub);
+      paintLine(ctx, lines[2], tx, box.y + 26, ink.sub);
     });
   }
 
@@ -552,7 +659,7 @@
         emphasize: selected === id,
         dim: selected && selected !== id
       };
-      drawTrack(ctx, pts, TRACK[id], mode);
+      drawTrack(ctx, pts, trackColor(id, nightOn()), mode);
     });
 
     drawSun(ctx, cx, cy, unit);
@@ -568,7 +675,7 @@
         id: id,
         x: cx + q.x * unit,
         y: cy + q.y * unit,
-        r: base * LOOK[id].r * disc,
+        r: base * bodyLook(id, nightOn()).r * disc,
         depth: q.depth,
         body: body
       });
@@ -970,6 +1077,10 @@
       draw();
     });
     document.addEventListener('orbitly:location-changed', function () { if (selected) draw(); });
+    document.addEventListener('orbitly:night', function () {
+      bgKey = '';
+      draw();
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) stopLoop();
       else if (playing) ensureLoop();
@@ -1002,7 +1113,12 @@
     setTime: function (ms) { simMs = M.clampTime(ms); draw(); },
     select: select,
     today: function () { simMs = M.clampTime(Date.now()); draw(); },
-    redraw: draw
+    redraw: draw,
+    bodyLook: bodyLook,
+    trackColor: trackColor,
+    starInk: starInk,
+    sunPalette: sunPalette,
+    labelInk: labelInk
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -16,8 +16,12 @@ const KEYS = [
   'tides_local', 'tides_local_add', 'tides_local_falling', 'tides_local_high', 'tides_local_low',
   'tides_local_rising', 'tides_mean', 'tides_next_high', 'tides_next_low', 'tides_next_neap',
   'tides_next_spring', 'tides_now', 'tides_pause', 'tides_perigee', 'tides_phase',
+  'tides_place_curve', 'tides_place_curve_idle', 'tides_place_for', 'tides_place_high',
+  'tides_place_level', 'tides_place_low', 'tides_place_note', 'tides_place_note_tip',
+  'tides_place_small', 'tides_place_times',
   'tides_play', 'tides_regime_moderate', 'tides_regime_neap', 'tides_regime_spring',
-  'tides_retry', 'tides_scrub', 'tides_sidereal', 'tides_synodic', 'tides_waiting'
+  'tides_retry', 'tides_scrub', 'tides_sidereal', 'tides_state_falling', 'tides_state_high',
+  'tides_state_low', 'tides_state_rising', 'tides_synodic', 'tides_waiting'
 ];
 
 function loadI18n(lang) {
@@ -119,15 +123,23 @@ test('the card, sources and cache are wired', () => {
   assert.match(html, /id="tides-now"/);
   assert.match(html, /id="tides-local"/);
   assert.match(html, /id="tides-location"/);
+  assert.match(html, /id="tides-place"/);
+  assert.match(html, /id="tides-place-curve"/);
+  assert.match(html, /id="tides-place-times"/);
+  assert.match(html, /id="tides-when"/);
   assert.match(html, /data-i18n="tides_explain"/);
   assert.match(html, /data-i18n="tides_explain_more"/);
   assert.match(html, /data-i18n="tides_legend_spring"/);
   assert.match(html, /data-i18n="tides_legend_neap"/);
   assert.match(html, /data-i18n="tides_disclaimer"/);
   assert.equal(html.includes('tides_note'), false);
-  assert.match(html, /tides\.js\?v=/);
-  assert.match(html, /tides\.css\?v=/);
-  assert.match(worker, /orbitly-v46/);
+  assert.match(html, /tides\.js\?v=5/);
+  assert.match(html, /tides\.css\?v=5/);
+  const css = fs.readFileSync(new URL('tides.css', root), 'utf8');
+  assert.match(css, /grid-template-rows:\s*repeat\(5,/);
+  assert.match(css, /#tides-distance[\s\S]*flex-direction:\s*column/);
+  assert.match(src, /tides-distance-km/);
+  assert.match(worker, /orbitly-v49/);
   const location = fs.readFileSync(new URL('location.js', root), 'utf8');
   assert.match(location, /parsed\.name/);
   assert.equal(worker.includes("'/tides.js'"), true);
@@ -153,9 +165,88 @@ test('tides copy is translated and does not claim a live feed', () => {
   assert.match(bundles.en.t('tides_disclaimer'), /harbour/i);
   assert.equal(bundles.en.t('tides_local', 'Paris', 'Rising', 'high in about 2.4 h'),
     'At Paris: Rising · high in about 2.4 h');
+  assert.equal(bundles.en.t('tides_place_for', 'Whitstable'), 'Tides for Whitstable');
+  assert.equal(bundles.en.t('tides_state_high'), 'High tide');
+  assert.equal(bundles.en.t('tides_state_rising'), 'Rising');
+  assert.equal(bundles.en.t('tides_place_level', 62), '62% from low to high');
+  assert.match(bundles.en.t('tides_place_note'), /harbour/i);
+  assert.match(bundles.en.t('tides_place_note'), /quilibrium/);
   assert.equal(bundles.en.t('tides_play'), 'Play');
   assert.equal(bundles.en.t('tides_now'), 'Now');
   assert.equal(bundles.en.t('tides_days', 27.321661), '27.3 d');
   assert.equal(bundles.de.t('tides_regime_spring'), 'Springflut');
   assert.equal(bundles.fr.t('tides_regime_neap'), 'Morte-eau');
+  assert.equal(bundles.de.t('tides_state_high'), 'Hochwasser');
+  assert.equal(bundles.es.t('tides_state_low'), 'Bajamar');
+  assert.equal(bundles.pt.t('tides_place_for', 'Whitstable'), 'Marés em Whitstable');
+});
+
+test('the slider date and a saved place follow the offset', () => {
+  const london = 'Europe/London';
+  const whitstable = { lat: 51.3607, lon: 1.0261 };
+  const evening = Date.UTC(2026, 11, 14, 18, 30, 0);
+  const later = Date.UTC(2026, 11, 16, 18, 30, 0);
+  const sixHours = evening + 6 * 3600000;
+
+  const atEvening = Tides.formatSliderWhen(evening, 'en-GB', london);
+  const atLater = Tides.formatSliderWhen(later, 'en-GB', london);
+  const atSix = Tides.formatSliderWhen(sixHours, 'en-GB', london);
+  assert.match(atEvening.text, /14/);
+  assert.match(atEvening.text, /Dec/);
+  assert.match(atEvening.text, /2026/);
+  assert.match(atEvening.text, /18:30/);
+  assert.match(atEvening.text, / · /);
+  assert.match(atLater.text, /16/);
+  assert.match(atSix.time, /00:30/);
+  assert.notEqual(atEvening.text, atLater.text);
+  assert.notEqual(atEvening.text, atSix.text);
+
+  const newYork = Tides.formatSliderWhen(Date.UTC(2026, 11, 14, 3, 0, 0), 'en-GB', 'America/New_York');
+  assert.match(newYork.text, /13/);
+  assert.match(newYork.time, /22:00/);
+  assert.notEqual(newYork.time, Tides.formatSliderWhen(Date.UTC(2026, 11, 14, 3, 0, 0), 'en-GB', london).time);
+
+  const gmst = Tides.gmstDeg(evening);
+  const moonLon = (whitstable.lon + gmst + 360) % 360;
+  const here = Tides.sliderReadout(evening, whitstable.lon, moonLon, 'en-GB', london);
+  assert.equal(here.state, 'high');
+  assert.ok(Math.abs(here.height - 1) < 1e-9, here.height);
+  assert.ok(Math.abs(Tides.relativeHeight(90)) < 1e-9);
+  assert.ok(Math.abs(Tides.relativeHeight(45) - 0.5) < 1e-9);
+  assert.equal(Tides.localTideState(45), 'falling');
+  assert.ok(Tides.semidiurnalFactor(whitstable.lat) > 0.3);
+  assert.ok(Tides.semidiurnalFactor(whitstable.lat) < 0.5);
+  assert.ok(Tides.semidiurnalFactor(80) < 0.12);
+
+  const highs = here.events.filter((event) => event.kind === 'high');
+  const lows = here.events.filter((event) => event.kind === 'low');
+  assert.ok(highs.length >= 1 && highs.length <= 2, highs.length);
+  assert.ok(lows.length >= 1 && lows.length <= 2, lows.length);
+  assert.ok(here.events.some((event) => event.kind === 'high' && Math.abs(event.epochMillis - evening) < 60000));
+  for (const event of here.events) {
+    assert.ok(event.epochMillis >= Date.UTC(2026, 11, 14) && event.epochMillis < Date.UTC(2026, 11, 15));
+    assert.match(Tides.formatSliderWhen(event.epochMillis, 'en-GB', london).date, /14/);
+  }
+  const upcomingLow = here.list.find((event) => event.upcoming && event.kind === 'low');
+  assert.ok(upcomingLow, 'the next low falls after this civil day');
+  assert.ok(upcomingLow.epochMillis >= Date.UTC(2026, 11, 15));
+
+  const moved = Tides.sliderReadout(later, whitstable.lon, moonLon, 'en-GB', london);
+  assert.notEqual(moved.when.text, here.when.text);
+  assert.notEqual(moved.events[0].epochMillis, here.events[0].epochMillis);
+  for (const event of moved.events) {
+    assert.match(Tides.formatSliderWhen(event.epochMillis, 'en-GB', london).date, /16/);
+  }
+  const mid = Tides.sliderReadout(sixHours, whitstable.lon, moonLon, 'en-GB', london);
+  assert.ok(Math.abs(mid.height - here.height) > 0.4, mid.height);
+  assert.notEqual(mid.state, 'high');
+
+  const nyGmst = Tides.gmstDeg(Date.UTC(2026, 11, 14, 3, 0, 0));
+  const nyLon = -74.006;
+  const nyMoon = (nyLon + nyGmst + 360) % 360;
+  const nyTides = Tides.sliderReadout(Date.UTC(2026, 11, 14, 3, 0, 0), nyLon, nyMoon, 'en-GB', 'America/New_York');
+  assert.equal(nyTides.state, 'high');
+  for (const event of nyTides.events) {
+    assert.match(Tides.formatSliderWhen(event.epochMillis, 'en-GB', 'America/New_York').date, /13/);
+  }
 });

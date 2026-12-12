@@ -204,6 +204,7 @@
     if (nightBtn) nightBtn.setAttribute('aria-checked', on ? 'true' : 'false');
     if (themeMenu) themeMenu.setAttribute('aria-disabled', on ? 'true' : 'false');
     applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');   // theme-color and chart
+    document.dispatchEvent(new CustomEvent('orbitly:night', { detail: { on: !!on } }));
   }
 
   if (nightBtn) {

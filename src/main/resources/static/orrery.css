@@ -217,3 +217,23 @@
   }
   #card-solar.is-maximized .orrery-hud-wide { grid-column: 1 / -1; }
 }
+
+/* Night mode: gold, white and cyan accents drop to the dashboard greys. */
+html[data-night="on"] .orrery-hint { color: rgba(184, 184, 184, 0.7); }
+
+html[data-night="on"] .orrery-btn:hover { background: rgba(255, 255, 255, 0.06); }
+
+html[data-night="on"] .orrery-scrub input[type="range"] { accent-color: #bdbdbd; }
+
+html[data-night="on"] .orrery-planet.is-selected {
+  border-color: #8a8a8a;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+html[data-night="on"] .orrery-hud {
+  color: var(--text-primary);
+  border-color: var(--border);
+}
+
+html[data-night="on"] .orrery-hud-name { color: var(--text-glow); }
+html[data-night="on"] .orrery-hud-grid dt { color: var(--text-secondary); }

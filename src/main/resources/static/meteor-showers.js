@@ -2,6 +2,7 @@
  * Polls /api/meteor-showers. Streaks follow the zenithal hourly rate.
  * They are a drawing, not a count of meteors overhead.
  * A saved location turns the radiant into a compass bearing in this browser.
+ * On a phone, the dial, horizon ticks and sky follow the compass as the phone turns.
  */
 (function (root) {
   'use strict';
@@ -24,8 +25,20 @@
   var ctx = null;
   var compassMemo = null;
   var phoneOn = false;
+  var phonePaused = false;
+  var phonePermission = 'unknown';
   var phoneHeading = null;
+  var phoneTarget = null;
+  var phoneAbsolute = false;
+  var phoneNote = '';
+  var phoneWaitTimer = 0;
+  var headingShown = null;
+  var smoothRaf = 0;
+  var smoothStamp = 0;
+  var cardInView = true;
   var compassTimer = 0;
+  var SMOOTH_TAU_MS = 90;
+  var SENSOR_WAIT_MS = 4500;
 
   function tr(key) {
     if (!window.I18n) return key;
@@ -98,6 +111,161 @@
     var az = wrap360(azimuthDeg);
     if (!Number.isFinite(az)) return null;
     return DIR8[Math.round(az / 45) % 8];
+  }
+
+  /**
+   * Clockwise screen rotation from the expression
+   * `screen.orientation.angle ?? window.orientation ?? 0`.
+   * Zero is a real portrait angle, so it must not fall through.
+   */
+  function readScreenAngle(screenObj, windowOrientation) {
+    if (screenObj && screenObj.orientation && Number.isFinite(Number(screenObj.orientation.angle))) {
+      return Number(screenObj.orientation.angle);
+    }
+    if (Number.isFinite(Number(windowOrientation))) return Number(windowOrientation);
+    return 0;
+  }
+
+  /**
+   * Compass direction of the screen's look vector, degrees clockwise from north.
+   * This is the W3C alpha/beta/gamma example, with atan2 so the quadrant is stable.
+   * Near the zenith the horizontal part vanishes and the result flips as beta
+   * crosses flat, so those poses return null and the caller keeps `360 - alpha`.
+   */
+  function tiltCompensatedHeading(alpha, beta, gamma) {
+    if (!Number.isFinite(alpha) || !Number.isFinite(beta) || !Number.isFinite(gamma)) return null;
+    var rad = Math.PI / 180;
+    var cZ = Math.cos(alpha * rad);
+    var sZ = Math.sin(alpha * rad);
+    var sX = Math.sin(beta * rad);
+    var cY = Math.cos(gamma * rad);
+    var sY = Math.sin(gamma * rad);
+    var vx = -cZ * sY - sZ * sX * cY;
+    var vy = -sZ * sY + cZ * sX * cY;
+    if (vx * vx + vy * vy < 0.12) return null;
+    return wrap360(Math.atan2(vx, vy) * 180 / Math.PI);
+  }
+
+  /**
+   * Heading for one orientation event, already compensated for screen rotation.
+   * iOS uses webkitCompassHeading (tilt-stable). Android prefers an absolute
+   * sample and the tilt formula, and falls back to `360 - alpha`.
+   */
+  function headingFromEvent(event, screenAngle) {
+    if (!event) return null;
+    var offset = Number.isFinite(screenAngle) ? screenAngle : 0;
+    if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
+      return {
+        heading: wrap360(event.webkitCompassHeading + offset),
+        absolute: true,
+        source: 'webkit'
+      };
+    }
+    if (typeof event.alpha !== 'number' || !Number.isFinite(event.alpha)) return null;
+    var beta = (typeof event.beta === 'number' && Number.isFinite(event.beta)) ? event.beta : null;
+    var gamma = (typeof event.gamma === 'number' && Number.isFinite(event.gamma)) ? event.gamma : null;
+    var device = null;
+    if (beta != null && gamma != null) device = tiltCompensatedHeading(event.alpha, beta, gamma);
+    if (device == null) device = wrap360(360 - event.alpha);
+    var absolute = event.absolute === true || event.type === 'deviceorientationabsolute';
+    return {
+      heading: wrap360(device + offset),
+      absolute: absolute,
+      source: absolute ? 'absolute' : 'alpha'
+    };
+  }
+
+  /** Keep an absolute fix once one has arrived; otherwise accept a relative alpha. */
+  function acceptHeading(sample, absoluteSeen) {
+    var seen = !!absoluteSeen;
+    if (!sample || !Number.isFinite(sample.heading)) return { accept: false, absoluteSeen: seen };
+    if (sample.absolute) return { accept: true, absoluteSeen: true };
+    if (seen) return { accept: false, absoluteSeen: true };
+    return { accept: true, absoluteSeen: false };
+  }
+
+  /** Move toward `target` along the short arc. `factor` is 0..1 of the remaining turn. */
+  function smoothHeading(current, target, factor) {
+    if (!Number.isFinite(target)) return Number.isFinite(current) ? wrap360(current) : NaN;
+    var goal = wrap360(target);
+    if (!Number.isFinite(current)) return goal;
+    var t = Number(factor);
+    if (!Number.isFinite(t) || t >= 1) return goal;
+    if (t <= 0) return wrap360(current);
+    return wrap360(current + signedDelta(goal, current) * t);
+  }
+
+  function headingReadout(deg) {
+    if (!Number.isFinite(deg)) return null;
+    var degrees = displayDeg(deg);
+    return { cardinal: cardinal16(degrees), degrees: degrees };
+  }
+
+  /**
+   * What the compass control should do. Phones without a permission gesture
+   * listen while the card is on screen. iOS waits for a tap. Desktops stay quiet.
+   */
+  function compassControl(input) {
+    var mobile = !!(input && input.mobile);
+    var needsGesture = !!(input && input.needsGesture);
+    var cardVisible = !!(input && input.cardVisible);
+    var permission = input && input.permission ? input.permission : 'unknown';
+    var userPaused = !!(input && input.userPaused);
+    if (!mobile) {
+      return { listen: false, button: 'hidden', prompt: false, note: '', showHeading: false };
+    }
+    var blocked = permission === 'denied' || permission === 'unsupported';
+    var listen = cardVisible && !userPaused && !blocked && (!needsGesture || permission === 'granted');
+    var button = 'hidden';
+    var prompt = false;
+    if (cardVisible && permission !== 'unsupported') {
+      if (listen) button = 'pause';
+      else {
+        button = 'use';
+        prompt = needsGesture && permission !== 'granted';
+      }
+    }
+    return {
+      listen: listen,
+      button: button,
+      prompt: prompt,
+      note: permission === 'denied' ? 'denied' : (permission === 'unsupported' ? 'unsupported' : ''),
+      showHeading: listen
+    };
+  }
+
+  function needsCompassGesture(sensor) {
+    return !!(sensor && typeof sensor.requestPermission === 'function');
+  }
+
+  /** Pause while tracking; otherwise start, or ask iOS for permission first. */
+  function toggleCompass(state) {
+    var tracking = !!(state && state.tracking);
+    var needsGesture = !!(state && state.needsGesture);
+    var permission = state && state.permission ? state.permission : 'unknown';
+    if (tracking) {
+      return { tracking: false, paused: true, permission: permission, request: false };
+    }
+    if (needsGesture && permission !== 'granted') {
+      return { tracking: false, paused: false, permission: permission, request: true };
+    }
+    return { tracking: true, paused: false, permission: permission, request: false };
+  }
+
+  function applyCompassPermission(state, result) {
+    if (result === 'granted') {
+      return { tracking: true, paused: false, permission: 'granted', request: false };
+    }
+    return { tracking: false, paused: false, permission: 'denied', request: false };
+  }
+
+  /** Horizontal pixel shift that puts the radiant on the phone's facing azimuth. */
+  function skyShiftPx(radiantAzimuth, facing, widthPx, halfDeg) {
+    if (!Number.isFinite(radiantAzimuth) || !Number.isFinite(facing)) return 0;
+    if (!Number.isFinite(halfDeg) || halfDeg <= 1) return 0;
+    var halfPx = Math.max(0, Number(widthPx) || 0) * 0.5 - 16;
+    if (halfPx <= 0) return 0;
+    return signedDelta(radiantAzimuth, facing) / halfDeg * halfPx;
   }
 
   function dirLabel(code) {
@@ -390,13 +558,66 @@
     return 1.05;
   }
 
+  function nightOn() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.getAttribute('data-night') === 'on';
+  }
+
+  /**
+   * Sky, streaks, radiant and horizon ticks. Day keeps the deep-blue scene.
+   * Night is grey only: the page filter turns that grey into dim red, so a
+   * white or cyan stroke here would still glare once it is tinted.
+   */
+  function skyPalette(night) {
+    if (night) {
+      return {
+        sky: ['#000000', '#080808', '#101010'],
+        fieldStar: '#8a8a8a',
+        star: 'rgba(168,168,168,',
+        starCap: 0.75,
+        meteorTail: 'rgba(170,170,170,0)',
+        meteor: 'rgba(186,186,186,0.58)',
+        fireball: 'rgba(200,200,200,0.68)',
+        fireGlow: ['rgba(190,190,190,0.4)', 'rgba(150,150,150,0.14)', 'rgba(150,150,150,0)'],
+        fireRadius: 9,
+        radiant: 'rgba(208,208,208,0.7)',
+        radiantCore: '#d0d0d0',
+        label: '#d8d8d8',
+        horizon: '#050505',
+        horizonLine: 'rgba(154,154,154,0.32)',
+        tick: 'rgba(154,154,154,0.42)',
+        tickCenter: 'rgba(216,216,216,0.7)',
+        tickLabel: 'rgba(184,184,184,0.8)'
+      };
+    }
+    return {
+      sky: ['#02030a', '#07101c', '#0b1424'],
+      fieldStar: '#fff',
+      star: 'rgba(255,255,255,',
+      starCap: 0,
+      meteorTail: 'rgba(255,255,255,0)',
+      meteor: 'rgba(255,255,255,0.92)',
+      fireball: 'rgba(255, 244, 220, 0.98)',
+      fireGlow: ['rgba(255, 236, 200, 0.95)', 'rgba(255, 220, 160, 0.35)', 'rgba(255, 220, 160, 0)'],
+      fireRadius: 16,
+      radiant: 'rgba(255,255,255,0.88)',
+      radiantCore: '#fff',
+      label: '#f7f9fc',
+      horizon: '#04060c',
+      horizonLine: 'rgba(190, 202, 216, 0.28)',
+      tick: 'rgba(190, 206, 220, 0.38)',
+      tickCenter: 'rgba(220, 236, 248, 0.7)',
+      tickLabel: 'rgba(214, 226, 236, 0.62)'
+    };
+  }
+
   function horizonY(x) {
     return viewH * 0.905
       - Math.sin(x * 0.012 + 0.5) * viewH * 0.011
       - Math.sin(x * 0.0037) * viewH * 0.018;
   }
 
-  function drawHorizon(ticks) {
+  function drawHorizon(ticks, ink) {
     ctx.beginPath();
     ctx.moveTo(0, viewH);
     var steps = 40;
@@ -406,7 +627,7 @@
     }
     ctx.lineTo(viewW, viewH);
     ctx.closePath();
-    ctx.fillStyle = '#04060c';
+    ctx.fillStyle = ink.horizon;
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(0, horizonY(0));
@@ -414,7 +635,7 @@
       var hx = (viewW * j) / steps;
       ctx.lineTo(hx, horizonY(hx));
     }
-    ctx.strokeStyle = 'rgba(190, 202, 216, 0.28)';
+    ctx.strokeStyle = ink.horizonLine;
     ctx.lineWidth = 1;
     ctx.stroke();
     if (!ticks || !ticks.length) return;
@@ -429,7 +650,7 @@
       if (x < 8 || x > viewW - 8) return;
       var y = horizonY(x);
       var tall = tick.center ? 11 : (tick.major ? 7 : 4);
-      ctx.strokeStyle = tick.center ? 'rgba(220, 236, 248, 0.7)' : 'rgba(190, 206, 220, 0.38)';
+      ctx.strokeStyle = tick.center ? ink.tickCenter : ink.tick;
       ctx.beginPath();
       ctx.moveTo(x, y - 1);
       ctx.lineTo(x, y - tall);
@@ -437,7 +658,7 @@
       if (!tick.label) return;
       if (x - lastLabel < 28) return;
       lastLabel = x;
-      ctx.fillStyle = 'rgba(214, 226, 236, 0.62)';
+      ctx.fillStyle = ink.tickLabel;
       ctx.fillText(tick.label, x, y - tall - 2);
     });
     ctx.restore();
@@ -463,13 +684,13 @@
     return left < avoid.right && right > avoid.left && (y + size / 2) > avoid.top && (y - size / 2) < avoid.bottom;
   }
 
-  function drawLabels(stars, avoid) {
+  function drawLabels(stars, avoid, ink) {
     var size = viewW > 720 ? 14 : 12;
     ctx.font = '500 ' + size + 'px system-ui, -apple-system, "Segoe UI", sans-serif';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
     ctx.shadowBlur = 3;
-    ctx.fillStyle = '#f7f9fc';
+    ctx.fillStyle = ink.label;
     var placed = [];
     stars.forEach(function (star) {
       var width = ctx.measureText(star.name).width;
@@ -492,15 +713,15 @@
     ctx.shadowBlur = 0;
   }
 
-  function drawMeteors(origin) {
+  function drawMeteors(origin, ink) {
     meteors.forEach(function (m) {
       var x2 = origin.x + Math.cos(m.ang) * m.dist;
       var y2 = origin.y + Math.sin(m.ang) * m.dist;
       var x1 = origin.x + Math.cos(m.ang) * (m.dist - m.len);
       var y1 = origin.y + Math.sin(m.ang) * (m.dist - m.len);
       var grad = ctx.createLinearGradient(x1, y1, x2, y2);
-      grad.addColorStop(0, 'rgba(255,255,255,0)');
-      grad.addColorStop(1, m.fireball ? 'rgba(255, 244, 220, 0.98)' : 'rgba(255,255,255,0.92)');
+      grad.addColorStop(0, ink.meteorTail);
+      grad.addColorStop(1, m.fireball ? ink.fireball : ink.meteor);
       ctx.strokeStyle = grad;
       ctx.lineWidth = m.fireball ? 2.2 : 1.15;
       ctx.lineCap = 'round';
@@ -509,13 +730,13 @@
       ctx.lineTo(x2, y2);
       ctx.stroke();
       if (m.fireball) {
-        var glow = ctx.createRadialGradient(x2, y2, 0, x2, y2, 16);
-        glow.addColorStop(0, 'rgba(255, 236, 200, 0.95)');
-        glow.addColorStop(0.45, 'rgba(255, 220, 160, 0.35)');
-        glow.addColorStop(1, 'rgba(255, 220, 160, 0)');
+        var glow = ctx.createRadialGradient(x2, y2, 0, x2, y2, ink.fireRadius);
+        glow.addColorStop(0, ink.fireGlow[0]);
+        glow.addColorStop(0.45, ink.fireGlow[1]);
+        glow.addColorStop(1, ink.fireGlow[2]);
         ctx.fillStyle = glow;
         ctx.beginPath();
-        ctx.arc(x2, y2, 16, 0, Math.PI * 2);
+        ctx.arc(x2, y2, ink.fireRadius, 0, Math.PI * 2);
         ctx.fill();
       }
     });
@@ -524,17 +745,18 @@
   function draw() {
     if (!ctx || viewW < 2 || viewH < 2) return;
     var shower = current();
+    var ink = skyPalette(nightOn());
     var sky = ctx.createLinearGradient(0, 0, 0, viewH);
-    sky.addColorStop(0, '#02030a');
-    sky.addColorStop(0.62, '#07101c');
-    sky.addColorStop(1, '#0b1424');
+    sky.addColorStop(0, ink.sky[0]);
+    sky.addColorStop(0.62, ink.sky[1]);
+    sky.addColorStop(1, ink.sky[2]);
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, viewW, viewH);
 
     ensureField(shower);
     field.forEach(function (star) {
       ctx.globalAlpha = star.a;
-      ctx.fillStyle = '#fff';
+      ctx.fillStyle = ink.fieldStar;
       ctx.beginPath();
       ctx.arc(star.x * viewW, star.y * viewH, star.r, 0, Math.PI * 2);
       ctx.fill();
@@ -542,12 +764,15 @@
     ctx.globalAlpha = 1;
 
     if (!shower) {
-      drawHorizon();
+      drawHorizon(null, ink);
       return;
     }
     var plot = project(shower);
     var fix = compassFor(shower);
-    var span = fix && plot.scale ? horizonSpan(fix.azimuth, viewW, plot.scale) : null;
+    var face = facingNow();
+    var centerAz = face != null && fix ? face : (fix ? fix.azimuth : null);
+    var span = fix && plot.scale && centerAz != null ? horizonSpan(centerAz, viewW, plot.scale) : null;
+    var shift = fix && face != null && span ? skyShiftPx(fix.azimuth, face, viewW, span.halfDeg) : 0;
     var ticks = span ? horizonTicks(span).map(function (tick) {
       return {
         u: tick.u,
@@ -556,25 +781,30 @@
         label: tick.code ? dirLabel(tick.code) : ''
       };
     }) : null;
-    drawMeteors(plot.radiant);
-    plot.stars.forEach(function (star) {
+    var origin = { x: plot.radiant.x + shift, y: plot.radiant.y };
+    var stars = plot.stars.map(function (star) {
+      return { name: star.name, mag: star.mag, x: star.x + shift, y: star.y };
+    });
+    drawMeteors(origin, ink);
+    stars.forEach(function (star) {
       var alpha = star.mag < 1.4 ? 1 : star.mag < 2.4 ? 0.92 : 0.78;
-      ctx.fillStyle = 'rgba(255,255,255,' + alpha + ')';
+      if (ink.starCap) alpha = Math.min(alpha, ink.starCap);
+      ctx.fillStyle = ink.star + alpha + ')';
       ctx.beginPath();
       ctx.arc(star.x, star.y, starRadius(star.mag), 0, Math.PI * 2);
       ctx.fill();
     });
-    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.strokeStyle = ink.radiant;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(plot.radiant.x, plot.radiant.y, 6.5, 0, Math.PI * 2);
+    ctx.arc(origin.x, origin.y, 6.5, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = ink.radiantCore;
     ctx.beginPath();
-    ctx.arc(plot.radiant.x, plot.radiant.y, 1.5, 0, Math.PI * 2);
+    ctx.arc(origin.x, origin.y, 1.5, 0, Math.PI * 2);
     ctx.fill();
-    drawLabels(plot.stars, compassAvoid());
-    drawHorizon(ticks);
+    drawLabels(stars, compassAvoid(), ink);
+    drawHorizon(ticks, ink);
   }
 
   function spawn(shower) {
@@ -623,9 +853,12 @@
       last = now;
       if (paused || !cardShown()) {
         raf = 0;
+        settleHeading(dt);
         draw();
+        if (phoneOn) kickSmooth();
         return;
       }
+      settleHeading(dt);
       step(dt);
       draw();
       raf = requestAnimationFrame(frame);
@@ -690,15 +923,36 @@
     return fix;
   }
 
-  function phoneCompassAvailable() {
-    if (typeof window === 'undefined' || !window.DeviceOrientationEvent) return false;
+  function phoneHardware() {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
     var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     var touch = navigator.maxTouchPoints > 0;
     // iOS exposes requestPermission on phones and iPads. Desktop Chrome does too,
     // so a touch point or a coarse pointer is what marks a device that can face a heading.
-    var ios = typeof DeviceOrientationEvent.requestPermission === 'function';
+    var ios = typeof DeviceOrientationEvent !== 'undefined' &&
+      typeof DeviceOrientationEvent.requestPermission === 'function';
     if (ios) return !!(touch || coarse);
     return !!(coarse && touch);
+  }
+
+  function compassCardVisible() {
+    return cardShown() && cardInView;
+  }
+
+  function currentControl() {
+    if (phoneHardware() && typeof DeviceOrientationEvent === 'undefined') phonePermission = 'unsupported';
+    return compassControl({
+      mobile: phoneHardware(),
+      needsGesture: needsCompassGesture(typeof DeviceOrientationEvent !== 'undefined' ? DeviceOrientationEvent : null),
+      cardVisible: compassCardVisible(),
+      permission: phonePermission,
+      userPaused: phonePaused
+    });
+  }
+
+  function facingNow() {
+    if (!phoneOn || phoneHeading == null || !Number.isFinite(phoneHeading)) return null;
+    return wrap360(phoneHeading);
   }
 
   function svgEl(name, attrs) {
@@ -788,6 +1042,19 @@
     });
     copy.appendChild(readout);
 
+    var head = document.createElement('p');
+    head.id = 'radiant-compass-head';
+    head.className = 'radiant-compass-head';
+    head.hidden = true;
+    var dot = document.createElement('span');
+    dot.className = 'radiant-compass-dot';
+    dot.setAttribute('aria-hidden', 'true');
+    var headText = document.createElement('span');
+    headText.id = 'radiant-compass-head-text';
+    head.appendChild(dot);
+    head.appendChild(headText);
+    copy.appendChild(head);
+
     var phone = document.createElement('button');
     phone.type = 'button';
     phone.id = 'radiant-compass-phone';
@@ -796,6 +1063,12 @@
     phone.setAttribute('aria-pressed', 'false');
     phone.addEventListener('click', onPhoneClick);
     copy.appendChild(phone);
+
+    var sensor = document.createElement('p');
+    sensor.id = 'radiant-compass-sensor';
+    sensor.className = 'radiant-compass-sensor';
+    sensor.hidden = true;
+    copy.appendChild(sensor);
     box.appendChild(copy);
 
     var motion = document.getElementById('radiant-motion');
@@ -808,13 +1081,67 @@
     node.setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' 60 60)');
   }
 
-  function paintPhoneButton() {
+  function paintPhoneChrome() {
     var btn = document.getElementById('radiant-compass-phone');
-    if (!btn) return;
-    btn.hidden = !phoneCompassAvailable();
-    btn.setAttribute('aria-pressed', phoneOn ? 'true' : 'false');
-    btn.textContent = tr(phoneOn ? 'rad_compass_north' : 'rad_compass_align');
-    btn.setAttribute('aria-label', tr(phoneOn ? 'rad_compass_north_aria' : 'rad_compass_align_aria'));
+    var sensor = document.getElementById('radiant-compass-sensor');
+    var box = document.getElementById('radiant-compass');
+    var ctl = currentControl();
+    if (phoneOn) ctl = { listen: true, button: 'pause', prompt: false, note: ctl.note, showHeading: true };
+    if (btn) {
+      var show = ctl.button !== 'hidden';
+      btn.hidden = !show;
+      btn.classList.toggle('is-prompt', !!(show && ctl.prompt));
+      btn.setAttribute('aria-pressed', phoneOn ? 'true' : 'false');
+      if (ctl.button === 'pause') {
+        btn.textContent = tr('rad_compass_pause');
+        btn.setAttribute('aria-label', tr('rad_compass_pause_aria'));
+      } else if (ctl.button === 'use') {
+        btn.textContent = tr('rad_compass_use');
+        btn.setAttribute('aria-label', tr('rad_compass_use_aria'));
+      }
+    }
+    if (box) box.classList.toggle('is-prompt', !!(ctl.prompt && ctl.button === 'use'));
+    if (sensor) {
+      var note = phoneNote || ctl.note;
+      var noteKey = note === 'denied' ? 'rad_compass_denied' : (note === 'unsupported' ? 'rad_compass_unsupported' : '');
+      sensor.hidden = !noteKey;
+      sensor.textContent = noteKey ? tr(noteKey) : '';
+    }
+    paintFacing();
+  }
+
+  function paintFacing() {
+    var box = document.getElementById('radiant-compass');
+    var shower = current();
+    var fix = shower ? compassFor(shower) : null;
+    var face = facingNow();
+    var head = document.getElementById('radiant-compass-head');
+    var headText = document.getElementById('radiant-compass-head-text');
+    if (head && headText) {
+      if (!phoneOn) {
+        head.hidden = true;
+        headText.textContent = '';
+        headingShown = null;
+      } else if (face == null) {
+        if (headingShown !== 'wait') {
+          headingShown = 'wait';
+          headText.textContent = tr('rad_compass_tracking');
+        }
+        head.hidden = false;
+      } else {
+        var readout = headingReadout(face);
+        if (readout && readout.degrees !== headingShown) {
+          headingShown = readout.degrees;
+          headText.textContent = tr('rad_compass_heading', dirLabel(readout.cardinal), readout.degrees);
+        }
+        head.hidden = false;
+      }
+    }
+    if (box) box.classList.toggle('is-tracking', !!phoneOn);
+    if (!fix) return;
+    var dial = face == null ? 0 : face;
+    setRotate(document.getElementById('radiant-compass-rose'), -dial);
+    setRotate(document.getElementById('radiant-compass-needle'), fix.azimuth - dial);
   }
 
   function paintCompass() {
@@ -825,7 +1152,7 @@
     var note = document.getElementById('radiant-compass-noloc');
     var shower = current();
     var fix = shower ? compassFor(shower) : null;
-    paintPhoneButton();
+    paintPhoneChrome();
     if (!shower || !fix) {
       if (box) box.hidden = true;
       if (line) {
@@ -860,61 +1187,143 @@
     document.querySelectorAll('.radiant-compass-tick').forEach(function (node) {
       node.textContent = dirLabel(node.getAttribute('data-dir'));
     });
-    var face = phoneOn && phoneHeading != null ? phoneHeading : 0;
-    setRotate(document.getElementById('radiant-compass-rose'), -face);
-    setRotate(document.getElementById('radiant-compass-needle'), fix.azimuth - face);
+    paintFacing();
+  }
+
+  function settleHeading(dt) {
+    if (!phoneOn || phoneTarget == null || !Number.isFinite(phoneTarget)) return false;
+    var factor = motionReduced() ? 1 : (1 - Math.exp(-(Number(dt) > 0 ? Number(dt) : 16) / SMOOTH_TAU_MS));
+    var next = smoothHeading(phoneHeading, phoneTarget, factor);
+    var changed = phoneHeading == null || Math.abs(signedDelta(next, phoneHeading)) >= 0.03;
+    phoneHeading = next;
+    if (changed) paintFacing();
+    return Math.abs(signedDelta(phoneTarget, phoneHeading)) > 0.2;
+  }
+
+  function kickSmooth() {
+    if (smoothRaf || raf || typeof requestAnimationFrame !== 'function') return;
+    smoothStamp = 0;
+    function tick(now) {
+      if (!phoneOn) {
+        smoothRaf = 0;
+        return;
+      }
+      var dt = smoothStamp ? Math.min(50, now - smoothStamp) : 16;
+      smoothStamp = now;
+      var pending = settleHeading(dt);
+      draw();
+      if (pending && phoneOn) smoothRaf = requestAnimationFrame(tick);
+      else smoothRaf = 0;
+    }
+    smoothRaf = requestAnimationFrame(tick);
   }
 
   function onPhoneOrient(event) {
     if (!phoneOn || !event) return;
-    var absolute = event.absolute === true || typeof event.webkitCompassHeading === 'number';
-    if (!absolute) return;
-    var heading = null;
-    if (typeof event.webkitCompassHeading === 'number' && Number.isFinite(event.webkitCompassHeading)) {
-      heading = wrap360(event.webkitCompassHeading);
-    } else if (typeof event.alpha === 'number' && Number.isFinite(event.alpha)) {
-      heading = wrap360(360 - event.alpha);
+    var sample = headingFromEvent(event, readScreenAngle(
+      typeof screen !== 'undefined' ? screen : null,
+      typeof window !== 'undefined' ? window.orientation : undefined
+    ));
+    var gate = acceptHeading(sample, phoneAbsolute);
+    phoneAbsolute = gate.absoluteSeen;
+    if (!gate.accept) return;
+    if (phoneWaitTimer) {
+      clearTimeout(phoneWaitTimer);
+      phoneWaitTimer = 0;
     }
-    if (heading == null) return;
-    if (phoneHeading != null && Math.abs(signedDelta(heading, phoneHeading)) < 0.4) return;
-    phoneHeading = heading;
-    paintCompass();
+    if (phoneNote === 'unsupported') phoneNote = '';
+    phoneTarget = sample.heading;
+    if (phoneHeading == null) {
+      phoneHeading = sample.heading;
+      paintFacing();
+      draw();
+    }
+    if (!raf) kickSmooth();
   }
 
   function startPhone() {
-    if (phoneOn || typeof window === 'undefined') return;
-    phoneOn = true;
-    phoneHeading = null;
-    window.addEventListener('deviceorientationabsolute', onPhoneOrient, true);
-    window.addEventListener('deviceorientation', onPhoneOrient, true);
-    paintPhoneButton();
+    if (typeof window === 'undefined' || phonePermission === 'denied' || phonePermission === 'unsupported') return;
+    phonePaused = false;
+    if (!phoneOn) {
+      phoneOn = true;
+      phoneAbsolute = false;
+      phoneTarget = null;
+      phoneHeading = null;
+      headingShown = null;
+      window.addEventListener('deviceorientationabsolute', onPhoneOrient, true);
+      window.addEventListener('deviceorientation', onPhoneOrient, true);
+      if (phoneWaitTimer) clearTimeout(phoneWaitTimer);
+      phoneWaitTimer = window.setTimeout(function () {
+        phoneWaitTimer = 0;
+        if (phoneOn && phoneHeading == null && phoneTarget == null) {
+          phoneNote = 'unsupported';
+          paintPhoneChrome();
+        }
+      }, SENSOR_WAIT_MS);
+    }
+    paintPhoneChrome();
     paintCompass();
   }
 
   function stopPhone() {
     phoneOn = false;
     phoneHeading = null;
+    phoneTarget = null;
+    phoneAbsolute = false;
+    headingShown = null;
+    if (phoneWaitTimer) {
+      clearTimeout(phoneWaitTimer);
+      phoneWaitTimer = 0;
+    }
+    if (smoothRaf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(smoothRaf);
+    smoothRaf = 0;
     if (typeof window !== 'undefined') {
       window.removeEventListener('deviceorientationabsolute', onPhoneOrient, true);
       window.removeEventListener('deviceorientation', onPhoneOrient, true);
     }
-    paintPhoneButton();
+    paintPhoneChrome();
     paintCompass();
+    draw();
+  }
+
+  function syncPhone() {
+    var ctl = currentControl();
+    if (ctl.listen) startPhone();
+    else if (phoneOn) stopPhone();
+    else paintPhoneChrome();
   }
 
   function onPhoneClick() {
-    if (phoneOn) {
-      stopPhone();
-      return;
-    }
     var sensor = window.DeviceOrientationEvent;
-    if (sensor && typeof sensor.requestPermission === 'function') {
+    var next = toggleCompass({
+      tracking: phoneOn,
+      needsGesture: needsCompassGesture(sensor),
+      permission: phonePermission
+    });
+    if (next.request && sensor) {
+      phonePaused = false;
       sensor.requestPermission().then(function (state) {
-        if (state === 'granted') startPhone();
-      }).catch(function () {});
+        var applied = applyCompassPermission({ permission: phonePermission }, state);
+        phonePermission = applied.permission;
+        phonePaused = applied.paused;
+        phoneNote = applied.tracking ? '' : 'denied';
+        if (applied.tracking) startPhone();
+        else {
+          if (phoneOn) stopPhone();
+          else paintPhoneChrome();
+        }
+      }).catch(function () {
+        var applied = applyCompassPermission({ permission: phonePermission }, 'denied');
+        phonePermission = applied.permission;
+        phoneNote = 'denied';
+        paintPhoneChrome();
+      });
       return;
     }
-    startPhone();
+    phonePaused = next.paused;
+    phoneNote = '';
+    if (next.tracking) startPhone();
+    else stopPhone();
   }
 
   function renderList(shower) {
@@ -1069,10 +1478,15 @@
       fit();
       draw();
       pump();
+      syncPhone();
     });
     document.addEventListener('orbitly:translated', function () {
       paintMotion();
       render();
+    });
+    document.addEventListener('orbitly:night', function () {
+      draw();
+      paintPhoneChrome();
     });
     window.addEventListener('orbitly:location-changed', function () {
       compassMemo = null;
@@ -1081,7 +1495,15 @@
     });
     ensureBearingLine();
     ensureCompass();
-    paintPhoneButton();
+    var card = document.getElementById('card-radiant');
+    if (card && window.IntersectionObserver) {
+      new IntersectionObserver(function (entries) {
+        var entry = entries && entries[0];
+        cardInView = !!(entry && entry.isIntersecting);
+        syncPhone();
+      }, { threshold: 0.2 }).observe(card);
+    }
+    syncPhone();
     if (!compassTimer) {
       compassTimer = window.setInterval(function () {
         if (!cardShown()) return;
@@ -1114,7 +1536,19 @@
     horizonSpan: horizonSpan,
     horizonTicks: horizonTicks,
     clockAtLongitude: clockAtLongitude,
-    phrases: phrases
+    phrases: phrases,
+    skyPalette: skyPalette,
+    readScreenAngle: readScreenAngle,
+    tiltCompensatedHeading: tiltCompensatedHeading,
+    headingFromEvent: headingFromEvent,
+    acceptHeading: acceptHeading,
+    smoothHeading: smoothHeading,
+    headingReadout: headingReadout,
+    compassControl: compassControl,
+    needsCompassGesture: needsCompassGesture,
+    toggleCompass: toggleCompass,
+    applyCompassPermission: applyCompassPermission,
+    skyShiftPx: skyShiftPx
   };
 
   root.OrbitlyRadiantCompass = api;

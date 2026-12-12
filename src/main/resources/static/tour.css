@@ -256,3 +256,29 @@ html.tour-active .card.is-maximized.tour-in {
     animation: none;
   }
 }
+
+/* Night mode: the lower-third stays readable, without a white bar or white buttons. */
+html[data-night="on"] .tour-hud {
+  border-color: #3c3c3c;
+  background: rgba(0, 0, 0, 0.88);
+  color: #d8d8d8;
+  box-shadow: none;
+}
+
+html[data-night="on"] .tour-progress { background: rgba(255, 255, 255, 0.12); }
+html[data-night="on"] .tour-progress-fill { background: #d8d8d8; }
+html[data-night="on"] .tour-hud-title { color: #e4e4e4; }
+html[data-night="on"] .tour-hud-count { color: #9a9a9a; }
+html[data-night="on"] .tour-hud-sub { color: #bdbdbd; }
+
+html[data-night="on"] .tour-ctrl {
+  border-color: #3c3c3c;
+  color: #d8d8d8;
+}
+
+html[data-night="on"] .tour-ctrl:hover,
+html[data-night="on"] .tour-ctrl[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+html[data-night="on"] .tour-ctrl:focus-visible { outline-color: #d8d8d8; }

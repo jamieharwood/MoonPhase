@@ -191,7 +191,7 @@ test('layout copy is translated and the page wires the controls', () => {
   assert.match(html, /id="layout-reset"/);
   assert.match(html, /layout\.js\?v=/);
   assert.match(html, /id="swx"/);
-  assert.match(worker, /orbitly-v46/);
+  assert.match(worker, /orbitly-v49/);
   assert.equal(worker.includes("'/layout.js'"), true);
   assert.equal(/real-?time|moonphase/i.test(src), false);
 

@@ -1,9 +1,11 @@
 package org.iHarwood.MoonPhaseModule;
 
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -45,6 +47,15 @@ public final class TidalMechanics {
      * That is within 30° of new/full, or within 30° of a quarter.
      */
     public static final double REGIME_THRESHOLD = 0.5;
+    /**
+     * Degrees of lunar hour angle per hour: sidereal spin minus the Moon's mean motion.
+     * The same constant as {@code HOUR_ANGLE_DEG_PER_HOUR} in {@code tides.js}.
+     */
+    public static final double HOUR_ANGLE_DEG_PER_HOUR =
+            (360.98564736629 - 360.0 / SIDEREAL_MONTH_DAYS) / 24.0;
+
+    /** Within 22.5° of a bulge or a low, matching {@code localTideState} in {@code tides.js}. */
+    private static final double NEAR_TIDE = Math.cos(Math.PI / 4.0);
 
     static final String ATTRIBUTION =
             "Calculated from Paul Schlyter's lunar and solar elements (equilibrium tide, force scales as distance cubed).";
@@ -145,6 +156,112 @@ public final class TidalMechanics {
      */
     public static double markerAngleDeg(double elongationDeg, double hourAngleDeg) {
         return DateUtils.normalizeAngle(elongationDeg + hourAngleDeg);
+    }
+
+    /** Equilibrium height from −1 at low water to +1 at high water. Semidiurnal, lunar hour angle. */
+    public static double relativeLevel(double hourAngleDeg) {
+        return Math.cos(Math.toRadians(2.0 * DateUtils.normalizeAngle(hourAngleDeg)));
+    }
+
+    /** 0 at low water, 1 at high water. */
+    public static double relativeHeight(double hourAngleDeg) {
+        return (relativeLevel(hourAngleDeg) + 1.0) / 2.0;
+    }
+
+    /**
+     * Semidiurnal equilibrium range factor, {@code cos²φ}.
+     * 1 at the equator and 0 at the poles. The clock times still follow longitude.
+     */
+    public static double semidiurnalFactor(double latitudeDeg) {
+        double c = Math.cos(Math.toRadians(latitudeDeg));
+        return c * c;
+    }
+
+    /** {@code high}, {@code low}, {@code rising}, or {@code falling}. */
+    public static String localTideState(double hourAngleDeg) {
+        double level = relativeLevel(hourAngleDeg);
+        if (level >= NEAR_TIDE - 1e-9) return "high";
+        if (level <= -NEAR_TIDE + 1e-9) return "low";
+        double rad = Math.toRadians(2.0 * DateUtils.normalizeAngle(hourAngleDeg));
+        return Math.sin(rad) < 0 ? "rising" : "falling";
+    }
+
+    /** Next high and next low strictly after this hour angle, in hours. */
+    public static HighAndLow nextHighAndLow(double hourAngleDeg) {
+        double high = Math.min(hoursUntil(hourAngleDeg, 0.0, true), hoursUntil(hourAngleDeg, 180.0, true));
+        double low = Math.min(hoursUntil(hourAngleDeg, 90.0, true), hoursUntil(hourAngleDeg, 270.0, true));
+        return new HighAndLow(new Upcoming("high", high), new Upcoming("low", low));
+    }
+
+    /**
+     * High and low waters on the civil day that contains {@code epochMillis}, in {@code zone}.
+     * Times are the equilibrium semidiurnal tide projected at {@link #HOUR_ANGLE_DEG_PER_HOUR}.
+     * Not a harbour prediction.
+     */
+    public static List<DayTide> tidesOnLocalDay(double hourAngleDeg, long epochMillis, ZoneId zone) {
+        if (zone == null) throw new IllegalArgumentException("zone");
+        ZonedDateTime zdt = Instant.ofEpochMilli(epochMillis).atZone(zone);
+        long start = zdt.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli();
+        long end = zdt.toLocalDate().plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        double period = 360.0 / HOUR_ANGLE_DEG_PER_HOUR;
+        List<DayTide> events = new ArrayList<>();
+        collectDay(events, "high", new double[] {0.0, 180.0}, hourAngleDeg, epochMillis, start, end, period);
+        collectDay(events, "low", new double[] {90.0, 270.0}, hourAngleDeg, epochMillis, start, end, period);
+        events.sort(Comparator.comparingLong(DayTide::epochMillis));
+        List<DayTide> unique = new ArrayList<>();
+        for (DayTide event : events) {
+            if (!unique.isEmpty()) {
+                DayTide prev = unique.getLast();
+                if (event.kind().equals(prev.kind()) && event.epochMillis() - prev.epochMillis() < 60_000) continue;
+            }
+            unique.add(event);
+        }
+        return List.copyOf(unique);
+    }
+
+    /**
+     * Equilibrium tide at a saved location and instant.
+     * {@code latitudeDeg} scales the semidiurnal range; east-positive {@code longitudeDeg}
+     * sets the hour angle and therefore the times. The same geometry as {@code tides.js}.
+     */
+    public static LocalPlace localPlace(double latitudeDeg, double longitudeDeg,
+            double moonLongitudeDeg, long epochMillis, ZoneId zone) {
+        if (zone == null) throw new IllegalArgumentException("zone");
+        if (!Double.isFinite(latitudeDeg) || latitudeDeg < -90.0 || latitudeDeg > 90.0
+                || !Double.isFinite(longitudeDeg) || longitudeDeg < -180.0 || longitudeDeg > 180.0
+                || !Double.isFinite(moonLongitudeDeg)) {
+            throw new IllegalArgumentException("location");
+        }
+        double jd = epochMillis / 86_400_000.0 + JD_UNIX_EPOCH;
+        double hour = lunarHourAngleDeg(longitudeDeg, moonLongitudeDeg, jd);
+        return new LocalPlace(
+                latitudeDeg,
+                longitudeDeg,
+                hour,
+                localTideState(hour),
+                relativeHeight(hour),
+                semidiurnalFactor(latitudeDeg),
+                nextHighAndLow(hour),
+                tidesOnLocalDay(hour, epochMillis, zone));
+    }
+
+    private static void collectDay(List<DayTide> events, String kind, double[] targets,
+            double hourAngleDeg, long epochMillis, long start, long end, double periodHours) {
+        for (double target : targets) {
+            double first = hoursUntil(hourAngleDeg, target, false);
+            for (int k = -3; k <= 3; k++) {
+                double hours = first + k * periodHours;
+                long ms = epochMillis + Math.round(hours * 3_600_000.0);
+                if (ms >= start && ms < end) events.add(new DayTide(kind, ms));
+            }
+        }
+    }
+
+    /** Hours until {@code targetDeg}. A strict search skips an angle we are already on. */
+    private static double hoursUntil(double hourAngleDeg, double targetDeg, boolean strictFuture) {
+        double delta = DateUtils.normalizeAngle(targetDeg - hourAngleDeg);
+        if (strictFuture && delta < 1e-4) delta = 360.0;
+        return delta / HOUR_ANGLE_DEG_PER_HOUR;
     }
 
     /**
@@ -261,4 +378,28 @@ public final class TidalMechanics {
             String nextNeap,
             List<Sample> samples,
             String attribution) {}
+
+    /** A high or low a number of hours after the hour angle in question. */
+    public record Upcoming(String kind, double hoursAhead) {}
+
+    /** The next high and the next low, each strictly in the future. */
+    public record HighAndLow(Upcoming high, Upcoming low) {}
+
+    /** One equilibrium high or low on a civil day. */
+    public record DayTide(String kind, long epochMillis) {}
+
+    /**
+     * Equilibrium tide at one saved place and instant.
+     * {@code relativeHeight} is 0 at low water and 1 at high water.
+     * {@code semidiurnalFactor} is {@code cos²φ}, the open-ocean range factor.
+     */
+    public record LocalPlace(
+            double latitudeDeg,
+            double longitudeDeg,
+            double hourAngleDeg,
+            String state,
+            double relativeHeight,
+            double semidiurnalFactor,
+            HighAndLow upcoming,
+            List<DayTide> dayTides) {}
 }

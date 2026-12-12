@@ -39,6 +39,9 @@ jobs:
     - name: Radiant compass bearing
       run: node --test src/test/js/radiant-compass.test.mjs
 
+    - name: Night mode palettes
+      run: node --test src/test/js/night-mode.test.mjs
+
     - name: Pass prediction and ground-track checks
       run: node --test src/test/js/passes.test.mjs
 
