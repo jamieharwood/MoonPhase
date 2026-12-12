@@ -348,7 +348,7 @@ public class AppProperties {
             return comets;
         }
 
-        /** Bright-comet cutoff. Fainter than {@code maxMag} is left off the card. */
+        /** Bright-comet cutoff. An upcoming return fainter than {@code maxMag} is left off the card. */
         public static class Comets {
             @DecimalMin("0.0")
             @DecimalMax("30.0")

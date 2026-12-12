@@ -185,7 +185,7 @@ test('night mode is a live attribute change, and the new views listen for it', (
     assert.match(read(name), /addEventListener\('orbitly:night'/);
   });
   const worker = read('service-worker.js');
-  assert.match(worker, /orbitly-v49/);
+  assert.match(worker, /orbitly-v50/);
   assert.match(read('meteor-showers.css'), /html\[data-night="on"\] \.radiant-compass-needle[\s\S]*filter:\s*none/);
   assert.match(read('tour.css'), /html\[data-night="on"\] \.tour-progress-fill \{ background: #d8d8d8; \}/);
   assert.match(read('tides.css'), /html\[data-night="on"\] \{\s*--tide-solar: #8f8f8f;/);

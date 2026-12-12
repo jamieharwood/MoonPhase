@@ -141,7 +141,7 @@ public class FeedsController {
         return envelope(asteroids.approaches(clampAsteroidMax(max)), feeds.getAsteroidsTtl(), ASTEROID_ATTRIBUTION);
     }
 
-    /** Active comets at or brighter than {@code app.feeds.comets.max-mag}, brightest first. */
+    /** Upcoming comets at or brighter than {@code app.feeds.comets.max-mag}, soonest first. */
     @GetMapping(value = "/api/comets", produces = "application/json")
     public ResponseEntity<Map<String, Object>> comets() {
         return envelope(comets.bright(), feeds.getCometsTtl(), COMET_ATTRIBUTION);
