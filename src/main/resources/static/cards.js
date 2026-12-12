@@ -95,6 +95,11 @@
       item('astronomy-engine', ASTRO_ENGINE, 'src_sky_astro'),
       item('Open-Meteo', OPEN_METEO, 'src_sky_meteo')
     ]),
+    'card-radiant': listed([
+      item('International Meteor Organization', IMO, 'src_radiant_imo'),
+      item('IAU Meteor Data Center', 'https://www.iaumeteordatacenter.org/', 'src_radiant_mdc'),
+      item('Orbitly', '', 'src_radiant_moon')
+    ]),
     'card-launches': listed([
       item('The Space Devs', SPACE_DEVS, 'src_launches')
     ]),
@@ -131,6 +136,7 @@
     if (path.endsWith('/api/satellites/elements')) return 'card-passes';
     if (path.endsWith('/api/asteroids')) return 'card-asteroids';
     if (path.endsWith('/api/comets')) return 'card-comets';
+    if (path.endsWith('/api/meteor-showers')) return 'card-radiant';
     return '';
   }
 
