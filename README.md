@@ -482,12 +482,7 @@ An SSE comment every 30 seconds keeps the stream open through Cloudflare's 100-s
 
 `docker-compose.dev.yml` builds the image locally. `docker-compose.deploy.yml` runs a published image with host networking.
 
-Pull or build:
-
-```bash
-docker pull jamieharwood/moonphase:latest <!-- // pragma: allowlist secret -->
-docker build -t jamieharwood/moonphase:latest . <!-- // pragma: allowlist secret -->
-```
+Pull with `docker pull jamieharwood/moonphase:latest`, or build with `docker build -t jamieharwood/moonphase:latest .`. <!-- // pragma: allowlist secret -->
 
 Generate keys with `openssl rand -hex 32`. Never commit a real `NASA_API_KEY`, `MCP_API_KEY`, `ADMIN_API_KEY`, or Grafana token.
 
