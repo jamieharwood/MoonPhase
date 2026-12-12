@@ -234,6 +234,25 @@
       </table>
     </section>
 
+    <!-- Tonight: planets and the Moon, calculated in the browser from a saved location -->
+    <section class="card" id="card-tonight" aria-labelledby="tonight-title">
+      <h2 id="tonight-title" data-i18n="card_tonight">&#127769; Tonight</h2>
+      <p class="tonight-hint" data-i18n="tonight_hint">Planets and the Moon for the night ahead, calculated on this device.</p>
+      <ul class="tonight-list" id="tonight-planets"></ul>
+      <button type="button" class="tonight-more" id="tonight-more" aria-expanded="false" aria-controls="tonight-extra">
+        <span data-i18n="tonight_more">More</span>
+      </button>
+      <ul class="tonight-list" id="tonight-extra" hidden></ul>
+      <div class="tonight-moon" id="tonight-moon"></div>
+      <p class="tonight-tz card-note" id="tonight-tz" hidden data-i18n="tonight_tz">Times follow this device's clock. The saved longitude is in another time zone.</p>
+      <div class="tonight-prompt" id="tonight-prompt">
+        <p data-i18n="tonight_prompt">Add a location to see altitude, moonrise and moonset.</p>
+        <button type="button" class="location-btn location-btn-wide" id="tonight-location">
+          <span data-i18n="loc_use">Use my location</span>
+        </button>
+      </div>
+    </section>
+
     <!-- Solar System Distances + Light Travel Times -->
     <section class="card" id="card-solar">
       <h2 data-i18n="card_solar">&#9728;&#65039; Solar System</h2>
@@ -460,8 +479,10 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=12"></script>
+  <script src="i18n.js?v=13"></script>
   <script src="location.js?v=1"></script>
+  <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
+  <script src="tonight.js?v=1"></script>
   <script src="feeds.js?v=2"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
