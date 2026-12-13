@@ -199,6 +199,64 @@ class CalculationOrchestratorTest {
     }
 
     // ─────────────────────────────────────────────────────────────────────────
+    // Awtrix tides and meteors apps
+    // ─────────────────────────────────────────────────────────────────────────
+
+    @ParameterizedTest(name = "{0} → {1}")
+    @CsvSource({
+        "2026-12-24, Spring 1.72",   // full moon: Sun and Moon in line
+        "2026-12-17, Neap 0.49",     // first quarter
+        "2026-12-31, Neap 0.51",     // last quarter
+        "2026-12-20, Tide 1.05"      // in between
+    })
+    @DisplayName("tideLabel names spring, neap or in-between tides with the tidal index")
+    void tideLabel_knownDates(String date, String expected) {
+        assertEquals(expected, CalculationOrchestrator.tideLabel(LocalDate.parse(date).atTime(12, 0).atZone(ZoneOffset.UTC)));
+    }
+
+    @ParameterizedTest(name = "{0} → {1}")
+    @CsvSource({
+        "2026-12-13, Geminids 1d",
+        "2026-12-14, Geminids peak",
+        "2026-12-20, Ursids 2d",
+        "2026-12-24, Quadrantids 10d",
+        "2027-01-03, Quadrantids peak",
+        "2027-08-12, Perseids peak"
+    })
+    @DisplayName("meteorLabel counts down to the soonest peak and says so on the day")
+    void meteorLabel_knownDates(String date, String expected) {
+        assertEquals(expected, CalculationOrchestrator.meteorLabel(LocalDate.parse(date)));
+    }
+
+    @Test
+    @DisplayName("tides and meteors labels stay short enough for the clock all year")
+    void awtrixLabels_everyDayOfAYear() {
+        LocalDate day = LocalDate.of(2027, 1, 1);
+        for (int i = 0; i < 365; i++, day = day.plusDays(1)) {
+            String tides = CalculationOrchestrator.tideLabel(day.atStartOfDay(ZoneOffset.UTC));
+            assertTrue(tides.matches("(Spring|Neap|Tide) \\d\\.\\d\\d"), day + ": " + tides);
+            String meteors = CalculationOrchestrator.meteorLabel(day);
+            assertNotNull(meteors, day + ": some shower always peaks within the year");
+            assertTrue(meteors.matches("[A-Z][A-Za-z ]+ (peak|\\d{1,3}d)") && meteors.length() <= 20, day + ": " + meteors);
+        }
+    }
+
+    @Test
+    @DisplayName("computeCurrent pushes the tides and meteors apps with their icons")
+    void computeCurrent_pushesTidesAndMeteors() {
+        AwtrixPusher pusher = mock(AwtrixPusher.class);
+        when(pusher.getStats()).thenReturn(new AwtrixPusher.AwtrixStats(0, 0));
+        CalculationOrchestrator.LiveComputeResult result =
+                new CalculationOrchestrator(pusher, 51.4769, 0.0).computeCurrentResult();
+        var byApp = new java.util.HashMap<String, AwtrixPusher.PushRequest>();
+        result.awtrixPushes().forEach(p -> byApp.put(p.appName(), p));
+        assertEquals("TIDES", byApp.get("tides").icon());
+        assertTrue(byApp.get("tides").text().matches("(Spring|Neap|Tide) \\d\\.\\d\\d"));
+        assertEquals("METEOR", byApp.get("meteors").icon());
+        assertEquals(CalculationOrchestrator.meteorLabel(LocalDate.now(ZoneOffset.UTC)), byApp.get("meteors").text());
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
     // Constructor / configuration tests
     // ─────────────────────────────────────────────────────────────────────────
 
