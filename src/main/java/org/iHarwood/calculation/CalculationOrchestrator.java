@@ -3,6 +3,7 @@ import org.iHarwood.APIPost;
 import org.iHarwood.AstronomicalSnapshot;
 import org.iHarwood.MoonPhaseModule.*;
 import org.iHarwood.integration.awtrix.AwtrixPusher;
+import org.iHarwood.meteors.MeteorShowerCalendar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.iHarwood.config.AppProperties;
@@ -14,7 +15,9 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.IntStream;
 /**
  * Central orchestrator for all astronomical calculations.
@@ -292,6 +295,14 @@ public class CalculationOrchestrator {
         pushes.add(push("moonphase", mp.getPhaseName(), mp.getPhaseIcon()));
         pushes.add(push("moonillumination", mp.getIlluminationPercent() + "%", mp.getPhaseIcon()));
         pushes.add(push("fullmoon", daysUntilFull + "d", "FullMoon"));
+        // Tides and the next meteor peak: calculated here, no network call
+        String tides = tideLabel(now);
+        String meteors = meteorLabel(now.toLocalDate());
+        logger.info("Tides: {} | Next meteor peak: {}", tides, meteors);
+        pushes.add(push("tides", tides, APIPost.IconType.TIDES.name()));
+        if (meteors != null) {
+            pushes.add(push("meteors", meteors, APIPost.IconType.METEOR.name()));
+        }
         sb.lastUpdated(now.format(ISO_FMT));
         AstronomicalSnapshot snapshot = sb.build();
         logger.info("=== Snapshot built (Awtrix deferred) ===");
@@ -415,6 +426,42 @@ public class CalculationOrchestrator {
     private static String isoOrNull(java.time.ZonedDateTime t) {
         return t == null ? null : t.toInstant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString();
     }
+    /**
+     * Awtrix text for the equilibrium tide at {@code when}: {@code Spring}, {@code Neap} or
+     * {@code Tide} (in between) and the tidal index, e.g. {@code Spring 1.32}.
+     */
+    static String tideLabel(ZonedDateTime when) {
+        TidalMechanics.Sample now = TidalMechanics.report(when).current();
+        String regime = switch (now.regime()) {
+            case "spring" -> "Spring";
+            case "neap" -> "Neap";
+            default -> "Tide";
+        };
+        return String.format(Locale.ROOT, "%s %.2f", regime, now.amplitude());
+    }
+
+    /**
+     * Awtrix text for the soonest meteor shower peak on or after {@code today}:
+     * {@code Geminids peak} on the day, otherwise {@code Geminids 3d}. Null if none is ahead.
+     */
+    static String meteorLabel(LocalDate today) {
+        return MeteorShowerCalendar.report(today).showers().stream()
+                .filter(s -> s.daysToPeak() >= 0)
+                .min(Comparator.comparingLong(MeteorShowerCalendar.Shower::daysToPeak)
+                        .thenComparing(Comparator.comparingInt(MeteorShowerCalendar.Shower::zhr).reversed()))
+                .map(s -> {
+                    String name = CLOCK_SHOWER_NAMES.getOrDefault(s.id(), s.name());
+                    return s.daysToPeak() == 0 ? name + " peak" : name + " " + s.daysToPeak() + "d";
+                })
+                .orElse(null);
+    }
+
+    /** Shorter names for the clock, where long ones take a while to scroll past. */
+    private static final java.util.Map<String, String> CLOCK_SHOWER_NAMES = java.util.Map.of(
+            "delta_aquariids", "Delta Aquariids",
+            "s_taurids", "S Taurids",
+            "n_taurids", "N Taurids");
+
     private static AwtrixPusher.PushRequest push(String app, String text, String icon) {
         return new AwtrixPusher.PushRequest(app, text, icon);
     }

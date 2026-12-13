@@ -620,3 +620,7 @@ Pushed on every scheduled or manual run, to `/api/custom` on the device, in smal
 | `lightMars` | Light-travel time to Mars | `LIGHT` |
 | `lightJupiter` | Light-travel time to Jupiter | `LIGHT` |
 | `auroraKp` | Current Kp (`⚡Kp5.0` during storms) | `AURORA` |
+| `tides` | Equilibrium tide: `Spring`, `Neap` or `Tide` (in between) and the tidal index, e.g. `Spring 1.72` | `TIDES` |
+| `meteors` | Soonest meteor shower peak: `Geminids 3d`, or `Geminids peak` on the day | `METEOR` |
+
+The icon is the name of an image in the device's `/ICONS` folder (upload it in the Awtrix web interface under Icons). An app whose icon file is missing shows its text with no icon. `tides` and `meteors` are calculated on the server, like the dashboard's Tides and Radiant sky cards, with no extra network call.

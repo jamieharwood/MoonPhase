@@ -24,7 +24,9 @@ public final class APIPost {
         LIGHT("LIGHT"),
         NEWHORIZONS("NEWHORIZONS"),
         PERIHELION("PERIHELION"),
-        AURORA("AURORA");
+        AURORA("AURORA"),
+        TIDES("TIDES"),
+        METEOR("METEOR");
         private final String value;
         IconType(String value) {
             this.value = value;
