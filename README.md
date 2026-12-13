@@ -473,6 +473,50 @@ Calculated in the browser from those feeds, with libraries vendored under `src/m
 | Map outline | Natural Earth 1:110m land, public domain (`world-110m.json`) |
 | Cloud cover near a shower peak | Open-Meteo, called by the browser. Coordinates are sent only to Open-Meteo. |
 
+## Attributions
+
+Orbitly stands on other people's data, methods, and code. Thank you to all of them. The dashboard names each source in the card's **Data source** popup, and the feed routes return the attribution strings listed under [REST API](#rest-api).
+
+### Data services
+
+| Provider | What Orbitly uses | Credit shown |
+|---|---|---|
+| [NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/) | Planetary Kp and forecast, NOAA scales, solar wind and magnetic field, the OVATION aurora oval, GOES X-rays, and the observed sunspot number | "Space weather data by NOAA SWPC", "Solar data by NOAA SWPC" |
+| [NASA DONKI](https://ccmc.gsfc.nasa.gov/tools/DONKI/) (Community Coordinated Modeling Center, NASA GSFC), via [api.nasa.gov](https://api.nasa.gov/) | Earth-directed coronal mass ejections, only when `NASA_API_KEY` is set | "Solar data by NOAA SWPC & NASA DONKI" |
+| [NASA/JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) | James Webb's distance, and the state vectors Voyager 1, Voyager 2, and New Horizons are propagated from | Data source popup |
+| [NASA/JPL CNEOS close-approach API](https://ssd-api.jpl.nasa.gov/doc/cad.html) | Upcoming asteroid close approaches | "Close-approach data by NASA/JPL CNEOS" |
+| [CelesTrak](https://celestrak.org/) | Orbital elements for the ISS, Tiangong, and Hubble | "Orbital elements by CelesTrak" |
+| [TLE API](https://tle.ivanstanojevic.me/) by Ivan Stanojević | Altitudes, Starlink and Kuiper counts, and the fallback when CelesTrak cannot be reached | Data source popup |
+| [International Space Station APIs](https://github.com/corquaid/international-space-station-APIs) by corquaid | People in space and the craft they are on | Data source popup |
+| [Launch Library 2](https://thespacedevs.com/) by The Space Devs | Upcoming launches and the next crewed flight | "Launch data by The Space Devs" |
+| [COBS Comet Observation Database](https://cobs.si/) | Upcoming bright comets | "Comet observations by COBS" |
+| [Open-Meteo](https://open-meteo.com/) | Cloud cover on a meteor shower's peak night, requested by the browser for a saved location. Open-Meteo data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | "Weather data by Open-Meteo.com" |
+
+### Catalogues and methods
+
+| Source | Used for |
+|---|---|
+| Paul Schlyter, [How to compute planetary positions](https://stjarnhimlen.se/comp/ppcomp.html) | The Moon's position, phase, distance, moonrise and moonset, and the tide calculation |
+| E. M. Standish, [Keplerian elements for approximate positions of the major planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html) (NASA/JPL) | Planet distances and the Solar System in Motion view |
+| [NOAA solar calculator](https://gml.noaa.gov/grad/solcalc/calcdetails.html), after Jean Meeus, *Astronomical Algorithms* | Daylight, sunrise, and sunset |
+| IAU obliquity of the ecliptic | Earth's axial tilt |
+| [International Meteor Organization](https://www.imo.net/resources/) working list, and the [IAU Meteor Data Center](https://www.iaumeteordatacenter.org/) | Meteor shower windows, peaks, rates, speeds, parent bodies, and radiants ("Shower parameters by the IMO and the IAU Meteor Data Center") |
+| [NASA eclipse catalogue](https://eclipse.gsfc.nasa.gov/eclipse.html) (Fred Espenak, NASA GSFC) | Solar and lunar eclipses through 2030 |
+| [moonphases.co.uk](https://moonphases.co.uk/moon-phases) | Reference for where each named moon phase begins and ends |
+
+### Software
+
+Bundled with the dashboard (see [`vendor/README.md`](src/main/resources/static/vendor/README.md) for pinned versions):
+
+| Library | Licence | Used for |
+|---|---|---|
+| [astronomy-engine](https://github.com/cosinekitty/astronomy) 2.1.19, © Don Cross | MIT | Tonight, radiant altitude, the overhead compass, and darkness checks, all in the browser |
+| [satellite.js](https://github.com/shashwatak/satellite-js) 6.0.1, © Shashwat Kandadai | MIT | Ground tracks, passes, and the Near Earth orbits |
+| [Natural Earth](https://www.naturalearthdata.com/) 1:110m land | Public domain | The Overhead map outline |
+| [Chart.js](https://www.chartjs.org/) 4.5.1, loaded from jsDelivr | MIT | The Historical Data chart |
+
+The server is built on [Spring Boot](https://spring.io/projects/spring-boot), [Spring AI](https://spring.io/projects/spring-ai) (the MCP server), [Jackson](https://github.com/FasterXML/jackson), and the [MongoDB Java driver](https://www.mongodb.com/docs/drivers/java/sync/current/), all under the Apache License 2.0. The LED clock runs [Awtrix](https://blueforcer.github.io/awtrix3/), which Orbitly talks to but does not ship.
+
 ## Running with Docker
 
 Create an env file and do not commit it:
