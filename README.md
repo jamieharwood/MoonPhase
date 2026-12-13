@@ -232,7 +232,13 @@ The dashboard is a PWA. Chrome and Edge show **⇩ Install App** in the menu. On
 SPRING_MAIN_WEB-APPLICATION-TYPE=none
 ```
 
-That starts no web server, so there is no dashboard and no feed routes.
+That starts no web server, so there is no dashboard and no feed routes. The app keeps running and pushes to Awtrix on `CRON_SCHEDULE` (`spring.main.keep-alive=true`). Bash cannot set a name with hyphens directly, so from a shell use `env`:
+
+```bash
+env 'SPRING_MAIN_WEB-APPLICATION-TYPE=none' java -jar build/libs/MoonPhase-1.0-SNAPSHOT.jar
+```
+
+Docker Compose `environment:` entries take the name as it is.
 
 ### Footer
 
