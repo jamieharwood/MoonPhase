@@ -173,7 +173,7 @@ test('the card, sources and cache are wired', () => {
   assert.match(html, /data-i18n="tides_disclaimer"/);
   assert.equal(html.includes('tides_note'), false);
   assert.match(html, /tides\.js\?v=6/);
-  assert.match(html, /tides\.css\?v=6/);
+  assert.match(html, /tides\.css\?v=7/);
   const css = fs.readFileSync(new URL('tides.css', root), 'utf8');
   assert.match(css, /grid-template-rows:\s*repeat\(5,/);
   assert.match(css, /#tides-distance[\s\S]*flex-direction:\s*column/);
