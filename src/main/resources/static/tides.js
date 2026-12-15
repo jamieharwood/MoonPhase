@@ -92,6 +92,23 @@
     return normalizeDeg(gmstDeg(epochMillis) - sunLongitudeDeg);
   }
 
+  /**
+   * Unit vector from the moon toward the drawn sun, in diagram space
+   * (x right, y down). elongationDeg is counterclockwise from the sun,
+   * the same angle the orbit uses. The lit limb faces this way at every
+   * phase, including while the reader scrubs the date.
+   */
+  function litLimbTowardSun(elongationDeg, moonOrbit, sunX, sunY) {
+    var theta = elongationDeg * Math.PI / 180;
+    var mx = moonOrbit * Math.cos(theta);
+    var my = -moonOrbit * Math.sin(theta);
+    var dx = sunX - mx;
+    var dy = sunY - my;
+    var len = Math.hypot(dx, dy);
+    if (len < 1e-6) return { x: 1, y: 0 };
+    return { x: dx / len, y: dy / len };
+  }
+
   var NEAR_TIDE = Math.cos(Math.PI / 4);
   /** Degrees of lunar hour angle per hour: sidereal spin minus the Moon's mean motion. */
   var HOUR_ANGLE_DEG_PER_HOUR = (360.98564736629 - 360 / 27.321661) / 24;
@@ -382,6 +399,7 @@
     lunarHourAngleDeg: lunarHourAngleDeg,
     markerAngleDeg: markerAngleDeg,
     greenwichAngleDeg: greenwichAngleDeg,
+    litLimbTowardSun: litLimbTowardSun,
     localTideState: localTideState,
     nextTideExtremum: nextTideExtremum,
     formatPlace: formatPlace,
@@ -786,8 +804,10 @@
     var maxOrbit = Math.min(cx - moonR - 6, w - cx - moonR - 8, cy - moonR - 6, h - cy - moonR - 6);
     if (moonOrbit > maxOrbit) moonOrbit = maxOrbit;
 
+    var sunX = Math.min(w - 14, cx + orbitR + moonR + 18);
+    var sunY = cy;
     drawOrbit(ctx, cx, cy, orbitR);
-    drawSun(ctx, cx, cy, orbitR, earthR, moonR, w);
+    drawSun(ctx, cx, cy, earthR, sunX, sunY);
     drawBulge(ctx, cx, cy, earthR, -theta, sample.lunarForce, 0.2, colors.lunar, 0.55);
     drawBulge(ctx, cx, cy, earthR, 0, sample.solarForce, 0.34, colors.solar, 0.7);
     var greenwich = isFinite(sample.sunLongitudeDeg) && isFinite(sample.epochMillis)
@@ -796,7 +816,11 @@
     if (place) drawPlace(ctx, cx, cy, earthR * 0.92, place.marker);
     drawPull(ctx, cx, cy, theta, moonOrbit, earthR, moonR, sample.lunarForce);
     if (sample.alignment === 'quadrature') drawRightAngle(ctx, cx, cy, earthR, -theta);
-    drawMoon(ctx, cx + moonOrbit * Math.cos(theta), cy - moonOrbit * Math.sin(theta), moonR, sample.elongationDeg / 360);
+    var moonX = cx + moonOrbit * Math.cos(theta);
+    var moonY = cy - moonOrbit * Math.sin(theta);
+    var sunward = litLimbTowardSun(sample.elongationDeg, moonOrbit, sunX - cx, sunY - cy);
+    var limbAngle = Math.atan2(sunward.y, sunward.x);
+    drawMoon(ctx, moonX, moonY, moonR, sample.elongationDeg / 360, limbAngle);
 
     if (!playing) {
       if (report && place) {
@@ -836,9 +860,9 @@
     ctx.restore();
   }
 
-  function drawSun(ctx, cx, cy, orbitR, earthR, moonR, w) {
-    var x = Math.min(w - 14, cx + orbitR + moonR + 18);
-    var y = cy;
+  function drawSun(ctx, cx, cy, earthR, sunX, sunY) {
+    var x = sunX;
+    var y = sunY;
     ctx.save();
     ctx.strokeStyle = colors.solar;
     ctx.fillStyle = colors.solar;
@@ -1013,14 +1037,17 @@
   }
 
   /**
-   * Northern view of the disc. phase 0 and 1 are new, 0.5 is full.
-   * The lit limb faces the usual way: right while waxing, left while waning.
+   * Overhead view of the disc. phase 0 and 1 are new, 0.5 is full.
+   * limbAngle is the canvas angle of the sun from this moon (0 = to the right).
+   * The lit limb is drawn on local +x, then turned to face that sun.
+   * How full the disc is still follows the phase.
    */
-  function drawMoon(ctx, x, y, r, phase) {
+  function drawMoon(ctx, x, y, r, phase, limbAngle) {
     var p = ((phase % 1) + 1) % 1;
     var illum = (1 - Math.cos(p * 2 * Math.PI)) / 2;
     ctx.save();
     ctx.translate(x, y);
+    ctx.rotate(limbAngle);
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.fillStyle = colors.moonDisc;
@@ -1042,16 +1069,12 @@
     ctx.beginPath();
     ctx.arc(0, 0, r, 0, Math.PI * 2);
     ctx.clip();
-    var waxing = p < 0.5;
     var limb = Math.cos(p * 2 * Math.PI);
     ctx.fillStyle = colors.moon;
     ctx.beginPath();
-    if (waxing) ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
-    else ctx.arc(0, 0, r, Math.PI / 2, -Math.PI / 2, false);
+    ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
     var rx = Math.max(0.4, Math.abs(limb) * r);
-    var sweep = waxing ? limb > 0 : limb < 0;
-    if (waxing) ctx.ellipse(0, 0, rx, r, 0, Math.PI / 2, -Math.PI / 2, sweep);
-    else ctx.ellipse(0, 0, rx, r, 0, -Math.PI / 2, Math.PI / 2, sweep);
+    ctx.ellipse(0, 0, rx, r, 0, Math.PI / 2, -Math.PI / 2, limb > 0);
     ctx.fill();
     ctx.restore();
     ctx.restore();

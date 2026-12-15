@@ -49,7 +49,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css?v=26">
-  <link rel="stylesheet" href="tides.css?v=5">
+  <link rel="stylesheet" href="tides.css?v=6">
   <link rel="stylesheet" href="orrery.css?v=4">
   <link rel="stylesheet" href="encounter.css?v=1">
   <link rel="stylesheet" href="near-earth.css?v=1">
@@ -272,8 +272,22 @@
       <h2 id="tides-title" data-i18n="card_tides">🌊 Earth–Moon Tides</h2>
       <p class="tides-kicker" data-i18n="tides_kicker">Ocean tides</p>
       <div class="tides-body">
-        <div class="tides-stage">
-          <canvas id="tides-canvas" class="tides-canvas" role="img" data-i18n-aria="tides_canvas_idle" aria-label="Earth, Moon and tidal bulges"></canvas>
+        <div class="tides-visor">
+          <div class="tides-stage">
+            <canvas id="tides-canvas" class="tides-canvas" role="img" data-i18n-aria="tides_canvas_idle" aria-label="Earth, Moon and tidal bulges"></canvas>
+          </div>
+          <div class="tides-controls">
+            <button type="button" id="tides-play" class="tides-btn" aria-pressed="false" data-i18n-aria="tides_play" aria-label="Play">
+              <span class="tides-btn-icon" id="tides-play-icon" aria-hidden="true">▶</span>
+              <span id="tides-play-label" data-i18n="tides_play">Play</span>
+            </button>
+            <input type="range" id="tides-scrub" class="tides-scrub" min="0" max="1000" step="1" value="0"
+                   data-i18n-aria="tides_scrub" aria-label="Time through the lunar month">
+            <button type="button" id="tides-now" class="tides-btn" data-i18n="tides_now">Now</button>
+          </div>
+          <p class="tides-when" id="tides-when"></p>
+          <p class="tides-status" id="tides-status" data-i18n="tides_waiting">Calculating the lunar month…</p>
+          <button type="button" id="tides-retry" class="tides-btn" hidden data-i18n="tides_retry">Retry</button>
         </div>
         <div class="tides-panel">
           <div class="tides-hero-readout">
@@ -317,18 +331,6 @@
               <span class="tides-legend-item"><span class="tides-swatch tides-swatch-neap" aria-hidden="true"></span><span data-i18n="tides_legend_neap">Neap trough</span></span>
             </p>
           </div>
-          <div class="tides-controls">
-            <button type="button" id="tides-play" class="tides-btn" aria-pressed="false" data-i18n-aria="tides_play" aria-label="Play">
-              <span class="tides-btn-icon" id="tides-play-icon" aria-hidden="true">▶</span>
-              <span id="tides-play-label" data-i18n="tides_play">Play</span>
-            </button>
-            <input type="range" id="tides-scrub" class="tides-scrub" min="0" max="1000" step="1" value="0"
-                   data-i18n-aria="tides_scrub" aria-label="Time through the lunar month">
-            <button type="button" id="tides-now" class="tides-btn" data-i18n="tides_now">Now</button>
-          </div>
-          <p class="tides-when" id="tides-when"></p>
-          <p class="tides-status" id="tides-status" data-i18n="tides_waiting">Calculating the lunar month…</p>
-          <button type="button" id="tides-retry" class="tides-btn" hidden data-i18n="tides_retry">Retry</button>
           <p class="tides-explain" data-i18n="tides_explain">The Moon's gravity pulls Earth's oceans into two bulges, and the Sun adds a smaller one. Peaks on this curve are spring tides, the strongest, when the Moon and Sun line up. Troughs are neap tides, gentler, when they pull at right angles.</p>
           <p class="tides-explain-more" data-i18n="tides_explain_more">One bulge faces the Moon and the other sits on the far side of Earth. Spring peaks come at new moon and full moon. Neap troughs come at the quarter moons. Save a location and a marker shows your longitude moving into and out of the bulges as Earth turns.</p>
           <p class="card-note" data-i18n="tides_disclaimer" data-i18n-title="tides_disclaimer_tip" title="This is the open-ocean equilibrium tide from the Moon and Sun. Local coasts, bays and the shape of the seafloor move the time and height of the tide in a harbour.">Open-ocean pull only. Coasts and bays shift harbour times and heights.</p>
@@ -881,7 +883,7 @@
   <script src="encounter-math.js?v=1"></script>
   <script src="encounter.js?v=2"></script>
   <script src="small-bodies.js?v=3"></script>
-  <script src="tides.js?v=5"></script>
+  <script src="tides.js?v=6"></script>
   <script src="flight.js?v=1"></script>
   <script src="spaceart.js?v=1"></script>
   <script src="cards.js?v=8"></script>
