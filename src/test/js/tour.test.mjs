@@ -108,8 +108,8 @@ function clock(start) {
 test('tour order skips cards hidden in the layout or with nothing to show', () => {
   assert.deepEqual(plain(Tour.order()), [
     'card-moon',
-    'card-tides',
     'card-radiant',
+    'card-tides',
     'card-solar',
     'swx',
     'card-passes',
