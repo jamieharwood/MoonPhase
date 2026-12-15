@@ -51,6 +51,38 @@ const KEYS = [
   'layout_title'
 ];
 
+function dashboardCardIds(html) {
+  const main = html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+  return [...main.matchAll(/<section class="card[^"]*" id="([^"]+)"/g)].map((m) => m[1]);
+}
+
+test('radiant sky is the second card by default, and a saved order is kept', () => {
+  const html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const ids = dashboardCardIds(html);
+  assert.equal(ids[0], 'card-moon');
+  assert.equal(ids[1], 'card-radiant');
+
+  const fresh = plain(Layout.normalize(null, ids));
+  assert.deepEqual(fresh.order.slice(0, 2), ['card-moon', 'card-radiant']);
+  assert.deepEqual(fresh.hidden, []);
+
+  const saved = {
+    v: 1,
+    order: ['card-moon', 'card-tides', 'card-tonight', 'card-radiant'],
+    hidden: ['card-tonight']
+  };
+  const kept = plain(Layout.normalize(saved, ids));
+  assert.deepEqual(kept.order.slice(0, 4), saved.order);
+  assert.deepEqual(kept.hidden, ['card-tonight']);
+  assert.equal(kept.order.includes('card-radiant'), true);
+  assert.ok(kept.order.indexOf('card-radiant') > 1);
+
+  const src = fs.readFileSync(new URL('layout.js', root), 'utf8');
+  assert.match(src, /defaults = cardElements\(\)\.map\(function \(card\) \{ return card\.id; \}\)/);
+  assert.match(src, /state = normalize\(null, defaults\.slice\(\)\)/);
+  assert.match(src, /state = normalize\(readStorage\(storage\(\)\), defaults\)/);
+});
+
 test('new cards are appended and shown when missing from a saved order', () => {
   const saved = { v: 1, order: ['card-moon', 'card-earth'], hidden: ['card-earth', 'card-passes'] };
   const next = plain(Layout.normalize(saved, ['card-moon', 'card-tonight', 'card-earth', 'card-passes']));
