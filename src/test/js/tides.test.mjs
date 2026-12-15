@@ -71,6 +71,45 @@ test('regime, phase and distance follow the same bounds as the ephemeris', () =>
   assert.equal(Number.isNaN(Tides.lerpAngle(undefined, 10, 0.5)), true);
 });
 
+test('the lit limb faces the sun marker at every phase', () => {
+  // The diagram draws the sun to the right of the Earth, outside the orbit.
+  // Canvas y grows downward. Last quarter puts the moon below the Earth;
+  // the lit half must face that sun (up and to the right), not the left.
+  const orbit = 100;
+  const sunX = 148;
+  const sunY = 0;
+  const cases = [
+    { elong: 0, x: 1, y: 0 },
+    { elong: 45, x: 1, y: 1 },
+    { elong: 90, x: 1, y: 1 },
+    { elong: 135, x: 1, y: 1 },
+    { elong: 180, x: 1, y: 0 },
+    { elong: 225, x: 1, y: -1 },
+    { elong: 270, x: 1, y: -1 },
+    { elong: 315, x: 1, y: -1 },
+    { elong: 360, x: 1, y: 0 }
+  ];
+  for (const item of cases) {
+    const theta = item.elong * Math.PI / 180;
+    const mx = orbit * Math.cos(theta);
+    const my = -orbit * Math.sin(theta);
+    const dx = sunX - mx;
+    const dy = sunY - my;
+    const len = Math.hypot(dx, dy);
+    const limb = Tides.litLimbTowardSun(item.elong, orbit, sunX, sunY);
+    const dot = limb.x * (dx / len) + limb.y * (dy / len);
+    assert.ok(dot > 0.999, item.elong + ' faces away from the sun (' + dot + ')');
+    assert.ok(limb.x > 0.2, item.elong + ' lights the side away from the sun (' + limb.x + ')');
+    if (item.y > 0) assert.ok(limb.y > 0.2, item.elong + ' limb should tilt down toward the sun');
+    if (item.y < 0) assert.ok(limb.y < -0.2, item.elong + ' limb should tilt up toward the sun');
+    if (item.y === 0) assert.ok(Math.abs(limb.y) < 0.05, item.elong + ' limb should face the sun on the right');
+  }
+
+  const src = fs.readFileSync(new URL('tides.js', root), 'utf8');
+  assert.match(src, /litLimbTowardSun\(sample\.elongationDeg, moonOrbit, sunX - cx, sunY - cy\)/);
+  assert.match(src, /ctx\.rotate\(limbAngle\)/);
+});
+
 test('a saved longitude marks the Earth and names the local bulge', () => {
   const j2000 = Date.UTC(2000, 0, 1, 12, 0, 0);
   assert.ok(Math.abs(Tides.gmstDeg(j2000) - 280.46061837) < 1e-6);
@@ -133,8 +172,8 @@ test('the card, sources and cache are wired', () => {
   assert.match(html, /data-i18n="tides_legend_neap"/);
   assert.match(html, /data-i18n="tides_disclaimer"/);
   assert.equal(html.includes('tides_note'), false);
-  assert.match(html, /tides\.js\?v=5/);
-  assert.match(html, /tides\.css\?v=5/);
+  assert.match(html, /tides\.js\?v=6/);
+  assert.match(html, /tides\.css\?v=7/);
   const css = fs.readFileSync(new URL('tides.css', root), 'utf8');
   assert.match(css, /grid-template-rows:\s*repeat\(5,/);
   assert.match(css, /#tides-distance[\s\S]*flex-direction:\s*column/);
@@ -146,6 +185,26 @@ test('the card, sources and cache are wired', () => {
   assert.equal(worker.includes("'/tides.css'"), true);
   assert.equal(/real-?time|moonphase/i.test(src), false);
   assert.match(src, /\/api\/tides/);
+});
+
+test('the scrubber stays with the diagram and the stats stack below', () => {
+  const html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const card = html.slice(html.indexOf('id="card-tides"'), html.indexOf('id="card-tonight"'));
+  const visor = card.indexOf('class="tides-visor"');
+  const stage = card.indexOf('class="tides-stage"');
+  const scrub = card.indexOf('id="tides-scrub"');
+  const panel = card.indexOf('class="tides-panel"');
+  const stats = card.indexOf('class="tides-stats"');
+  const chart = card.indexOf('id="tides-chart"');
+  assert.ok(visor !== -1 && stage > visor && scrub > stage && scrub < panel,
+    'play, scrub and now sit under the diagram');
+  assert.ok(panel < stats && stats < chart, 'stat tiles and the tide chart follow the visor');
+  const css = fs.readFileSync(new URL('tides.css', root), 'utf8');
+  assert.match(css, /\.tides-visor\s*\{[^}]*display:\s*flex/);
+  assert.match(css, /\.tides-controls\s*\{[^}]*flex-wrap:\s*nowrap/);
+  assert.match(css, /\.tides-stats\s*\{[^}]*display:\s*grid/);
+  assert.match(css, /@container tides \(max-width: 519px\)[\s\S]*height:\s*min\(46dvh, 92cqw\)/);
+  assert.match(css, /@container tides \(min-width: 520px\)[\s\S]*grid-template-columns:/);
 });
 
 test('tides copy is translated and does not claim a live feed', () => {

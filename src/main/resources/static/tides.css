@@ -36,10 +36,20 @@ html[data-night="on"] {
   min-width: 0;
 }
 
+/* Diagram and the scrubber travel together. On a phone the stage is
+   shorter than a square so both fit under the sticky header. */
+.tides-visor {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
 .tides-stage {
   position: relative;
   aspect-ratio: 1;
-  min-height: 220px;
+  width: 100%;
+  min-height: 0;
   border-radius: 4px;
   overflow: hidden;
   background:
@@ -293,7 +303,7 @@ html[data-night="on"] {
 }
 
 .tides-stats {
-  display: none;
+  display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem 0.55rem;
   margin: 0;
@@ -399,7 +409,8 @@ html[data-night="on"] {
   display: flex;
   align-items: center;
   gap: 0.4rem;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-height: 2rem;
 }
 
 .tides-btn {
@@ -416,6 +427,7 @@ html[data-night="on"] {
   border: 1px solid color-mix(in srgb, var(--text-glow) 50%, transparent);
   border-radius: 4px;
   padding: 0.38rem 0.55rem;
+  min-height: 2rem;
   cursor: pointer;
 }
 
@@ -436,12 +448,13 @@ html[data-night="on"] {
 .tides-scrub {
   flex: 1 1 120px;
   min-width: 0;
+  height: 1.75rem;
   accent-color: var(--text-glow);
   cursor: pointer;
 }
 
 .tides-when {
-  margin: -0.2rem 0 0;
+  margin: 0;
   min-height: 1.25em;
   font-family: var(--font-mono);
   font-size: 0.95rem;
@@ -467,15 +480,35 @@ html[data-night="on"] {
 
 .tides-card .card-note { margin: 0; }
 
+@container tides (max-width: 519px) {
+  .tides-stage {
+    aspect-ratio: auto;
+    height: min(46dvh, 92cqw);
+  }
+
+  .tides-btn { padding: 0.38rem 0.42rem; letter-spacing: 0.04em; }
+  .tides-chart { height: 72px; }
+  .tides-stats { gap: 0.3rem 0.4rem; }
+  .tides-stats dd { font-size: 0.78rem; }
+}
+
 @container tides (min-width: 520px) {
   .tides-body {
     grid-template-columns: minmax(0, 1.05fr) minmax(240px, 0.95fr);
     align-items: start;
   }
 
-  .tides-stats { display: grid; }
+  .tides-stage { min-height: 220px; }
   .tides-chart { height: 128px; }
   .tides-regime { font-size: 1.05rem; }
+}
+
+@media (max-height: 480px) {
+  .tides-card:not(.is-maximized) .tides-stage {
+    aspect-ratio: auto;
+    height: min(40dvh, 92cqw);
+    min-height: 0;
+  }
 }
 
 @media (min-width: 860px) {
@@ -493,10 +526,17 @@ html[data-night="on"] {
   min-height: 0;
 }
 
+#card-tides.is-maximized .tides-visor {
+  min-height: 0;
+}
+
 #card-tides.is-maximized .tides-stage {
-  aspect-ratio: auto;
-  height: 100%;
-  min-height: 420px;
+  flex: 1 1 auto;
+  aspect-ratio: 1;
+  width: 100%;
+  height: auto;
+  min-height: 240px;
+  max-height: min(62dvh, 640px);
 }
 
 #card-tides.is-maximized .tides-panel { min-height: 0; }
@@ -513,11 +553,13 @@ html[data-night="on"] {
 @media (max-width: 700px) {
   #card-tides.is-maximized .tides-body { grid-template-columns: 1fr; }
   #card-tides.is-maximized .tides-stage {
-    aspect-ratio: 4 / 3;
-    height: auto;
-    min-height: 240px;
+    aspect-ratio: auto;
+    flex: 0 1 auto;
+    height: min(46dvh, 92cqw);
+    min-height: 0;
+    max-height: none;
   }
-  #card-tides.is-maximized .tides-chart { height: 140px; }
+  #card-tides.is-maximized .tides-chart { height: 120px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
