@@ -10,8 +10,8 @@
 
   var STOP_ORDER = [
     'card-moon',
-    'card-tides',
     'card-radiant',
+    'card-tides',
     'card-solar',
     'swx',
     'card-passes',
