@@ -2,6 +2,7 @@
 (function () {
   'use strict';
 
+  var slots = window.OrbitlyDeviceSlots;
   var t = function (key) {
     if (!window.I18n) return key;
     var value = I18n.t.apply(I18n, arguments);
@@ -9,54 +10,163 @@
   };
   if (window.I18n) I18n.apply(document);
 
-  function slot() {
-    var params = new URLSearchParams(location.search);
-    var n = parseInt(params.get('slot') || '0', 10);
-    if (!isFinite(n) || n < 0 || n > 20) n = 0;
-    return n;
-  }
+  var slotN = slots.parseSlot(new URLSearchParams(location.search).get('slot'));
+  var storageKey = slots.stateKey(slotN);
+  var tabId = crypto.randomUUID();
+  var claimedAt = Date.now();
+  var duplicate = false;
+  var started = false;
+  var heard = [];
+  var settle = 0;
 
-  var storageKey = 'orbitly-device-' + slot();
+  function slot() { return slotN; }
+
+  function browserName() {
+    return slotN === 0 ? 'Browser' : 'Browser ' + slotN;
+  }
 
   function loadState() {
     try { return JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; }
     catch (e) { return {}; }
   }
 
-  function saveState(state) {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+  function saveState(next) {
+    localStorage.setItem(storageKey, JSON.stringify(next));
   }
 
-  var state = loadState();
-  if (!state.deviceId) {
-    state.deviceId = crypto.randomUUID();
-    saveState(state);
-  }
-
+  var state = {};
   var heartbeatTimer = 0;
   var pollTimer = 0;
+  var presenceTimer = 0;
   var pinned = false;
   var released = false;
 
   var pairPanel = document.getElementById('pair-panel');
   var waitPanel = document.getElementById('wait-panel');
+  var busyPanel = document.getElementById('busy-panel');
   var stage = document.getElementById('stage');
   var card = document.getElementById('card');
   var caption = document.getElementById('caption');
   var note = document.getElementById('note');
+
+  var channel = null;
+  try { channel = new BroadcastChannel(slots.CHANNEL); }
+  catch (e) { channel = null; }
+
+  function allRecords() {
+    var records = [];
+    try { records = slots.readPresence(localStorage); }
+    catch (e) { records = []; }
+    for (var i = 0; i < heard.length; i++) records.push(heard[i]);
+    records.push({ slot: slotN, tabId: tabId, at: claimedAt, seen: Date.now() });
+    return records;
+  }
+
+  function publish(seen) {
+    try {
+      localStorage.setItem(slots.openKey(slotN, tabId), JSON.stringify({ at: claimedAt, seen: seen }));
+    } catch (e) {}
+    if (!channel) return;
+    try { channel.postMessage({ type: 'claim', slot: slotN, tabId: tabId, at: claimedAt, seen: seen }); }
+    catch (e) {}
+  }
+
+  function clearPresence() {
+    try { localStorage.removeItem(slots.openKey(slotN, tabId)); }
+    catch (e) {}
+    if (!channel) return;
+    try { channel.postMessage({ type: 'bye', slot: slotN, tabId: tabId }); }
+    catch (e) {}
+  }
+
+  function nextFree() {
+    var stored = [];
+    var open = [];
+    try { stored = slots.storedSlots(Object.keys(localStorage)); }
+    catch (e) { stored = []; }
+    try { open = slots.openSlots(allRecords(), Date.now()); }
+    catch (e) { open = []; }
+    if (open.indexOf(slotN) === -1) open.push(slotN);
+    return slots.lowestFree(stored, open);
+  }
+
+  function showDuplicate() {
+    pairPanel.hidden = true;
+    waitPanel.hidden = true;
+    stage.hidden = true;
+    busyPanel.hidden = false;
+    var free = nextFree();
+    var button = document.getElementById('busy-next');
+    var none = document.getElementById('busy-none');
+    if (free === null) {
+      button.hidden = true;
+      none.hidden = false;
+    } else {
+      button.hidden = false;
+      none.hidden = true;
+      button.onclick = function () { location.assign(slots.href(free)); };
+    }
+    caption.textContent = browserName();
+  }
+
+  function yieldSlot() {
+    if (duplicate) return;
+    duplicate = true;
+    clearTimeout(settle);
+    clearInterval(heartbeatTimer);
+    clearInterval(pollTimer);
+    clearInterval(presenceTimer);
+    released = true;
+    clearPresence();
+    showDuplicate();
+  }
+
+  function onChannel(event) {
+    var msg = event.data || {};
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'changed') {
+      if (started && !duplicate && state.secret) beat();
+      return;
+    }
+    if (msg.slot !== slotN || !msg.tabId || msg.tabId === tabId) return;
+    heard.push({
+      slot: msg.slot,
+      tabId: msg.tabId,
+      at: typeof msg.at === 'number' ? msg.at : Date.now(),
+      seen: typeof msg.seen === 'number' ? msg.seen : Date.now()
+    });
+    if ((msg.type === 'hello' || msg.type === 'claim') && started && !duplicate && channel) {
+      try { channel.postMessage({ type: 'busy', slot: slotN, tabId: tabId, at: claimedAt, seen: Date.now() }); }
+      catch (e) {}
+    }
+    if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) yieldSlot();
+  }
+
+  if (channel) channel.onmessage = onChannel;
+
+  window.addEventListener('storage', function (event) {
+    if (!event.key) return;
+    if (event.key === slots.CHANGED_KEY) {
+      if (started && !duplicate && state.secret) beat();
+      return;
+    }
+    var parsed = slots.parseOpenKey(event.key);
+    if (!parsed || parsed.slot !== slotN) return;
+    if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) yieldSlot();
+  });
 
   function deviceHeaders() {
     return { Authorization: 'Device ' + state.deviceId + ' ' + state.secret, 'Content-Type': 'application/json' };
   }
 
   function captionText() {
-    var name = slot() === 0 ? 'Browser' : 'Browser ' + slot();
-    return name + ' · ' + t('dev_virtual');
+    return (state.name || browserName()) + ' · ' + t('dev_virtual');
   }
 
   function showPair(code) {
     pairPanel.hidden = false;
     waitPanel.hidden = true;
+    busyPanel.hidden = true;
     stage.hidden = true;
     document.getElementById('pair-code').textContent = code;
     drawQr(document.getElementById('pair-qr'), location.origin + '/devices#pair=' + code);
@@ -66,6 +176,7 @@
   function showWait(position) {
     pairPanel.hidden = true;
     waitPanel.hidden = false;
+    busyPanel.hidden = true;
     stage.hidden = true;
     var place = document.getElementById('wait-place');
     place.textContent = position ? t('board_place').replace('%1$d', position) : '';
@@ -75,6 +186,7 @@
   function showCard(body) {
     pairPanel.hidden = true;
     waitPanel.hidden = true;
+    busyPanel.hidden = true;
     stage.hidden = false;
     if (body.micro) card.payload = body.micro;
     pinned = !!body.pinned;
@@ -116,13 +228,15 @@
   }
 
   function startPair() {
+    if (duplicate || !started) return;
     clearInterval(pollTimer);
-    var name = slot() === 0 ? 'Browser' : 'Browser ' + slot();
+    var name = state.name || browserName();
     fetch('/api/devices/pair/start', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId: state.deviceId, model: 'virtual', firmware: 'web', name: name })
     }).then(function (response) { return response.json().then(function (body) {
+      if (duplicate) return;
       if (response.status === 409 && body.error === 'already_paired') {
         fail(t('board_revoked'));
         return;
@@ -130,6 +244,7 @@
       if (!response.ok) { fail(response.status === 429 ? t('dev_pair_rate') : t('board_offline')); return; }
       state.pollToken = body.pollToken;
       state.code = body.code;
+      state.name = name;
       delete state.secret;
       saveState(state);
       showPair(body.code);
@@ -139,9 +254,10 @@
   }
 
   function poll() {
-    if (!state.pollToken) return;
+    if (duplicate || !state.pollToken) return;
     fetch('/api/devices/pair/status', { headers: { Authorization: 'Pair ' + state.pollToken }, cache: 'no-store' })
       .then(function (response) { return response.json().then(function (body) {
+        if (duplicate) return;
         if (response.status === 410 || response.status === 404) {
           clearInterval(pollTimer);
           delete state.pollToken;
@@ -161,24 +277,26 @@
   }
 
   function openSession() {
-    post('/api/devices/session').then(function (body) {
-      apply(body);
-      schedule(body.heartbeatSeconds || 30);
-    });
+    if (duplicate || !started) return;
+    post('/api/devices/session').then(apply);
   }
 
   function beat() {
-    if (!state.secret || released) return;
+    if (duplicate || !started || !state.secret || released) return;
     post('/api/devices/session/heartbeat').then(apply);
   }
 
+  var requestGen = 0;
+
   function post(url, extra) {
+    var gen = ++requestGen;
     return fetch(url, {
       method: 'POST',
       headers: deviceHeaders(),
       body: JSON.stringify(extra || {}),
       cache: 'no-store'
     }).then(function (response) {
+      if (duplicate || gen !== requestGen) return null;
       if (response.status === 401) {
         clearInterval(heartbeatTimer);
         delete state.secret;
@@ -187,32 +305,66 @@
         return null;
       }
       if (!response.ok) { fail(t('board_offline')); return null; }
-      return response.json();
-    }).catch(function () { fail(t('board_offline')); return null; });
+      return response.json().then(function (body) {
+        return gen === requestGen ? body : null;
+      });
+    }).catch(function () { if (gen === requestGen) fail(t('board_offline')); return null; });
   }
 
   function apply(body) {
-    if (!body) return;
+    if (!body || duplicate) return;
     if (body.state === 'waiting') showWait(body.queuePosition);
     else showCard(body);
+    if (!heartbeatTimer && state.secret) schedule(body.heartbeatSeconds || 30);
   }
 
   function schedule(seconds) {
     clearInterval(heartbeatTimer);
+    if (duplicate) return;
     heartbeatTimer = setInterval(beat, Math.max(5, seconds) * 1000);
   }
 
   function act(action) {
-    if (!state.secret) return;
+    if (duplicate || !started || !state.secret) return;
     post('/api/devices/session/card', { action: action }).then(apply);
   }
 
   function release() {
-    if (!state.secret || released) return;
+    if (!started || duplicate || !state.secret || released) return;
     released = true;
     var payload = JSON.stringify({ deviceId: state.deviceId, secret: state.secret });
     var blob = new Blob([payload], { type: 'application/json' });
     if (navigator.sendBeacon) navigator.sendBeacon('/api/devices/session/release', blob);
+  }
+
+  function recheck() {
+    if (duplicate || !started) return;
+    publish(Date.now());
+    if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) yieldSlot();
+  }
+
+  function begin() {
+    if (duplicate) return;
+    if (started) return;
+    if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) {
+      yieldSlot();
+      return;
+    }
+    started = true;
+    state = loadState();
+    if (!state.deviceId) {
+      state.deviceId = crypto.randomUUID();
+      state.name = browserName();
+      saveState(state);
+    } else if (!state.name) {
+      state.name = browserName();
+      saveState(state);
+    }
+    caption.textContent = captionText();
+    if (state.secret) openSession();
+    else if (state.pollToken) { showPair(state.code || ''); pollTimer = setInterval(poll, 2000); poll(); }
+    else startPair();
+    presenceTimer = setInterval(recheck, 2000);
   }
 
   var hold = 0;
@@ -246,15 +398,23 @@
   stage.addEventListener('pointercancel', function () { touch = null; });
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
+    if (document.hidden || duplicate) return;
+    recheck();
+    if (!started) return;
     if (state.secret) beat();
     else if (state.pollToken) poll();
   });
 
-  window.addEventListener('pagehide', release);
+  window.addEventListener('pagehide', function () {
+    clearPresence();
+    if (started && !duplicate) release();
+  });
 
-  caption.textContent = captionText();
-  if (state.secret) openSession();
-  else if (state.pollToken) { showPair(state.code || ''); pollTimer = setInterval(poll, 2000); poll(); }
-  else startPair();
+  publish(claimedAt);
+  if (channel) {
+    try { channel.postMessage({ type: 'hello', slot: slotN, tabId: tabId, at: claimedAt, seen: claimedAt }); }
+    catch (e) {}
+  }
+  if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) yieldSlot();
+  else settle = setTimeout(begin, 250);
 })();

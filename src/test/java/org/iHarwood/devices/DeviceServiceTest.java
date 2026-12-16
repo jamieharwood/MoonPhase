@@ -2,6 +2,8 @@ package org.iHarwood.devices;
 
 import org.iHarwood.config.AppProperties;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -95,6 +97,32 @@ class DeviceServiceTest {
         pair(fixture, "device-new02", OWNER, "10.3.0.2");
         assertEquals(null, fixture.store.device("device-old01").secretHash());
         assertEquals(1, ((java.util.List<?>) fixture.service.list(OWNER).get("devices")).size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void unpinOnTheDevicesPageThenNextLeavesTheMoonCard() throws Exception {
+        Fixture fixture = fixture();
+        String secret = pair(fixture, "device-pin01", OWNER, "10.5.0.1");
+        fixture.service.openSession("device-pin01", secret);
+        fixture.service.pin(OWNER, "device-pin01", "moon");
+        Map<String, Object> held = fixture.service.actForOwner(OWNER, "device-pin01", "next");
+        assertEquals("moon", held.get("card"));
+        assertEquals("pinned", held.get("note"));
+
+        var controller = new DeviceController(fixture.service, JsonMapper.shared());
+        var request = new MockHttpServletRequest("PATCH", "/api/devices/device-pin01");
+        request.addHeader("Authorization", "Bearer " + OWNER);
+        Map<String, Object> body = JsonMapper.shared().readValue("{\"pinnedCard\":null}", Map.class);
+        assertTrue(body.containsKey("pinnedCard"));
+        assertEquals(null, body.get("pinnedCard"));
+        Map<String, Object> unpinned = controller.patch("device-pin01", body, request).getBody();
+        assertEquals(null, unpinned.get("pinnedCard"));
+
+        Map<String, Object> moved = fixture.service.actForOwner(OWNER, "device-pin01", "next");
+        assertEquals("tides", moved.get("card"));
+        assertEquals(Boolean.FALSE, moved.get("pinned"));
+        assertEquals(null, moved.get("note"));
     }
 
     @Test

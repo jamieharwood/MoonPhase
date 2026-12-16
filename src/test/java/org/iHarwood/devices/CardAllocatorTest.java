@@ -212,6 +212,26 @@ class CardAllocatorTest {
     }
 
     @Test
+    void unpinThenNextMovesOffAPinnedMoonCard() {
+        Harness harness = harness(CardAllocator.POOL);
+        harness.owner("a");
+        harness.device("desk", "a");
+        assertEquals("moon", harness.allocator.open("desk").card());
+        harness.allocator.act("desk", "pin");
+        Assignment held = harness.allocator.act("desk", "next");
+        assertEquals("moon", held.card());
+        assertEquals(CardAllocator.NOTE_PINNED, held.note());
+        assertTrue(held.pinned());
+
+        Assignment cleared = harness.allocator.act("desk", "unpin");
+        assertEquals(false, cleared.pinned());
+        Assignment moved = harness.allocator.act("desk", "next");
+        assertEquals("tides", moved.card());
+        assertEquals(false, moved.pinned());
+        assertNull(moved.note());
+    }
+
+    @Test
     void nextMovesToAFreeCardAndReleasesTheOldOne() {
         Harness harness = harness(List.of("moon", "tides", "tonight"));
         harness.owner("a");

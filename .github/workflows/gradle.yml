@@ -81,6 +81,9 @@ jobs:
     - name: Service worker precache
       run: node --test src/test/js/service-worker.test.mjs
 
+    - name: Virtual display slots
+      run: node --test src/test/js/device-slots.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 

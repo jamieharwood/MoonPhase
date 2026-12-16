@@ -21,7 +21,7 @@
     })();
   </script>
   <link rel="stylesheet" href="style.css?v=27">
-  <link rel="stylesheet" href="devices.css?v=1">
+  <link rel="stylesheet" href="devices.css?v=2">
 </head>
 <body>
   <header>
@@ -65,21 +65,23 @@
       </form>
       <p class="status" id="pair-status" role="status"></p>
       <div class="slot-row">
-        <a href="/device" data-i18n="dev_virtual_link">Open a virtual display</a>
-        <a href="/device?slot=2" data-i18n="dev_virtual_2">Second display</a>
-        <a href="/device?slot=3" data-i18n="dev_virtual_3">Third display</a>
+        <button type="button" id="virtual-add" data-i18n="dev_virtual_add">Add a virtual display</button>
       </div>
+      <h3 class="virtual-heading" id="virtual-heading" data-i18n="dev_virtual_slots" hidden>Virtual displays on this browser</h3>
+      <ul class="virtual-list" id="virtual-list" hidden></ul>
+      <p class="status" id="virtual-status" role="status"></p>
     </section>
 
     <div class="device-list" id="device-list"></div>
-    <p class="devices-lead" id="device-empty" hidden data-i18n="dev_empty">No displays yet. Open a virtual display, or pair a board, and claim its code.</p>
+    <p class="devices-lead" id="device-empty" hidden data-i18n="dev_empty">No displays yet. Add a virtual display, or pair a board, and claim its code.</p>
   </main>
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
   <script src="vendor/qrcode.js?v=1"></script>
-  <script src="i18n.js?v=31"></script>
+  <script src="i18n.js?v=32"></script>
   <script src="owner.js?v=1"></script>
+  <script src="device-slots.js?v=1"></script>
   <script src="micro-card.js?v=1"></script>
-  <script src="devices.js?v=1"></script>
+  <script src="devices.js?v=2"></script>
 </body>
 </html>
