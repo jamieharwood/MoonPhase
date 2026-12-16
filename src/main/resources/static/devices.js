@@ -2,12 +2,23 @@
 (function () {
   'use strict';
 
-  var t = function (key) { return window.I18n ? I18n.t(key) : key; };
+  var t = function (key) {
+    if (!window.I18n) return key;
+    return I18n.t.apply(I18n, arguments);
+  };
   if (window.I18n) I18n.apply(document);
 
   var shown = false;
   var keyStatus = document.getElementById('key-status');
   var pairStatus = document.getElementById('pair-status');
+  var virtualStatus = document.getElementById('virtual-status');
+  var lastDevices = [];
+  var chain = Promise.resolve();
+
+  function enqueue(task) {
+    chain = chain.then(task, task);
+    return chain;
+  }
 
   function key() { return OrbitlyOwner.ensure(); }
 
@@ -89,16 +100,91 @@
   }
 
   function load() {
-    fetch('/api/devices', { headers: headers(), cache: 'no-store' })
+    return fetch('/api/devices', { headers: headers(), cache: 'no-store' })
       .then(function (response) {
         return response.json().then(function (body) {
           if (!response.ok) throw body;
+          lastDevices = body.devices || [];
           render(body);
         });
       })
       .catch(function (body) {
         if (body && body.error) pairStatus.textContent = explain(body);
       });
+  }
+
+  function renderVirtual(devices) {
+    if (!window.OrbitlyDeviceSlots) return;
+    var names = {};
+    (devices || []).forEach(function (device) {
+      if (device && device.id) names[device.id] = device.name || '';
+    });
+    var list = document.getElementById('virtual-list');
+    var heading = document.getElementById('virtual-heading');
+    var entries = [];
+    try {
+      entries = OrbitlyDeviceSlots.entries(Object.keys(localStorage), function (key) {
+        return JSON.parse(localStorage.getItem(key) || '{}');
+      }, names);
+    } catch (e) { entries = []; }
+    var empty = entries.length === 0;
+    list.hidden = empty;
+    heading.hidden = empty;
+    list.textContent = '';
+    entries.forEach(function (entry) {
+      var item = document.createElement('li');
+      var slotLabel = document.createElement('span');
+      slotLabel.className = 'virtual-slot';
+      slotLabel.textContent = t('dev_virtual_slot', entry.slot);
+      var name = document.createElement('span');
+      name.className = 'virtual-name';
+      name.textContent = entry.name;
+      var link = document.createElement('a');
+      link.href = entry.href;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = t('dev_virtual_open');
+      item.appendChild(slotLabel);
+      item.appendChild(name);
+      item.appendChild(link);
+      list.appendChild(item);
+    });
+  }
+
+  function openVirtual() {
+    var stored = [];
+    var open = [];
+    try { stored = OrbitlyDeviceSlots.storedSlots(Object.keys(localStorage)); }
+    catch (e) { stored = []; }
+    try { open = OrbitlyDeviceSlots.openSlots(OrbitlyDeviceSlots.readPresence(localStorage), Date.now()); }
+    catch (e) { open = []; }
+    var slot = OrbitlyDeviceSlots.lowestFree(stored, open);
+    if (slot === null) {
+      virtualStatus.textContent = t('dev_virtual_full');
+      return;
+    }
+    virtualStatus.textContent = '';
+    var opened = window.open(OrbitlyDeviceSlots.href(slot), '_blank');
+    if (opened) opened.opener = null;
+    else location.assign(OrbitlyDeviceSlots.href(slot));
+  }
+
+  function tellDisplays() {
+    try { localStorage.setItem(OrbitlyDeviceSlots.CHANGED_KEY, String(Date.now())); }
+    catch (e) {}
+    try {
+      var channel = new BroadcastChannel(OrbitlyDeviceSlots.CHANNEL);
+      channel.postMessage({ type: 'changed' });
+      channel.close();
+    } catch (e) {}
+  }
+
+  function cardNote(body) {
+    if (body && body.note === 'none_free') pairStatus.textContent = t('dev_none_free');
+    else if (body && body.note === 'pinned') pairStatus.textContent = t('dev_pinned');
+    else if (pairStatus.textContent === t('dev_pinned') || pairStatus.textContent === t('dev_none_free')) {
+      pairStatus.textContent = '';
+    }
   }
 
   function render(body) {
@@ -174,6 +260,7 @@
       var id = child.id.replace(/^device-/, '');
       if (!seen[id]) child.remove();
     });
+    renderVirtual(devices);
   }
 
   function button(parent, label, onClick) {
@@ -192,19 +279,31 @@
   }
 
   function pin(id, card) {
-    fetch('/api/devices/' + encodeURIComponent(id), {
-      method: 'PATCH', headers: headers(), body: JSON.stringify({ pinnedCard: card })
-    }).then(load);
+    enqueue(function () {
+      return fetch('/api/devices/' + encodeURIComponent(id), {
+        method: 'PATCH', headers: headers(), body: JSON.stringify({ pinnedCard: card })
+      }).then(function (response) {
+        return response.json().catch(function () { return {}; }).then(function (body) {
+          if (!response.ok && body && body.error) pairStatus.textContent = explain(body);
+          tellDisplays();
+          return load();
+        });
+      }).catch(function () { return load(); });
+    });
   }
 
   function act(id, action) {
-    fetch('/api/devices/' + encodeURIComponent(id) + '/card', {
-      method: 'POST', headers: headers(), body: JSON.stringify({ action: action })
-    }).then(function (response) { return response.json().then(function (body) {
-      if (body && body.note === 'none_free') pairStatus.textContent = t('dev_none_free');
-      else if (body && body.note === 'pinned') pairStatus.textContent = t('dev_pinned');
-      load();
-    }); });
+    enqueue(function () {
+      return fetch('/api/devices/' + encodeURIComponent(id) + '/card', {
+        method: 'POST', headers: headers(), body: JSON.stringify({ action: action })
+      }).then(function (response) {
+        return response.json().then(function (body) {
+          cardNote(body);
+          tellDisplays();
+          return load();
+        });
+      }).catch(function () { return load(); });
+    });
   }
 
   function remove(id) {
@@ -251,9 +350,15 @@
     event.preventDefault();
     claim(document.getElementById('pair-code').value.trim());
   });
+  document.getElementById('virtual-add').addEventListener('click', openVirtual);
+  window.addEventListener('storage', function (event) {
+    if (!event.key || event.key.indexOf('orbitly-device-') !== 0) return;
+    renderVirtual(lastDevices);
+  });
 
   paintKey();
   importHash();
+  renderVirtual([]);
   load();
   setInterval(load, 5000);
 })();
