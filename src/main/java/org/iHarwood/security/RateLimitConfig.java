@@ -26,8 +26,9 @@ public class RateLimitConfig {
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         registration.setEnabled(properties.isEnabled());
         if (properties.isEnabled()) {
-            logger.info("Rate limit: /api {} req/{}s, /mcp {} req/{}s per client",
+            logger.info("Rate limit: /api {} req/{}s, /api/devices {} req/{}s, /mcp {} req/{}s per client",
                     properties.getApi().getCapacity(), properties.getApi().getWindowSeconds(),
+                    properties.getDevices().getCapacity(), properties.getDevices().getWindowSeconds(),
                     properties.getMcp().getCapacity(), properties.getMcp().getWindowSeconds());
         } else {
             logger.warn("Request rate limiting is disabled (APP_RATE_LIMIT_ENABLED=false)");

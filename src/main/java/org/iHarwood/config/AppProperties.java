@@ -3,6 +3,7 @@ package org.iHarwood.config;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -36,6 +37,9 @@ public class AppProperties {
     /** NOAA space-weather feeds. Independent of {@link History}. */
     private final Feeds feeds = new Feeds();
 
+    /** Anonymous display pairing. Persisted in MongoDB when history is enabled. */
+    private final Devices devices = new Devices();
+
     public String getCron() {
         return cron;
     }
@@ -66,6 +70,10 @@ public class AppProperties {
 
     public Feeds getFeeds() {
         return feeds;
+    }
+
+    public Devices getDevices() {
+        return devices;
     }
 
     public static class History {
@@ -361,6 +369,63 @@ public class AppProperties {
             public void setMaxMag(double maxMag) {
                 this.maxMag = maxMag;
             }
+        }
+    }
+
+    /**
+     * Caps for anonymous displays. Virtual displays count towards both caps.
+     * Bound from {@code app.devices.*} ({@code APP_DEVICES_*}).
+     */
+    public static class Devices {
+        @Min(1)
+        private int maxPerOwner = 20;
+        @Min(1)
+        private int maxVirtualPerOwner = 8;
+        @Min(1)
+        private int virtualIdleDays = 30;
+        @Min(1)
+        private int pairStartsPerIp = 8;
+        @Min(1)
+        private int claimAttempts = 20;
+
+        public int getMaxPerOwner() {
+            return maxPerOwner;
+        }
+
+        public void setMaxPerOwner(int maxPerOwner) {
+            this.maxPerOwner = maxPerOwner;
+        }
+
+        public int getMaxVirtualPerOwner() {
+            return maxVirtualPerOwner;
+        }
+
+        public void setMaxVirtualPerOwner(int maxVirtualPerOwner) {
+            this.maxVirtualPerOwner = maxVirtualPerOwner;
+        }
+
+        public int getVirtualIdleDays() {
+            return virtualIdleDays;
+        }
+
+        public void setVirtualIdleDays(int virtualIdleDays) {
+            this.virtualIdleDays = virtualIdleDays;
+        }
+
+        public int getPairStartsPerIp() {
+            return pairStartsPerIp;
+        }
+
+        public void setPairStartsPerIp(int pairStartsPerIp) {
+            this.pairStartsPerIp = pairStartsPerIp;
+        }
+
+        public int getClaimAttempts() {
+            return claimAttempts;
+        }
+
+        public void setClaimAttempts(int claimAttempts) {
+            this.claimAttempts = claimAttempts;
         }
     }
 }
