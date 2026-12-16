@@ -54,8 +54,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String path = path(request);
-        RateLimitProperties.Window rule = path.startsWith("/mcp") ? properties.getMcp() : properties.getApi();
-        String key = (path.startsWith("/mcp") ? "mcp\n" : "api\n") + clientKey(request);
+        boolean devices = path.startsWith("/api/devices");
+        RateLimitProperties.Window rule = path.startsWith("/mcp") ? properties.getMcp()
+                : devices ? properties.getDevices() : properties.getApi();
+        String key = (path.startsWith("/mcp") ? "mcp\n" : devices ? "devices\n" : "api\n")
+                + (devices ? deviceOrClient(request) : clientKey(request));
         long retryAfterSeconds = tryAcquire(key, rule.getCapacity(), rule.getWindowSeconds() * 1000L);
         if (retryAfterSeconds >= 0) {
             response.setStatus(429);
@@ -104,6 +107,23 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 return window.startMillis != 0 && now - window.startMillis >= ttl * 2;
             }
         });
+    }
+
+    /**
+     * Device calls are limited on their own budget. A {@code Device} authorization is keyed by
+     * the device id, not the secret and not the home IP, so several displays behind one address
+     * do not share the dashboard's allowance. Pairing, which has no device secret yet, stays on
+     * the address.
+     */
+    static String deviceOrClient(HttpServletRequest request) {
+        String authorization = request.getHeader("Authorization");
+        if (authorization != null && authorization.regionMatches(true, 0, "Device ", 0, 7)) {
+            String rest = authorization.substring(7).trim();
+            int space = rest.indexOf(' ');
+            String id = space < 0 ? rest : rest.substring(0, space);
+            if (!id.isEmpty()) return "device:" + id;
+        }
+        return clientKey(request);
     }
 
     /**

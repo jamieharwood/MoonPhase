@@ -2151,4 +2151,37 @@
     } catch (e) { /* analytics must never break the page */ }
   })();
 
+  // Compact view: the same micro-cards a display shows, remembered only in this browser.
+  (function compactView() {
+    var KEY = 'orbitly-compact';
+    var button = document.getElementById('compact-btn');
+    var grid = document.getElementById('compact-grid');
+    if (!button || !grid) return;
+    function apply(on) {
+      if (on) {
+        document.documentElement.setAttribute('data-compact', 'on');
+        grid.hidden = false;
+        button.setAttribute('aria-pressed', 'true');
+        button.textContent = t('dev_compact_on');
+        grid.querySelectorAll('orbitly-micro-card').forEach(function (el) { if (el.refresh) el.refresh(); });
+      } else {
+        document.documentElement.removeAttribute('data-compact');
+        grid.hidden = true;
+        button.setAttribute('aria-pressed', 'false');
+        button.textContent = t('dev_compact');
+      }
+    }
+    var on = false;
+    try { on = localStorage.getItem(KEY) === 'on'; } catch (e) {}
+    apply(on);
+    button.addEventListener('click', function () {
+      on = !on;
+      try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch (e) {}
+      apply(on);
+    });
+    var tour = document.getElementById('tour-btn');
+    if (tour) tour.addEventListener('click', function () { if (on) { on = false; try { localStorage.setItem(KEY, 'off'); } catch (e) {} apply(false); } });
+    document.addEventListener('orbitly:translated', function () { apply(on); });
+  })();
+
 })();

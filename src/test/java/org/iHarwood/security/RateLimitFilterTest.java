@@ -49,6 +49,20 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void deviceTrafficHasItsOwnBudgetKeyedByDeviceId() throws Exception {
+        RateLimitProperties properties = properties(1, 60, 1, 60, true);
+        properties.getDevices().setCapacity(1);
+        properties.getDevices().setWindowSeconds(60);
+        RateLimitFilter filter = new RateLimitFilter(properties);
+        assertEquals(0, status(filter, "POST", "/api/devices/pair/start", null, "8.8.8.8"));
+        assertEquals(429, status(filter, "POST", "/api/devices/pair/start", null, "8.8.8.8"));
+        assertEquals(0, status(filter, "GET", "/api/data", null, "8.8.8.8"));
+        assertEquals(0, status(filter, "POST", "/api/devices/session/heartbeat", "Device desk-a secret-a", "8.8.8.8"));
+        assertEquals(0, status(filter, "POST", "/api/devices/session/heartbeat", "Device desk-b secret-b", "8.8.8.8"));
+        assertEquals(429, status(filter, "POST", "/api/devices/session/heartbeat", "Device desk-a secret-a", "9.9.9.9"));
+    }
+
+    @Test
     void staticFilesAndActuatorAreNotCounted() throws Exception {
         RateLimitFilter filter = filter(1, 60, 1, 60, true);
         assertEquals(0, status(filter, "GET", "/index.html", null, null));

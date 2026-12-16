@@ -2,7 +2,7 @@
 // Satisfies Chrome's PWA installability requirement.
 // Uses a network-first strategy so the live SSE data is never stale.
 
-var CACHE = 'orbitly-v60';
+var CACHE = 'orbitly-v61';
 var PRECACHE = [
   '/',
   '/index.html',
@@ -44,6 +44,14 @@ var PRECACHE = [
   '/layout.js',
   '/tour.js',
   '/tour.css',
+  '/micro-card.js',
+  '/devices.css',
+  '/devices.html',
+  '/devices.js',
+  '/device.html',
+  '/device.js',
+  '/owner.js',
+  '/vendor/qrcode.js',
   '/manifest.json',
   '/robots.txt',
   '/sitemap.xml',

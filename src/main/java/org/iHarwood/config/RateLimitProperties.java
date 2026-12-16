@@ -22,6 +22,10 @@ public class RateLimitProperties {
     @Valid
     private final Window mcp = new Window(60, 60);
 
+    /** Display pairing and heartbeats. Separate from {@link #api} so a home full of devices is not the dashboard's budget. */
+    @Valid
+    private final Window devices = new Window(60, 60);
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -36,6 +40,10 @@ public class RateLimitProperties {
 
     public Window getMcp() {
         return mcp;
+    }
+
+    public Window getDevices() {
+        return devices;
     }
 
     /**
