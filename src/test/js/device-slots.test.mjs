@@ -93,6 +93,71 @@ test('a tab that has not claimed yet is a duplicate when another tab holds the s
   assert.equal(slots.role(2, 'tab-b', [], 20, 1000).duplicate, false);
 });
 
+test('a saved slot the current owner does not list is not paired, and only a listed slot is revoked', () => {
+  const keys = ['orbitly-device-0', 'orbitly-device-1', 'orbitly-device-2'];
+  const saved = {
+    'orbitly-device-0': { deviceId: 'desk', secret: 's', name: 'Browser' },
+    'orbitly-device-1': { deviceId: 'old', secret: 'gone', name: 'Browser 1' },
+    'orbitly-device-2': { deviceId: 'hall', name: 'Browser 2' }
+  };
+  const entries = slots.entries(keys, (key) => saved[key], { desk: 'Kitchen' });
+  assert.equal(entries[0].onOwner, true);
+  assert.equal(entries[0].name, 'Kitchen');
+  assert.equal(slots.shouldRevoke(entries[0]), true);
+  assert.equal(entries[1].onOwner, false);
+  assert.equal(entries[1].paired, true);
+  assert.equal(entries[1].name, 'Browser 1');
+  assert.equal(slots.shouldRevoke(entries[1]), false);
+  assert.equal(entries[2].onOwner, false);
+  assert.equal(slots.shouldRevoke(entries[2]), false);
+  const unknown = slots.entries(keys, (key) => saved[key], null);
+  assert.equal(unknown[0].onOwner, null);
+  assert.equal(unknown[1].onOwner, null);
+  assert.equal(slots.shouldRevoke(unknown[1]), false);
+});
+
+test('removing a slot clears its saved device and its open-tab claims, and no other slot', () => {
+  const keys = [
+    'orbitly-device-0',
+    'orbitly-device-1',
+    'orbitly-device-2',
+    'orbitly-device-open-1-tab',
+    'orbitly-device-open-2-tab-a',
+    'orbitly-device-open-2-tab-b',
+    'orbitly-device-open-10-tab',
+    'orbitly-device-changed',
+    'orbitly-owner'
+  ];
+  assert.deepEqual(slots.keysForSlot(2, keys), [
+    'orbitly-device-2',
+    'orbitly-device-open-2-tab-a',
+    'orbitly-device-open-2-tab-b'
+  ]);
+  assert.deepEqual(slots.keysForSlot(1, keys), [
+    'orbitly-device-1',
+    'orbitly-device-open-1-tab'
+  ]);
+  assert.deepEqual(slots.keysForSlot(0, keys), ['orbitly-device-0']);
+  assert.deepEqual(slots.keysForSlot(4, ['orbitly-device-open-4-tab-c']), [
+    'orbitly-device-4',
+    'orbitly-device-open-4-tab-c'
+  ]);
+  assert.deepEqual(slots.keysForSlot(21, keys), []);
+  assert.deepEqual(slots.keysForSlot(-1, keys), []);
+});
+
+test('revoke finds the local slot that saved that device id', () => {
+  const keys = ['orbitly-device-0', 'orbitly-device-3'];
+  const saved = {
+    'orbitly-device-0': { deviceId: 'desk', secret: 's' },
+    'orbitly-device-3': { deviceId: 'hall', secret: 's' }
+  };
+  assert.equal(slots.slotForDevice(keys, (key) => saved[key], 'hall'), 3);
+  assert.equal(slots.slotForDevice(keys, (key) => saved[key], 'desk'), 0);
+  assert.equal(slots.slotForDevice(keys, (key) => saved[key], 'missing'), null);
+  assert.equal(slots.slotForDevice(keys, (key) => saved[key], ''), null);
+});
+
 test('reopening a saved slot keeps its address and prefers the name from the server', () => {
   const keys = ['orbitly-device-0', 'orbitly-device-4'];
   const saved = {
@@ -148,9 +213,38 @@ test('a display that loses the slot does not open a second session', () => {
   assert.match(worker, /\/device-slots\.js/);
 });
 
+test('each virtual slot can be removed, and an open tab is told to stop', () => {
+  const page = read('devices.js');
+  const html = read('devices.html');
+  const css = read('devices.css');
+  const display = read('device.js');
+  const board = read('device.html');
+  assert.match(page, /dev_virtual_remove/);
+  assert.match(page, /window\.confirm\(t\('dev_virtual_remove_confirm'\)\)/);
+  assert.match(page, /shouldRevoke\(fresh\)/);
+  assert.match(page, /keysForSlot\(/);
+  assert.match(page, /type: 'removed'/);
+  assert.match(page, /dev_virtual_unpaired/);
+  assert.match(page, /slotForDevice\(/);
+  assert.match(page, /method: 'DELETE'/);
+  assert.match(html, /device-slots\.js\?v=/);
+  assert.match(html, /devices\.js\?v=/);
+  assert.match(css, /\.virtual-list button\.danger/);
+  assert.match(css, /\.virtual-badge/);
+  assert.match(board, /id="removed-panel"/);
+  assert.match(board, /data-i18n="board_removed"/);
+  assert.match(board, /This display was removed/);
+  assert.match(display, /msg\.type === 'removed'/);
+  assert.match(display, /function showRemoved\(\)/);
+  assert.match(display, /clearInterval\(heartbeatTimer\)/);
+  assert.match(display, /localStorage\.removeItem\(storageKey\)/);
+  assert.equal((page.match(/method: 'DELETE'/g) || []).length >= 2, true);
+});
+
 test('the new phrases exist in every language and do not say real-time', () => {
-  const keys = ['dev_virtual_add', 'dev_virtual_full', 'dev_virtual_open', 'dev_virtual_slot',
-    'dev_virtual_slots', 'board_already_open', 'board_open_next', 'board_no_slot'];
+  const keys = ['dev_virtual_add', 'dev_virtual_full', 'dev_virtual_open', 'dev_virtual_remove',
+    'dev_virtual_remove_confirm', 'dev_virtual_unpaired', 'dev_virtual_slot',
+    'dev_virtual_slots', 'board_already_open', 'board_open_next', 'board_no_slot', 'board_removed'];
   const context = {
     console,
     navigator: { language: 'en', languages: ['en'] },
@@ -169,7 +263,10 @@ test('the new phrases exist in every language and do not say real-time', () => {
     bundles[lang] = context.I18n;
   }
   assert.equal(bundles.en.t('board_already_open'), 'This display is already open in another tab');
+  assert.equal(bundles.en.t('board_removed'), 'This display was removed');
   assert.equal(bundles.en.t('dev_virtual_add'), 'Add a virtual display');
+  assert.equal(bundles.en.t('dev_virtual_remove'), 'Remove');
+  assert.equal(bundles.en.t('dev_virtual_unpaired'), 'Not paired');
   for (const key of keys) {
     for (const lang of ['en', 'de', 'es', 'fr', 'pt']) {
       const value = bundles[lang].t(key, 4);

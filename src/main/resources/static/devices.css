@@ -58,7 +58,7 @@ a.tour-btn { text-decoration: none; }
   align-items: center;
 }
 
-.key-actions button, .device-actions button, .pair-row button, .slot-row a, .slot-row button, .virtual-list a, .text-btn {
+.key-actions button, .device-actions button, .pair-row button, .slot-row a, .slot-row button, .virtual-list a, .virtual-list button, .text-btn {
   font: inherit;
   font-size: 0.8rem;
   color: var(--text-primary);
@@ -70,7 +70,7 @@ a.tour-btn { text-decoration: none; }
   text-decoration: none;
 }
 
-.key-actions button.danger, .device-actions button.danger {
+.key-actions button.danger, .device-actions button.danger, .virtual-list button.danger {
   border-color: var(--accent-red);
   color: var(--accent-red);
 }
@@ -144,7 +144,21 @@ a.tour-btn { text-decoration: none; }
 }
 
 .virtual-name { font-weight: 600; }
-.virtual-list a { margin-left: auto; }
+.virtual-badge {
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.4rem;
+}
+.virtual-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+}
 
 .qr-wrap { margin-top: 0.6rem; }
 .qr-wrap canvas { background: #fff; border-radius: 8px; }

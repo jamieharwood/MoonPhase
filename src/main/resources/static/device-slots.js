@@ -117,20 +117,56 @@
   }
 
   function entries(keys, read, namesById) {
+    var known = !!namesById && typeof namesById === 'object';
     return storedSlots(keys).map(function (slot) {
       var state = {};
       try { state = (read && read(stateKey(slot))) || {}; }
       catch (e) { state = {}; }
       if (!state || typeof state !== 'object') state = {};
-      var server = state.deviceId && namesById ? namesById[state.deviceId] : '';
+      var deviceId = state.deviceId || '';
+      var listed = known && !!deviceId && Object.prototype.hasOwnProperty.call(namesById, deviceId);
+      var server = listed ? namesById[deviceId] : '';
       return {
         slot: slot,
-        deviceId: state.deviceId || '',
+        deviceId: deviceId,
         name: displayName(slot, state, server),
         href: href(slot),
-        paired: !!state.secret
+        paired: !!state.secret,
+        /* null until the owner device list is known; false means this browser's slot is not on that list. */
+        onOwner: known ? listed : null
       };
     });
+  }
+
+  /** State key plus any open-tab claims for this slot. Other slots are left alone. */
+  function keysForSlot(slot, keys) {
+    if (typeof slot !== 'number' || !isFinite(slot) || slot < 0 || slot > MAX_SLOT) return [];
+    var wanted = {};
+    wanted[stateKey(slot)] = true;
+    var prefix = OPEN_PREFIX + slot + '-';
+    (keys || []).forEach(function (key) {
+      if (typeof key !== 'string') return;
+      if (key === stateKey(slot) || (key.indexOf(prefix) === 0 && parseOpenKey(key))) wanted[key] = true;
+    });
+    return Object.keys(wanted).sort();
+  }
+
+  /** The local slot whose saved device id matches, or null when this browser has none. */
+  function slotForDevice(keys, read, deviceId) {
+    if (!deviceId) return null;
+    var found = storedSlots(keys);
+    for (var i = 0; i < found.length; i++) {
+      var state = {};
+      try { state = (read && read(stateKey(found[i]))) || {}; }
+      catch (e) { state = {}; }
+      if (state && state.deviceId === deviceId) return found[i];
+    }
+    return null;
+  }
+
+  /** Revoke on the server only when this slot is still paired to the current owner. */
+  function shouldRevoke(entry) {
+    return !!(entry && entry.onOwner && entry.deviceId);
   }
 
   /** The earliest fresh claim owns the slot. A later tab must not start a session. */
@@ -172,6 +208,9 @@
     href: href,
     displayName: displayName,
     entries: entries,
+    keysForSlot: keysForSlot,
+    slotForDevice: slotForDevice,
+    shouldRevoke: shouldRevoke,
     role: role
   };
 
