@@ -112,6 +112,19 @@ test('reopening a saved slot keeps its address and prefers the name from the ser
   assert.equal(slots.href(7), '/device?slot=7');
 });
 
+test('the devices header uses the same pill as the dashboard, and a display page only if it has that control', () => {
+  const devices = read('devices.html');
+  const dashboard = read('index.html');
+  assert.match(devices, /href="style\.css\?v=/);
+  assert.match(devices, /href="tour\.css\?v=/);
+  assert.match(devices, /<a class="tour-btn" href="\/" data-i18n="dev_home">Dashboard<\/a>/);
+  assert.match(dashboard, /<a class="tour-btn" id="devices-link"/);
+  for (const name of ['devices.html', 'device.html', 'index.html']) {
+    const html = read(name);
+    if (html.includes('tour-btn')) assert.match(html, /href="tour\.css\?v=/, name + ' loads the pill style');
+  }
+});
+
 test('the devices page adds a slot instead of linking three fixed ones', () => {
   const html = read('devices.html');
   assert.match(html, /id="virtual-add"/);
