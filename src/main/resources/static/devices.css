@@ -218,6 +218,8 @@ html[data-night="on"] body.board button { color: #d0d0d0; border-color: #3c3c3c;
   justify-content: center;
   padding: 1.25rem 1rem 3rem;
 }
+/* display:grid above overrides the hidden attribute. */
+.compact-grid[hidden] { display: none; }
 .compact-grid orbitly-micro-card { width: 100%; height: auto; aspect-ratio: 172 / 320; }
 html[data-compact="on"] main.card-grid { display: none; }
 

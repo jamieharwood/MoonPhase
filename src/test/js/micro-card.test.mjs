@@ -5,6 +5,9 @@ import vm from 'node:vm';
 
 const root = new URL('../../main/resources/static/', import.meta.url);
 const source = fs.readFileSync(new URL('micro-card.js', root), 'utf8');
+const devicesCss = fs.readFileSync(new URL('devices.css', root), 'utf8');
+const dashboard = fs.readFileSync(new URL('index.html', root), 'utf8');
+const app = fs.readFileSync(new URL('app.js', root), 'utf8');
 
 function load() {
   const context = {
@@ -54,6 +57,17 @@ test('the card face does not mention sunrise or sunset', () => {
   assert.doesNotMatch(source, /sunrise|sunset/i);
   assert.match(source, /addEventListener\('orbitly:night'/);
   assert.match(source, /customElements\.define\('orbitly-micro-card'/);
+});
+
+test('the compact strip stays off the dashboard until Compact is on', () => {
+  // .compact-grid { display:grid } beats the user-agent [hidden] rule, so the
+  // strip paints above the full cards while compactView() still has it hidden.
+  assert.match(dashboard, /id="compact-grid" class="compact-grid" hidden/);
+  assert.match(app, /grid\.hidden = false/);
+  assert.match(app, /grid\.hidden = true/);
+  assert.match(devicesCss, /\.compact-grid\s*\{[^}]*display:\s*grid/);
+  assert.match(devicesCss, /\.compact-grid\[hidden\]\s*\{[^}]*display:\s*none/);
+  assert.match(devicesCss, /html\[data-compact="on"\] main\.card-grid\s*\{[^}]*display:\s*none/);
 });
 
 test('a launch countdown uses hours and minutes', () => {
