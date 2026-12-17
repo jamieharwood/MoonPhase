@@ -51,7 +51,51 @@
     return out;
   }
 
-  var api = { ORDER: ORDER, dashboardIds: dashboardIds, microId: microId, sequence: sequence };
+  /**
+   * How to turn the ids currently in the compact grid into `wanted` without
+   * touching a node that is already in place. `move` is only an id that has
+   * to change position; appending or removing leaves the others alone.
+   */
+  function reconcile(current, wanted) {
+    var wantedSet = {};
+    (wanted || []).forEach(function (id) { wantedSet[id] = true; });
+    var remove = [];
+    var remain = [];
+    (current || []).forEach(function (id) {
+      if (wantedSet[id]) remain.push(id);
+      else remove.push(id);
+    });
+    var create = [];
+    var move = [];
+    var i = 0;
+    (wanted || []).forEach(function (id) {
+      if (remain[i] === id) { i += 1; return; }
+      var at = remain.indexOf(id);
+      if (at === -1) {
+        create.push(id);
+        remain.splice(i, 0, id);
+      } else {
+        move.push(id);
+        remain.splice(at, 1);
+        remain.splice(i, 0, id);
+      }
+      i += 1;
+    });
+    return {
+      unchanged: remove.length === 0 && create.length === 0 && move.length === 0,
+      remove: remove,
+      create: create,
+      move: move
+    };
+  }
+
+  var api = {
+    ORDER: ORDER,
+    dashboardIds: dashboardIds,
+    microId: microId,
+    sequence: sequence,
+    reconcile: reconcile
+  };
   root.OrbitlyCompact = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
