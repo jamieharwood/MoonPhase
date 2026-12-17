@@ -13,6 +13,7 @@ function read(name) {
 }
 
 const KEYS = [
+  'mc_kicker_moon', 'mc_kicker_tides', 'mc_kicker_tonight', 'mc_kicker_aurora', 'mc_kicker_solar', 'mc_kicker_launches',
   'mc_kicker_radiant', 'mc_kicker_system', 'mc_kicker_earth', 'mc_kicker_near', 'mc_kicker_passes',
   'mc_kicker_deep', 'mc_kicker_seasons', 'mc_kicker_sky', 'mc_kicker_asteroids', 'mc_kicker_comets',
   'mc_kicker_history', 'mc_in_days', 'mc_per_hour', 'mc_km', 'mc_au', 'mc_sun_earth', 'mc_people',
@@ -30,6 +31,25 @@ test('every dashboard card has one micro-card, in page order', () => {
   assert.equal(compact.microId('card-events'), 'seasons');
   assert.equal(compact.microId('card-sky'), 'sky');
   assert.equal(compact.microId('swx'), 'aurora');
+});
+
+test('an unchanged compact order is a no-op and a new card does not move the others', () => {
+  const same = compact.reconcile(['card-moon', 'card-tides'], ['card-moon', 'card-tides']);
+  assert.equal(same.unchanged, true);
+  assert.deepEqual(same.remove, []);
+  assert.deepEqual(same.create, []);
+  assert.deepEqual(same.move, []);
+  const added = compact.reconcile(['card-moon', 'card-earth'], ['card-moon', 'card-tides', 'card-earth']);
+  assert.equal(added.unchanged, false);
+  assert.deepEqual(added.create, ['card-tides']);
+  assert.deepEqual(added.move, []);
+  assert.deepEqual(added.remove, []);
+  const dropped = compact.reconcile(['card-moon', 'solar-activity', 'card-earth'], ['card-moon', 'card-earth']);
+  assert.deepEqual(dropped.remove, ['solar-activity']);
+  assert.deepEqual(dropped.move, []);
+  const swapped = compact.reconcile(['card-moon', 'card-earth'], ['card-earth', 'card-moon']);
+  assert.deepEqual(swapped.move, ['card-earth']);
+  assert.deepEqual(swapped.create, []);
 });
 
 test('compact order follows the dashboard and skips hidden cards', () => {
@@ -55,6 +75,10 @@ test('the page builds that strip from the dashboard and the new faces are transl
   const worker = read('service-worker.js');
   const face = read('micro-card.js');
   assert.match(app, /OrbitlyCompact\.sequence\(readDashboard\(\)\)/);
+  assert.match(app, /OrbitlyCompact\.reconcile\(/);
+  assert.match(app, /OrbitlyMicroCard\.loadAll\(\)/);
+  assert.doesNotMatch(app, /replaceChildren/);
+  assert.match(app, /Retry-After/);
   assert.match(html, /id="compact-grid" class="compact-grid" hidden><\/div>/);
   assert.match(html, /compact-cards\.js\?v=/);
   assert.match(worker, /\/compact-cards\.js/);

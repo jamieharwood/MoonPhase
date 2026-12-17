@@ -141,7 +141,11 @@
     '.footer{position:absolute;top:298px;left:0;right:0;text-align:center;color:var(--mc-muted);font-size:12px;font-weight:600}',
     '.line{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.15;max-width:164px}',
     '.pin{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--mc-amber)}',
-    'canvas{position:absolute;display:block}'
+    'canvas{position:absolute;display:block}',
+    /* Dashboard compact cards use the same face as .card. Display pages have no data-dashboard. */
+    ':host([data-dashboard]) .frame{background:var(--bg-card);border:1px solid var(--border);',
+    'border-radius:var(--radius);box-sizing:border-box;transition:border-color .3s}',
+    ':host([data-dashboard]:hover) .frame{background:var(--bg-card-hover)}'
   ].join('');
 
   function applyPalette(frame, pal) {
@@ -448,12 +452,12 @@
     addLine(frame, 84, tr('meteor_radiant', data.constellation || '—') || ('Radiant in ' + (data.constellation || '—')), 14, pal.accent, 500);
     addLine(frame, 114, dayYear(data.peakDate), 15, pal.white, 500);
     addLine(frame, 140, data.daysToPeak == null ? '—' : (tr('mc_in_days', data.daysToPeak) || ('In ' + data.daysToPeak + ' days')), 14, pal.muted, 500);
-    addLine(frame, 176, tr('mc_per_hour', data.zhr == null ? '—' : data.zhr) || ('Up to ' + (data.zhr == null ? '—' : data.zhr) + ' an hour'), 16, pal.white, 600);
-    addLine(frame, 210, tr('mc_km_s', data.speed == null ? '—' : data.speed) || ((data.speed == null ? '—' : data.speed) + ' km/s'), 15, pal.muted, 500);
+    addLine(frame, 176, data.zhr == null ? '—' : (tr('mc_per_hour', data.zhr) || ('Up to ' + data.zhr + ' an hour')), 16, pal.white, 600);
+    addLine(frame, 210, data.speed == null ? '—' : (tr('mc_km_s', data.speed) || (data.speed + ' km/s')), 15, pal.muted, 500);
   }
 
   function auLine(value) {
-    if (value == null || value === '') return '—';
+    if (value == null || value === '' || !isFinite(Number(value))) return '—';
     return tr('mc_au', Number(value)) || (Number(value).toFixed(2) + ' AU');
   }
 
@@ -581,7 +585,7 @@
 
   function paintHistory(frame, data, pal) {
     addLine(frame, 44, tr('mc_latest') || 'Latest reading', 13, pal.muted, 500);
-    addLine(frame, 66, tr('mc_moon_lit', data.moonLit == null ? '—' : data.moonLit) || ('Moon ' + data.moonLit + '%'), 22, pal.moon, 600);
+    addLine(frame, 66, data.moonLit == null ? '—' : (tr('mc_moon_lit', data.moonLit) || ('Moon ' + data.moonLit + '%')), 22, pal.moon, 600);
     addLine(frame, 110, tr('mc_moon_km') || 'Moon distance', 13, pal.muted, 500);
     addLine(frame, 128, data.moonKm == null ? '—' : (tr('mc_km', data.moonKm) || (data.moonKm + ' km')), 18, pal.white, 600);
     addLine(frame, 168, tr('earth_orbital_speed') || 'Orbital speed', 13, pal.muted, 500);
@@ -615,6 +619,8 @@
       this._payload = null;
       this._timer = 0;
       this._poll = 0;
+      this._inflight = null;
+      this._snapTimer = 0;
     }
 
     connectedCallback() {
@@ -627,7 +633,11 @@
       document.addEventListener('orbitly:night', this._onNight);
       this._onLang = function () { this.render(); }.bind(this);
       document.addEventListener('orbitly:translated', this._onLang);
-      this._onSnap = function () { if (this.getAttribute('live') != null) this.refresh(); }.bind(this);
+      this._onSnap = function () {
+        if (this.getAttribute('live') == null) return;
+        if (this.hasAttribute('data-dashboard')) scheduleBulk();
+        else scheduleCard(this);
+      }.bind(this);
       document.addEventListener('orbitly:snapshot', this._onSnap);
       this._onPasses = function () {
         if (this.getAttribute('card') === 'passes') this.render();
@@ -641,10 +651,13 @@
       var self = this;
       requestAnimationFrame(function () { fit(self); });
       this._timer = setInterval(function () { self.tick(); }, 1000);
-      if (this.getAttribute('live') != null) {
-        if (this.offsetParent != null) this.refresh();
+      if (this.hasAttribute('data-dashboard')) {
+        noteDashboard(true);
+        if (!this._payload) fillCard(this);
+      } else if (this.getAttribute('live') != null && !this._payload && !this._inflight && this.offsetParent != null) {
+        this.refresh();
         this._poll = setInterval(function () {
-          if (self.getAttribute('live') == null || self.offsetParent == null) return;
+          if (self.getAttribute('live') == null || self.offsetParent == null || self._inflight) return;
           self.refresh();
         }, 60000);
       }
@@ -655,6 +668,8 @@
       document.removeEventListener('orbitly:translated', this._onLang);
       document.removeEventListener('orbitly:snapshot', this._onSnap);
       document.removeEventListener('orbitly:passes', this._onPasses);
+      if (this._snapTimer) { clearTimeout(this._snapTimer); this._snapTimer = 0; }
+      if (this.hasAttribute('data-dashboard')) noteDashboard(false);
       if (this._observer) this._observer.disconnect();
       clearInterval(this._timer);
       clearInterval(this._poll);
@@ -673,13 +688,15 @@
     get payload() { return this._payload; }
 
     refresh() {
+      if (this.hasAttribute('data-dashboard')) return loadAll();
       var card = this.getAttribute('card');
-      if (!card) return;
+      if (!card || this._inflight) return this._inflight;
       var self = this;
-      fetch('/api/micro-cards/' + encodeURIComponent(card), { cache: 'no-store' })
-        .then(function (response) { return response.ok ? response.json() : null; })
-        .then(function (body) { if (body) { self._payload = body; self.render(); } })
-        .catch(function () {});
+      this._inflight = fetchJson('/api/micro-cards/' + encodeURIComponent(card)).then(function (body) {
+        if (body) { self._payload = body; self.render(); }
+        return body;
+      }).finally(function () { self._inflight = null; });
+      return this._inflight;
     }
 
     render() {
@@ -707,7 +724,120 @@
     customElements.define('orbitly-micro-card', OrbitlyMicroCard);
   }
 
-  var api = { palette: palette, countdown: countdown, dayLabel: dayLabel };
+  function retryDelay(response, attempt) {
+    var header = response && response.headers && response.headers.get && response.headers.get('Retry-After');
+    if (header != null && header !== '') {
+      var seconds = Number(header);
+      if (isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 120000);
+      var when = Date.parse(header);
+      if (!isNaN(when)) return Math.min(Math.max(0, when - Date.now()), 120000);
+    }
+    return Math.min(1000 * Math.pow(2, attempt || 0), 30000);
+  }
+
+  function wait(ms) {
+    return new Promise(function (resolve) { setTimeout(resolve, ms); });
+  }
+
+  function fetchJson(url, attempt) {
+    attempt = attempt || 0;
+    return fetch(url, { cache: 'no-store' }).then(function (response) {
+      if (response.ok) return response.json();
+      if (attempt >= 4 || (response.status !== 429 && response.status < 500)) return null;
+      return wait(retryDelay(response, attempt)).then(function () { return fetchJson(url, attempt + 1); });
+    }).catch(function () {
+      if (attempt >= 4) return null;
+      return wait(retryDelay(null, attempt)).then(function () { return fetchJson(url, attempt + 1); });
+    });
+  }
+
+  function singleFlight(slot, run) {
+    if (slot.flight) return slot.flight;
+    var promise = Promise.resolve().then(run);
+    slot.flight = promise;
+    var clear = function () { if (slot.flight === promise) slot.flight = null; };
+    promise.then(clear, clear);
+    return promise;
+  }
+
+  var bulk = { map: null, at: 0, flight: null };
+  var bulkTimer = 0;
+  var dashboardWatchers = 0;
+  var dashboardPoll = 0;
+
+  function distribute(map) {
+    if (!map || typeof document === 'undefined' || !document.querySelectorAll) return;
+    document.querySelectorAll('orbitly-micro-card[data-dashboard]').forEach(function (el) {
+      var item = map[el.getAttribute('card')];
+      if (item) el.payload = item;
+    });
+  }
+
+  function loadAll() {
+    return singleFlight(bulk, function () {
+      return fetchJson('/api/micro-cards').then(function (list) {
+        if (!list) return bulk.map;
+        var map = {};
+        list.forEach(function (item) { if (item && item.card) map[item.card] = item; });
+        bulk.map = map;
+        bulk.at = Date.now();
+        distribute(map);
+        return map;
+      });
+    });
+  }
+
+  /** Assign a cached bulk payload. Returns true when the card is filled without a new request. */
+  function fillCard(el) {
+    var item = bulk.map && el && bulk.map[el.getAttribute('card')];
+    if (!item) return false;
+    el.payload = item;
+    return true;
+  }
+
+  function scheduleBulk() {
+    if (bulkTimer) return;
+    bulkTimer = setTimeout(function () {
+      bulkTimer = 0;
+      if (bulk.flight || Date.now() - bulk.at < 1000) return;
+      var grid = document.getElementById && document.getElementById('compact-grid');
+      if (!grid || grid.hidden) return;
+      loadAll();
+    }, 250);
+  }
+
+  function scheduleCard(el) {
+    if (!el || el._snapTimer || el._inflight) return;
+    el._snapTimer = setTimeout(function () {
+      el._snapTimer = 0;
+      if (!el._inflight) el.refresh();
+    }, 250);
+  }
+
+  function noteDashboard(open) {
+    dashboardWatchers += open ? 1 : -1;
+    if (dashboardWatchers < 0) dashboardWatchers = 0;
+    if (dashboardWatchers > 0 && !dashboardPoll) {
+      dashboardPoll = setInterval(function () {
+        var grid = document.getElementById && document.getElementById('compact-grid');
+        if (grid && !grid.hidden) loadAll();
+      }, 60000);
+    }
+    if (dashboardWatchers === 0 && dashboardPoll) {
+      clearInterval(dashboardPoll);
+      dashboardPoll = 0;
+    }
+  }
+
+  var api = {
+    palette: palette,
+    countdown: countdown,
+    dayLabel: dayLabel,
+    retryDelay: retryDelay,
+    singleFlight: singleFlight,
+    loadAll: loadAll,
+    fill: fillCard
+  };
   if (typeof window !== 'undefined') window.OrbitlyMicroCard = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

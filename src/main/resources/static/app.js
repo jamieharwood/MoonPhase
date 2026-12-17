@@ -612,26 +612,44 @@
     if (populateLabel) populateLabel.textContent = t('w_populate');
   }
 
+  function retryWait(res, attempt) {
+    if (window.OrbitlyMicroCard && OrbitlyMicroCard.retryDelay) return OrbitlyMicroCard.retryDelay(res, attempt);
+    var header = res && res.headers && res.headers.get && res.headers.get('Retry-After');
+    var seconds = header == null ? NaN : Number(header);
+    if (isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 120000);
+    return Math.min(1000 * Math.pow(2, attempt), 30000);
+  }
+
   // ── Load initial data (HTTP GET) ──────────────────────────────────────────
-  function loadInitialData() {
-    fetch('/api/data')
+  function loadInitialData(attempt) {
+    attempt = attempt || 0;
+    fetch('/api/data', { cache: 'no-store' })
       .then(function (res) {
         if (res.status === 503) {
           console.log('[Init] No data yet — waiting for first scheduled run.');
           return null;
         }
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          var error = new Error('HTTP ' + res.status);
+          error.response = res;
+          throw error;
+        }
         return res.json();
       })
       .then(function (data) {
-        if (data) {
-          if (shownStamp === null) shownStamp = snapshotStamp(data);
-          applySnapshot(data);
-          console.log('[Init] Snapshot loaded.');
-        }
+        if (!data || shownStamp !== null) return;
+        shownStamp = snapshotStamp(data);
+        applySnapshot(data);
+        console.log('[Init] Snapshot loaded.');
       })
       .catch(function (err) {
-        console.warn('[Init] Could not load snapshot:', err.message);
+        var status = err && err.response && err.response.status;
+        var retry = attempt < 4 && (status == null || status === 429 || status >= 500);
+        if (!retry) {
+          console.warn('[Init] Could not load snapshot:', err.message);
+          return;
+        }
+        setTimeout(function () { loadInitialData(attempt + 1); }, retryWait(err.response, attempt));
       });
   }
 
@@ -2176,26 +2194,45 @@
     function sync() {
       if (!window.OrbitlyCompact) return;
       var wanted = OrbitlyCompact.sequence(readDashboard());
-      var sig = wanted.map(function (item) { return item.id; }).join('\n');
-      if (grid.getAttribute('data-sig') === sig) return;
-      var have = {};
-      Array.prototype.forEach.call(grid.querySelectorAll('orbitly-micro-card'), function (el) {
-        have[el.getAttribute('data-dashboard')] = el;
+      var current = [];
+      var byId = {};
+      Array.prototype.forEach.call(grid.children, function (el) {
+        var id = el.getAttribute && el.getAttribute('data-dashboard');
+        if (!id) return;
+        current.push(id);
+        byId[id] = el;
       });
-      var frag = document.createDocumentFragment();
+      var plan = OrbitlyCompact.reconcile(current, wanted.map(function (item) { return item.id; }));
+      if (plan.unchanged) return;
+      // Remove only cards that left the set. Moving every child through a
+      // fragment disconnects them, and each reconnect fetches again.
+      plan.remove.forEach(function (id) {
+        if (byId[id] && byId[id].parentNode) byId[id].parentNode.removeChild(byId[id]);
+      });
+      var cursor = grid.firstElementChild;
+      var missing = false;
       wanted.forEach(function (item) {
-        var el = have[item.id];
+        var el = byId[item.id];
         if (!el) {
           el = document.createElement('orbitly-micro-card');
           el.setAttribute('live', '');
           el.setAttribute('card', item.card);
           el.setAttribute('data-dashboard', item.id);
+          byId[item.id] = el;
+          missing = true;
         }
-        frag.appendChild(el);
+        if (el !== cursor) grid.insertBefore(el, cursor);
+        cursor = el.nextElementSibling;
       });
-      grid.replaceChildren(frag);
-      grid.setAttribute('data-sig', sig);
-      if (on) grid.querySelectorAll('orbitly-micro-card').forEach(function (el) { if (el.refresh) el.refresh(); });
+      if (!missing || !on || !window.OrbitlyMicroCard) return;
+      var gap = false;
+      wanted.forEach(function (item) {
+        var el = byId[item.id];
+        if (!el || el.payload) return;
+        if (OrbitlyMicroCard.fill && OrbitlyMicroCard.fill(el)) return;
+        gap = true;
+      });
+      if (gap && OrbitlyMicroCard.loadAll) OrbitlyMicroCard.loadAll();
     }
 
     function schedule() {
@@ -2211,7 +2248,7 @@
         button.setAttribute('aria-pressed', 'true');
         button.textContent = t('dev_compact_on');
         sync();
-        grid.querySelectorAll('orbitly-micro-card').forEach(function (el) { if (el.refresh) el.refresh(); });
+        if (window.OrbitlyMicroCard && OrbitlyMicroCard.loadAll) OrbitlyMicroCard.loadAll();
       } else {
         document.documentElement.removeAttribute('data-compact');
         grid.hidden = true;

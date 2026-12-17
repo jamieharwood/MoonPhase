@@ -14,6 +14,7 @@ function load() {
     console, Math, Date, Number, Object, Array, Intl, String, isFinite, requestAnimationFrame(fn) { fn(); },
     setInterval() { return 1; }, clearInterval() {}, setTimeout() { return 1; }, clearTimeout() {},
     fetch() { return Promise.resolve({ ok: false }); },
+    Promise, setTimeout, clearTimeout, setInterval, clearInterval,
     document: {
       documentElement: { getAttribute() { return null; } },
       addEventListener() {}, removeEventListener() {},
@@ -68,6 +69,31 @@ test('the compact strip stays off the dashboard until Compact is on', () => {
   assert.match(devicesCss, /\.compact-grid\s*\{[^}]*display:\s*grid/);
   assert.match(devicesCss, /\.compact-grid\[hidden\]\s*\{[^}]*display:\s*none/);
   assert.match(devicesCss, /html\[data-compact="on"\] main\.card-grid\s*\{[^}]*display:\s*none/);
+});
+
+test('one in-flight bulk load is shared, and Retry-After sets the wait', async () => {
+  const slot = {};
+  let calls = 0;
+  const first = Micro.singleFlight(slot, () => {
+    calls += 1;
+    return Promise.resolve('ok');
+  });
+  const second = Micro.singleFlight(slot, () => {
+    calls += 1;
+    return Promise.resolve('again');
+  });
+  assert.equal(first, second);
+  assert.equal(await first, 'ok');
+  assert.equal(calls, 1);
+  assert.equal(Micro.retryDelay({ headers: { get: () => '3' } }, 4), 3000);
+  assert.equal(Micro.retryDelay(null, 0), 1000);
+  assert.equal(Micro.retryDelay(null, 2), 4000);
+  const face = fs.readFileSync(new URL('micro-card.js', root), 'utf8');
+  assert.match(face, /fetchJson\('\/api\/micro-cards'\)/);
+  assert.match(face, /this\._inflight\) return this\._inflight/);
+  assert.match(face, /:host\(\[data-dashboard\]\) \.frame\{background:var\(--bg-card\)/);
+  assert.match(face, /:host\(\[data-dashboard\]:hover\) \.frame\{background:var\(--bg-card-hover\)/);
+  assert.doesNotMatch(face, /:host\(\[data-dashboard\]\).*display page/i);
 });
 
 test('a launch countdown uses hours and minutes', () => {
