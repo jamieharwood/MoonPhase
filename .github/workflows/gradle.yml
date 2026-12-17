@@ -87,6 +87,9 @@ jobs:
     - name: Micro cards
       run: node --test src/test/js/micro-card.test.mjs
 
+    - name: Television mode
+      run: node --test src/test/js/tv.test.mjs
+
     - name: Build with Gradle Wrapper
       run: ./gradlew build
 
