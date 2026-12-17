@@ -15,6 +15,7 @@
   var tabId = crypto.randomUUID();
   var claimedAt = Date.now();
   var duplicate = false;
+  var removed = false;
   var started = false;
   var heard = [];
   var settle = 0;
@@ -31,6 +32,7 @@
   }
 
   function saveState(next) {
+    if (removed) return;
     localStorage.setItem(storageKey, JSON.stringify(next));
   }
 
@@ -44,6 +46,7 @@
   var pairPanel = document.getElementById('pair-panel');
   var waitPanel = document.getElementById('wait-panel');
   var busyPanel = document.getElementById('busy-panel');
+  var removedPanel = document.getElementById('removed-panel');
   var stage = document.getElementById('stage');
   var card = document.getElementById('card');
   var caption = document.getElementById('caption');
@@ -94,6 +97,7 @@
     pairPanel.hidden = true;
     waitPanel.hidden = true;
     stage.hidden = true;
+    if (removedPanel) removedPanel.hidden = true;
     busyPanel.hidden = false;
     var free = nextFree();
     var button = document.getElementById('busy-next');
@@ -109,8 +113,30 @@
     caption.textContent = browserName();
   }
 
+  function showRemoved() {
+    if (removed) return;
+    clearTimeout(settle);
+    clearInterval(heartbeatTimer);
+    clearInterval(pollTimer);
+    clearInterval(presenceTimer);
+    heartbeatTimer = 0;
+    pollTimer = 0;
+    presenceTimer = 0;
+    if (started && state.secret && !released) release();
+    removed = true;
+    released = true;
+    clearPresence();
+    try { localStorage.removeItem(storageKey); } catch (e) {}
+    pairPanel.hidden = true;
+    waitPanel.hidden = true;
+    busyPanel.hidden = true;
+    stage.hidden = true;
+    if (removedPanel) removedPanel.hidden = false;
+    caption.textContent = (state && state.name) || browserName();
+  }
+
   function yieldSlot() {
-    if (duplicate) return;
+    if (duplicate || removed) return;
     duplicate = true;
     clearTimeout(settle);
     clearInterval(heartbeatTimer);
@@ -124,6 +150,11 @@
   function onChannel(event) {
     var msg = event.data || {};
     if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'removed') {
+      if (msg.slot === slotN) showRemoved();
+      return;
+    }
+    if (removed) return;
     if (msg.type === 'changed') {
       if (started && !duplicate && state.secret) beat();
       return;
@@ -145,9 +176,13 @@
   if (channel) channel.onmessage = onChannel;
 
   window.addEventListener('storage', function (event) {
-    if (!event.key) return;
+    if (!event.key || removed) return;
+    if (event.key === storageKey && event.newValue == null) {
+      showRemoved();
+      return;
+    }
     if (event.key === slots.CHANGED_KEY) {
-      if (started && !duplicate && state.secret) beat();
+      if (started && !duplicate && !removed && state.secret) beat();
       return;
     }
     var parsed = slots.parseOpenKey(event.key);
@@ -167,6 +202,7 @@
     pairPanel.hidden = false;
     waitPanel.hidden = true;
     busyPanel.hidden = true;
+    if (removedPanel) removedPanel.hidden = true;
     stage.hidden = true;
     document.getElementById('pair-code').textContent = code;
     drawQr(document.getElementById('pair-qr'), location.origin + '/devices#pair=' + code);
@@ -177,6 +213,7 @@
     pairPanel.hidden = true;
     waitPanel.hidden = false;
     busyPanel.hidden = true;
+    if (removedPanel) removedPanel.hidden = true;
     stage.hidden = true;
     var place = document.getElementById('wait-place');
     place.textContent = position ? t('board_place').replace('%1$d', position) : '';
@@ -187,6 +224,7 @@
     pairPanel.hidden = true;
     waitPanel.hidden = true;
     busyPanel.hidden = true;
+    if (removedPanel) removedPanel.hidden = true;
     stage.hidden = false;
     if (body.micro) card.payload = body.micro;
     pinned = !!body.pinned;
@@ -228,7 +266,7 @@
   }
 
   function startPair() {
-    if (duplicate || !started) return;
+    if (duplicate || removed || !started) return;
     clearInterval(pollTimer);
     var name = state.name || browserName();
     fetch('/api/devices/pair/start', {
@@ -236,7 +274,7 @@
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ deviceId: state.deviceId, model: 'virtual', firmware: 'web', name: name })
     }).then(function (response) { return response.json().then(function (body) {
-      if (duplicate) return;
+      if (duplicate || removed) return;
       if (response.status === 409 && body.error === 'already_paired') {
         fail(t('board_revoked'));
         return;
@@ -254,10 +292,10 @@
   }
 
   function poll() {
-    if (duplicate || !state.pollToken) return;
+    if (duplicate || removed || !state.pollToken) return;
     fetch('/api/devices/pair/status', { headers: { Authorization: 'Pair ' + state.pollToken }, cache: 'no-store' })
       .then(function (response) { return response.json().then(function (body) {
-        if (duplicate) return;
+        if (duplicate || removed) return;
         if (response.status === 410 || response.status === 404) {
           clearInterval(pollTimer);
           delete state.pollToken;
@@ -277,12 +315,12 @@
   }
 
   function openSession() {
-    if (duplicate || !started) return;
+    if (duplicate || removed || !started) return;
     post('/api/devices/session').then(apply);
   }
 
   function beat() {
-    if (duplicate || !started || !state.secret || released) return;
+    if (duplicate || removed || !started || !state.secret || released) return;
     post('/api/devices/session/heartbeat').then(apply);
   }
 
@@ -296,9 +334,16 @@
       body: JSON.stringify(extra || {}),
       cache: 'no-store'
     }).then(function (response) {
-      if (duplicate || gen !== requestGen) return null;
+      if (duplicate || removed || gen !== requestGen) return null;
       if (response.status === 401) {
         clearInterval(heartbeatTimer);
+        heartbeatTimer = 0;
+        var stored = false;
+        try { stored = !!localStorage.getItem(storageKey); } catch (e) { stored = false; }
+        if (removed || !stored) {
+          showRemoved();
+          return null;
+        }
         delete state.secret;
         saveState(state);
         startPair();
@@ -312,7 +357,7 @@
   }
 
   function apply(body) {
-    if (!body || duplicate) return;
+    if (!body || duplicate || removed) return;
     if (body.state === 'waiting') showWait(body.queuePosition);
     else showCard(body);
     if (!heartbeatTimer && state.secret) schedule(body.heartbeatSeconds || 30);
@@ -320,17 +365,17 @@
 
   function schedule(seconds) {
     clearInterval(heartbeatTimer);
-    if (duplicate) return;
+    if (duplicate || removed) return;
     heartbeatTimer = setInterval(beat, Math.max(5, seconds) * 1000);
   }
 
   function act(action) {
-    if (duplicate || !started || !state.secret) return;
+    if (duplicate || removed || !started || !state.secret) return;
     post('/api/devices/session/card', { action: action }).then(apply);
   }
 
   function release() {
-    if (!started || duplicate || !state.secret || released) return;
+    if (!started || duplicate || removed || !state.secret || released) return;
     released = true;
     var payload = JSON.stringify({ deviceId: state.deviceId, secret: state.secret });
     var blob = new Blob([payload], { type: 'application/json' });
@@ -338,13 +383,14 @@
   }
 
   function recheck() {
-    if (duplicate || !started) return;
+    if (duplicate || removed || !started) return;
     publish(Date.now());
     if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) yieldSlot();
   }
 
   function begin() {
     if (duplicate) return;
+    if (removed) return;
     if (started) return;
     if (slots.role(slotN, tabId, allRecords(), Date.now()).duplicate) {
       yieldSlot();
@@ -398,7 +444,7 @@
   stage.addEventListener('pointercancel', function () { touch = null; });
 
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden || duplicate) return;
+    if (document.hidden || duplicate || removed) return;
     recheck();
     if (!started) return;
     if (state.secret) beat();
@@ -407,7 +453,7 @@
 
   window.addEventListener('pagehide', function () {
     clearPresence();
-    if (started && !duplicate) release();
+    if (started && !duplicate && !removed) release();
   });
 
   publish(claimedAt);

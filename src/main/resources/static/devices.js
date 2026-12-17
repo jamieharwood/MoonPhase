@@ -13,6 +13,7 @@
   var pairStatus = document.getElementById('pair-status');
   var virtualStatus = document.getElementById('virtual-status');
   var lastDevices = [];
+  var devicesLoaded = false;
   var chain = Promise.resolve();
 
   function enqueue(task) {
@@ -105,6 +106,7 @@
         return response.json().then(function (body) {
           if (!response.ok) throw body;
           lastDevices = body.devices || [];
+          devicesLoaded = true;
           render(body);
         });
       })
@@ -113,19 +115,37 @@
       });
   }
 
-  function renderVirtual(devices) {
-    if (!window.OrbitlyDeviceSlots) return;
+  function readSlot(key) {
+    try { return JSON.parse(localStorage.getItem(key) || '{}'); }
+    catch (e) { return {}; }
+  }
+
+  function ownerNames(devices) {
+    if (!devicesLoaded) return null;
     var names = {};
     (devices || []).forEach(function (device) {
       if (device && device.id) names[device.id] = device.name || '';
     });
+    return names;
+  }
+
+  function slotEntry(slot) {
+    var entries = [];
+    try {
+      entries = OrbitlyDeviceSlots.entries(Object.keys(localStorage), readSlot, ownerNames(lastDevices));
+    } catch (e) { return null; }
+    for (var i = 0; i < entries.length; i++) if (entries[i].slot === slot) return entries[i];
+    return null;
+  }
+
+  function renderVirtual(devices) {
+    if (!window.OrbitlyDeviceSlots) return;
+    var names = ownerNames(devices);
     var list = document.getElementById('virtual-list');
     var heading = document.getElementById('virtual-heading');
     var entries = [];
     try {
-      entries = OrbitlyDeviceSlots.entries(Object.keys(localStorage), function (key) {
-        return JSON.parse(localStorage.getItem(key) || '{}');
-      }, names);
+      entries = OrbitlyDeviceSlots.entries(Object.keys(localStorage), readSlot, names);
     } catch (e) { entries = []; }
     var empty = entries.length === 0;
     list.hidden = empty;
@@ -139,15 +159,69 @@
       var name = document.createElement('span');
       name.className = 'virtual-name';
       name.textContent = entry.name;
+      item.appendChild(slotLabel);
+      item.appendChild(name);
+      if (entry.onOwner === false) {
+        var badge = document.createElement('span');
+        badge.className = 'virtual-badge';
+        badge.textContent = t('dev_virtual_unpaired');
+        item.appendChild(badge);
+      }
+      var actions = document.createElement('span');
+      actions.className = 'virtual-actions';
       var link = document.createElement('a');
       link.href = entry.href;
       link.target = '_blank';
       link.rel = 'noopener';
       link.textContent = t('dev_virtual_open');
-      item.appendChild(slotLabel);
-      item.appendChild(name);
-      item.appendChild(link);
+      var removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.className = 'danger';
+      removeBtn.textContent = t('dev_virtual_remove');
+      removeBtn.addEventListener('click', function () { forgetSlot(entry); });
+      actions.appendChild(link);
+      actions.appendChild(removeBtn);
+      item.appendChild(actions);
       list.appendChild(item);
+    });
+  }
+
+  function clearLocalSlot(slot) {
+    var keys = [];
+    try { keys = OrbitlyDeviceSlots.keysForSlot(slot, Object.keys(localStorage)); }
+    catch (e) { keys = [OrbitlyDeviceSlots.stateKey(slot)]; }
+    keys.forEach(function (key) {
+      try { localStorage.removeItem(key); } catch (e) {}
+    });
+  }
+
+  function tellRemoved(slot) {
+    try {
+      var channel = new BroadcastChannel(OrbitlyDeviceSlots.CHANNEL);
+      channel.postMessage({ type: 'removed', slot: slot });
+      channel.close();
+    } catch (e) {}
+  }
+
+  function dropSlot(slot, revokeId) {
+    clearLocalSlot(slot);
+    tellRemoved(slot);
+    renderVirtual(lastDevices);
+    if (!revokeId) return;
+    fetch('/api/devices/' + encodeURIComponent(revokeId), { method: 'DELETE', headers: headers() })
+      .then(function () { return load(); })
+      .catch(function () { return load(); });
+  }
+
+  function forgetSlot(entry) {
+    if (!window.confirm(t('dev_virtual_remove_confirm'))) return;
+    var ready = devicesLoaded ? Promise.resolve() : load();
+    Promise.resolve(ready).then(function () {
+      var fresh = slotEntry(entry.slot) || entry;
+      var revokeId = devicesLoaded && OrbitlyDeviceSlots.shouldRevoke(fresh) ? fresh.deviceId : '';
+      dropSlot(entry.slot, revokeId);
+    }).catch(function () {
+      dropSlot(entry.slot, '');
     });
   }
 
@@ -307,7 +381,17 @@
   }
 
   function remove(id) {
-    fetch('/api/devices/' + encodeURIComponent(id), { method: 'DELETE', headers: headers() }).then(load);
+    var slot = null;
+    try { slot = OrbitlyDeviceSlots.slotForDevice(Object.keys(localStorage), readSlot, id); }
+    catch (e) { slot = null; }
+    if (slot != null) {
+      clearLocalSlot(slot);
+      tellRemoved(slot);
+      renderVirtual(lastDevices);
+    }
+    fetch('/api/devices/' + encodeURIComponent(id), { method: 'DELETE', headers: headers() })
+      .then(function () { return load(); })
+      .catch(function () { return load(); });
   }
 
   document.getElementById('key-show').addEventListener('click', function () {

@@ -840,6 +840,9 @@
   "dev_virtual_add": "Virtuelles Display hinzufügen",
   "dev_virtual_full": "Alle virtuellen Display-Plätze in diesem Browser sind belegt.",
   "dev_virtual_open": "Öffnen",
+  "dev_virtual_remove": "Entfernen",
+  "dev_virtual_remove_confirm": "Dieses virtuelle Display entfernen? Die gespeicherte Kopplung in diesem Browser wird gelöscht. Wenn dieser Browser es noch besitzt, wird das Display widerrufen und seine Karte wird frei.",
+  "dev_virtual_unpaired": "Nicht gekoppelt",
   "dev_virtual_slot": "Platz %1$d",
   "dev_virtual_slots": "Virtuelle Displays in diesem Browser",
   "dev_online": "Online",
@@ -865,6 +868,7 @@
   "board_already_open": "Dieses Display ist schon in einem anderen Tab geöffnet",
   "board_open_next": "Nächsten freien Platz öffnen",
   "board_no_slot": "Kein freier Platz in diesem Browser",
+  "board_removed": "Dieses Display wurde entfernt",
   "waiting_live": "Warten auf die neuesten Daten …"
  },
  "en": {
@@ -1702,6 +1706,9 @@
   "dev_virtual_add": "Add a virtual display",
   "dev_virtual_full": "Every virtual display slot on this browser is in use.",
   "dev_virtual_open": "Open",
+  "dev_virtual_remove": "Remove",
+  "dev_virtual_remove_confirm": "Remove this virtual display? Its saved pairing on this browser is cleared. If this browser still owns it, the display is revoked and its card is freed.",
+  "dev_virtual_unpaired": "Not paired",
   "dev_virtual_slot": "Slot %1$d",
   "dev_virtual_slots": "Virtual displays on this browser",
   "dev_online": "Online",
@@ -1727,6 +1734,7 @@
   "board_already_open": "This display is already open in another tab",
   "board_open_next": "Open the next free slot",
   "board_no_slot": "No free slot on this browser",
+  "board_removed": "This display was removed",
   "waiting_live": "Waiting for the latest data…"
  },
  "es": {
@@ -2565,6 +2573,9 @@
   "dev_virtual_add": "Añadir una pantalla virtual",
   "dev_virtual_full": "Todos los puestos de pantalla virtual de este navegador están en uso.",
   "dev_virtual_open": "Abrir",
+  "dev_virtual_remove": "Quitar",
+  "dev_virtual_remove_confirm": "¿Quitar esta pantalla virtual? Se borra el emparejamiento guardado en este navegador. Si este navegador aún es su dueño, la pantalla se revoca y su tarjeta queda libre.",
+  "dev_virtual_unpaired": "Sin emparejar",
   "dev_virtual_slot": "Puesto %1$d",
   "dev_virtual_slots": "Pantallas virtuales en este navegador",
   "dev_online": "En línea",
@@ -2590,6 +2601,7 @@
   "board_already_open": "Esta pantalla ya está abierta en otra pestaña",
   "board_open_next": "Abrir el siguiente puesto libre",
   "board_no_slot": "No hay un puesto libre en este navegador",
+  "board_removed": "Esta pantalla se quitó",
   "waiting_live": "Esperando los datos más recientes…"
  },
  "fr": {
@@ -3428,6 +3440,9 @@
   "dev_virtual_add": "Ajouter un écran virtuel",
   "dev_virtual_full": "Tous les emplacements d'écran virtuel de ce navigateur sont utilisés.",
   "dev_virtual_open": "Ouvrir",
+  "dev_virtual_remove": "Retirer",
+  "dev_virtual_remove_confirm": "Retirer cet écran virtuel ? L'association enregistrée dans ce navigateur est effacée. Si ce navigateur en est encore le propriétaire, l'écran est révoqué et sa carte est libérée.",
+  "dev_virtual_unpaired": "Non associé",
   "dev_virtual_slot": "Place %1$d",
   "dev_virtual_slots": "Écrans virtuels dans ce navigateur",
   "dev_online": "En ligne",
@@ -3453,6 +3468,7 @@
   "board_already_open": "Cet écran est déjà ouvert dans un autre onglet",
   "board_open_next": "Ouvrir l'emplacement libre suivant",
   "board_no_slot": "Aucun emplacement libre dans ce navigateur",
+  "board_removed": "Cet écran a été retiré",
   "waiting_live": "En attente des dernières données…"
  },
  "pt": {
@@ -4291,6 +4307,9 @@
   "dev_virtual_add": "Adicionar um visor virtual",
   "dev_virtual_full": "Todos os lugares de visor virtual neste navegador estão em uso.",
   "dev_virtual_open": "Abrir",
+  "dev_virtual_remove": "Remover",
+  "dev_virtual_remove_confirm": "Remover este visor virtual? O emparelhamento guardado neste navegador é apagado. Se este navegador ainda for o dono, o visor é revogado e o cartão fica livre.",
+  "dev_virtual_unpaired": "Não emparelhado",
   "dev_virtual_slot": "Lugar %1$d",
   "dev_virtual_slots": "Visores virtuais neste navegador",
   "dev_online": "Online",
@@ -4316,6 +4335,7 @@
   "board_already_open": "Este visor já está aberto noutro separador",
   "board_open_next": "Abrir o próximo lugar livre",
   "board_no_slot": "Nenhum lugar livre neste navegador",
+  "board_removed": "Este visor foi removido",
   "waiting_live": "Aguardando os dados mais recentes…"
  }
 };
