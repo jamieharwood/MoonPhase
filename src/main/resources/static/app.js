@@ -2151,18 +2151,66 @@
     } catch (e) { /* analytics must never break the page */ }
   })();
 
-  // Compact view: the same micro-cards a display shows, remembered only in this browser.
+  // Compact view: one micro-card per dashboard card, in the reader's order, skipping
+  // cards they hid and feeds that have nothing to show. Remembered only in this browser.
   (function compactView() {
     var KEY = 'orbitly-compact';
     var button = document.getElementById('compact-btn');
     var grid = document.getElementById('compact-grid');
     if (!button || !grid) return;
-    function apply(on) {
+    var on = false;
+    var queued = 0;
+
+    function readDashboard() {
+      var main = document.querySelector('main.card-grid');
+      if (!main) return [];
+      return Array.prototype.map.call(main.querySelectorAll('.card[id]'), function (card) {
+        return {
+          id: card.id,
+          hidden: !!card.hidden,
+          layoutHidden: card.classList.contains('is-layout-hidden')
+        };
+      });
+    }
+
+    function sync() {
+      if (!window.OrbitlyCompact) return;
+      var wanted = OrbitlyCompact.sequence(readDashboard());
+      var sig = wanted.map(function (item) { return item.id; }).join('\n');
+      if (grid.getAttribute('data-sig') === sig) return;
+      var have = {};
+      Array.prototype.forEach.call(grid.querySelectorAll('orbitly-micro-card'), function (el) {
+        have[el.getAttribute('data-dashboard')] = el;
+      });
+      var frag = document.createDocumentFragment();
+      wanted.forEach(function (item) {
+        var el = have[item.id];
+        if (!el) {
+          el = document.createElement('orbitly-micro-card');
+          el.setAttribute('live', '');
+          el.setAttribute('card', item.card);
+          el.setAttribute('data-dashboard', item.id);
+        }
+        frag.appendChild(el);
+      });
+      grid.replaceChildren(frag);
+      grid.setAttribute('data-sig', sig);
+      if (on) grid.querySelectorAll('orbitly-micro-card').forEach(function (el) { if (el.refresh) el.refresh(); });
+    }
+
+    function schedule() {
+      if (queued) return;
+      queued = requestAnimationFrame(function () { queued = 0; sync(); });
+    }
+
+    function apply(next) {
+      on = next;
       if (on) {
         document.documentElement.setAttribute('data-compact', 'on');
         grid.hidden = false;
         button.setAttribute('aria-pressed', 'true');
         button.textContent = t('dev_compact_on');
+        sync();
         grid.querySelectorAll('orbitly-micro-card').forEach(function (el) { if (el.refresh) el.refresh(); });
       } else {
         document.documentElement.removeAttribute('data-compact');
@@ -2171,8 +2219,20 @@
         button.textContent = t('dev_compact');
       }
     }
-    var on = false;
+
+    var main = document.querySelector('main.card-grid');
+    if (main && window.MutationObserver) {
+      var observer = new MutationObserver(schedule);
+      observer.observe(main, { childList: true });
+      var band = main.querySelector('.space-weather-band');
+      if (band) observer.observe(band, { childList: true });
+      main.querySelectorAll('.card[id]').forEach(function (card) {
+        observer.observe(card, { attributes: true, attributeFilter: ['hidden', 'class'] });
+      });
+    }
+
     try { on = localStorage.getItem(KEY) === 'on'; } catch (e) {}
+    sync();
     apply(on);
     button.addEventListener('click', function () {
       on = !on;

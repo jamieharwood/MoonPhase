@@ -4,6 +4,10 @@ import org.iHarwood.AstronomicalDataService;
 import org.iHarwood.AstronomicalSnapshot;
 import org.iHarwood.MoonPhaseModule.SkyEvents;
 import org.iHarwood.MoonPhaseModule.TidalMechanics;
+import org.iHarwood.feeds.AsteroidsFeed;
+import org.iHarwood.feeds.AsteroidsReport;
+import org.iHarwood.feeds.CometsFeed;
+import org.iHarwood.feeds.CometsReport;
 import org.iHarwood.feeds.FeedCache;
 import org.iHarwood.feeds.LaunchesFeed;
 import org.iHarwood.feeds.LaunchesReport;
@@ -29,46 +33,64 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Compact JSON for the first eight micro-cards, built from the snapshot and feeds the
- * dashboard already uses. No sunrise or sunset times: those belong to the server's location
- * and are left off a card that may sit anywhere.
+ * Compact JSON for the micro-cards, built from the snapshot and feeds the dashboard already
+ * uses. {@link #DASHBOARD} is one card per dashboard card, in the default page order.
+ * {@link CardAllocator#POOL} is the shorter set a virtual display rotates through, and it is
+ * left as it is. No sunrise or sunset times: those belong to the server's location and are
+ * left off a card that may sit anywhere.
  */
 @Component
 @ConditionalOnWebApplication
 public class MicroCardBuilder {
+
+    /**
+     * One micro-card id per dashboard card, in the default page order. The display rotation
+     * does not use this list.
+     */
+    public static final List<String> DASHBOARD = List.of(
+            "moon", "radiant", "tides", "tonight", "system", "earth", "aurora", "solar",
+            "near", "passes", "deep", "seasons", "sky", "launches", "asteroids", "comets", "history");
 
     private final Clock clock;
     private final AstronomicalDataService snapshots;
     private final ObjectProvider<SpaceWeatherFeed> weather;
     private final ObjectProvider<LaunchesFeed> launches;
     private final ObjectProvider<SolarActivityFeed> solar;
+    private final ObjectProvider<AsteroidsFeed> asteroids;
+    private final ObjectProvider<CometsFeed> comets;
 
     @Autowired
     public MicroCardBuilder(AstronomicalDataService snapshots,
                             ObjectProvider<SpaceWeatherFeed> weather,
                             ObjectProvider<LaunchesFeed> launches,
-                            ObjectProvider<SolarActivityFeed> solar) {
-        this(Clock.systemUTC(), snapshots, weather, launches, solar);
+                            ObjectProvider<SolarActivityFeed> solar,
+                            ObjectProvider<AsteroidsFeed> asteroids,
+                            ObjectProvider<CometsFeed> comets) {
+        this(Clock.systemUTC(), snapshots, weather, launches, solar, asteroids, comets);
     }
 
     /** Fixture builds, with no feeds and no snapshot service. */
     MicroCardBuilder(Clock clock) {
-        this(clock, null, null, null, null);
+        this(clock, null, null, null, null, null, null);
     }
 
     private MicroCardBuilder(Clock clock, AstronomicalDataService snapshots,
                              ObjectProvider<SpaceWeatherFeed> weather,
                              ObjectProvider<LaunchesFeed> launches,
-                             ObjectProvider<SolarActivityFeed> solar) {
+                             ObjectProvider<SolarActivityFeed> solar,
+                             ObjectProvider<AsteroidsFeed> asteroids,
+                             ObjectProvider<CometsFeed> comets) {
         this.clock = clock;
         this.snapshots = snapshots;
         this.weather = weather;
         this.launches = launches;
         this.solar = solar;
+        this.asteroids = asteroids;
+        this.comets = comets;
     }
 
     public boolean known(String card) {
-        return CardAllocator.POOL.contains(card);
+        return card != null && (DASHBOARD.contains(card) || CardAllocator.POOL.contains(card));
     }
 
     public Map<String, Object> build(String card) {
@@ -78,7 +100,7 @@ public class MicroCardBuilder {
     public List<Map<String, Object>> buildAll() {
         Instant now = clock.instant();
         Sources sources = liveSources();
-        return CardAllocator.POOL.stream().map(card -> build(card, now, sources)).toList();
+        return DASHBOARD.stream().map(card -> build(card, now, sources)).toList();
     }
 
     public Map<String, Object> build(String card, Instant now, Sources sources) {
@@ -92,6 +114,17 @@ public class MicroCardBuilder {
             case "launches" -> launches(sources.launches(), now);
             case "events" -> events(now);
             case "solar" -> solar(sources.solar());
+            case "radiant" -> radiant(now);
+            case "system" -> system(sources.snapshot());
+            case "earth" -> earth(sources.snapshot());
+            case "near" -> near(sources.snapshot());
+            case "passes" -> passes(sources.snapshot());
+            case "deep" -> deep(sources.snapshot());
+            case "seasons" -> seasons(sources.snapshot());
+            case "sky" -> sky(now);
+            case "asteroids" -> asteroids(sources.asteroids(), now);
+            case "comets" -> comets(sources.comets(), now);
+            case "history" -> history(sources.snapshot());
             default -> null;
         };
         if (data == null) return null;
@@ -104,7 +137,8 @@ public class MicroCardBuilder {
     private Sources liveSources() {
         AstronomicalSnapshot snapshot = snapshots == null ? null : snapshots.getLatestSnapshot();
         return new Sources(snapshot, feed(weather, SpaceWeatherFeed::spaceWeather),
-                feed(launches, LaunchesFeed::upcoming), feed(solar, SolarActivityFeed::activity));
+                feed(launches, LaunchesFeed::upcoming), feed(solar, SolarActivityFeed::activity),
+                feed(asteroids, feed -> feed.approaches(1)), feed(comets, CometsFeed::bright));
     }
 
     private static <T, F> T feed(ObjectProvider<F> provider, java.util.function.Function<F, Optional<FeedCache.Snapshot<T>>> read) {
@@ -138,6 +172,17 @@ public class MicroCardBuilder {
             case "launches" -> "Next Launch";
             case "events" -> "Upcoming Events";
             case "solar" -> "Solar Activity";
+            case "radiant" -> "Radiant";
+            case "system" -> "Solar System";
+            case "earth" -> "Earth";
+            case "near" -> "Near Earth";
+            case "passes" -> "Overhead";
+            case "deep" -> "Deep Space";
+            case "seasons" -> "Upcoming Events";
+            case "sky" -> "Showers and Eclipses";
+            case "asteroids" -> "Close Approach";
+            case "comets" -> "Comet";
+            case "history" -> "History";
             default -> card;
         };
     }
@@ -152,6 +197,17 @@ public class MicroCardBuilder {
             case "launches" -> "NEXT LAUNCH";
             case "events" -> "UPCOMING EVENTS";
             case "solar" -> "SOLAR ACTIVITY";
+            case "radiant" -> "RADIANT";
+            case "system" -> "SOLAR SYSTEM";
+            case "earth" -> "EARTH";
+            case "near" -> "NEAR EARTH";
+            case "passes" -> "OVERHEAD";
+            case "deep" -> "DEEP SPACE";
+            case "seasons" -> "EVENTS";
+            case "sky" -> "SHOWERS";
+            case "asteroids" -> "CLOSE APPROACH";
+            case "comets" -> "COMET";
+            case "history" -> "HISTORY";
             default -> card;
         };
     }
@@ -354,9 +410,232 @@ public class MicroCardBuilder {
         };
     }
 
+    /** Next shower, with the constellation the radiant card draws. */
+    private static Map<String, Object> radiant(Instant now) {
+        MeteorShowerCalendar.Shower next = nextShower(now);
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (next == null) {
+            data.put("ready", false);
+            return data;
+        }
+        data.put("id", next.id());
+        data.put("name", next.name());
+        data.put("constellation", next.constellation());
+        data.put("peakDate", next.peakDate());
+        data.put("daysToPeak", next.daysToPeak());
+        data.put("zhr", next.zhr());
+        data.put("speed", next.velocityKmS());
+        return data;
+    }
+
+    /** Sun and the three planets the orrery card leads with. Distances are from the Sun. */
+    private static Map<String, Object> system(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null || snapshot.sunDistanceAu() <= 0) {
+            data.put("ready", false);
+            return data;
+        }
+        data.put("sunAu", snapshot.sunDistanceAu());
+        data.put("marsAu", snapshot.marsHelioDistanceAu() > 0 ? snapshot.marsHelioDistanceAu() : snapshot.marsDistanceAu());
+        data.put("jupiterAu", snapshot.jupiterHelioDistanceAu() > 0 ? snapshot.jupiterHelioDistanceAu() : snapshot.jupiterDistanceAu());
+        data.put("saturnAu", snapshot.saturnHelioDistanceAu() > 0 ? snapshot.saturnHelioDistanceAu() : snapshot.saturnDistanceAu());
+        return data;
+    }
+
+    /** Orbital speed, tilt and the next solstice. Daylight and rise/set stay off this card. */
+    private static Map<String, Object> earth(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null || snapshot.earthSpeedKmPerSec() <= 0) {
+            data.put("ready", false);
+            return data;
+        }
+        data.put("speed", snapshot.earthSpeedKmPerSec());
+        data.put("tilt", snapshot.earthAxialTiltDegrees());
+        long summer = snapshot.daysUntilSummerSolstice();
+        long winter = snapshot.daysUntilWinterSolstice();
+        data.put("solstice", summer <= winter ? "summer" : "winter");
+        data.put("solsticeDays", summer <= winter ? summer : winter);
+        return data;
+    }
+
+    private static Map<String, Object> near(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null) {
+            data.put("ready", false);
+            return data;
+        }
+        boolean any = false;
+        if (snapshot.totalPeopleInSpace() >= 0) {
+            data.put("people", snapshot.totalPeopleInSpace());
+            any = true;
+        }
+        if (snapshot.issCrew() >= 0) {
+            data.put("issCrew", snapshot.issCrew());
+            any = true;
+        }
+        if (snapshot.issAltitudeKm() > 0) {
+            data.put("issKm", Math.round(snapshot.issAltitudeKm()));
+            any = true;
+        }
+        if (!any) data.put("ready", false);
+        return data;
+    }
+
+    /** Altitudes only. Pass times are calculated in the browser for a saved place. */
+    private static Map<String, Object> passes(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null) {
+            data.put("ready", false);
+            return data;
+        }
+        boolean any = false;
+        if (snapshot.issAltitudeKm() > 0) {
+            data.put("issKm", Math.round(snapshot.issAltitudeKm()));
+            any = true;
+        }
+        if (snapshot.tiangongAltitudeKm() > 0) {
+            data.put("tiangongKm", Math.round(snapshot.tiangongAltitudeKm()));
+            any = true;
+        }
+        if (snapshot.hubbleAltitudeKm() > 0) {
+            data.put("hubbleKm", Math.round(snapshot.hubbleAltitudeKm()));
+            any = true;
+        }
+        if (!any) data.put("ready", false);
+        return data;
+    }
+
+    private static Map<String, Object> deep(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null) {
+            data.put("ready", false);
+            return data;
+        }
+        boolean any = false;
+        if (snapshot.jamesWebbDistanceKm() > 0) {
+            data.put("jwstKm", Math.round(snapshot.jamesWebbDistanceKm()));
+            any = true;
+        }
+        if (snapshot.voyager1DistanceAu() > 0) {
+            data.put("voyager1Au", snapshot.voyager1DistanceAu());
+            any = true;
+        }
+        if (snapshot.voyager2DistanceAu() > 0) {
+            data.put("voyager2Au", snapshot.voyager2DistanceAu());
+            any = true;
+        }
+        if (snapshot.newHorizonsDistanceAu() > 0) {
+            data.put("newHorizonsAu", snapshot.newHorizonsDistanceAu());
+            any = true;
+        }
+        if (!any) data.put("ready", false);
+        return data;
+    }
+
+    /** The four countdowns on the Upcoming Events card. */
+    private static Map<String, Object> seasons(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null) {
+            data.put("ready", false);
+            return data;
+        }
+        data.put("summer", snapshot.daysUntilSummerSolstice());
+        data.put("winter", snapshot.daysUntilWinterSolstice());
+        data.put("perihelion", snapshot.daysUntilPerihelion());
+        data.put("aphelion", snapshot.daysUntilAphelion());
+        return data;
+    }
+
+    /** Next shower, plus the next eclipse, for the sky-calendar card. */
+    private static Map<String, Object> sky(Instant now) {
+        MeteorShowerCalendar.Shower next = nextShower(now);
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (next == null) {
+            data.put("ready", false);
+            return data;
+        }
+        data.put("id", next.id());
+        data.put("name", next.name());
+        data.put("peakDate", next.peakDate());
+        data.put("daysToPeak", next.daysToPeak());
+        data.put("zhr", next.zhr());
+        LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
+        SkyEvents.upcoming(today, 40).stream()
+                .filter(event -> event.kind() != SkyEvents.Kind.METEOR_SHOWER)
+                .findFirst()
+                .ifPresent(eclipse -> {
+                    data.put("eclipseKey", eclipse.key());
+                    data.put("eclipseName", eclipse.name());
+                    data.put("eclipseDate", eclipse.date().toString());
+                });
+        return data;
+    }
+
+    private static MeteorShowerCalendar.Shower nextShower(Instant now) {
+        LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
+        return MeteorShowerCalendar.report(today).showers().stream()
+                .filter(shower -> shower.daysToPeak() >= 0)
+                .min(Comparator.comparingLong(MeteorShowerCalendar.Shower::daysToPeak)
+                        .thenComparing(MeteorShowerCalendar.Shower::id))
+                .orElse(null);
+    }
+
+    private static Map<String, Object> asteroids(AsteroidsReport.Page page, Instant now) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (page == null) {
+            data.put("ready", false);
+            return data;
+        }
+        AsteroidsReport.Page upcoming = page.upcoming(now, 1);
+        if (upcoming.approaches().isEmpty()) {
+            data.put("ready", false);
+            return data;
+        }
+        AsteroidsReport.Approach next = upcoming.approaches().getFirst();
+        data.put("name", next.name());
+        data.put("time", next.time());
+        data.put("distanceLd", next.distanceLd());
+        if (next.speedKmS() != null) data.put("speed", next.speedKmS());
+        return data;
+    }
+
+    private static Map<String, Object> comets(CometsReport.Page page, Instant now) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (page == null) {
+            data.put("ready", false);
+            return data;
+        }
+        CometsReport.Page upcoming = page.upcoming(LocalDate.ofInstant(now, ZoneOffset.UTC), 1);
+        if (upcoming.comets().isEmpty()) {
+            data.put("ready", false);
+            return data;
+        }
+        CometsReport.Comet next = upcoming.comets().getFirst();
+        data.put("name", next.fullname());
+        data.put("date", next.eventDate());
+        if (next.eventMag() != null) data.put("magnitude", next.eventMag());
+        return data;
+    }
+
+    /** Latest readings the history chart can graph. Not a stored series. */
+    private static Map<String, Object> history(AstronomicalSnapshot snapshot) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        if (snapshot == null || snapshot.moonPhaseName() == null) {
+            data.put("ready", false);
+            return data;
+        }
+        data.put("moonLit", snapshot.moonIlluminationPercent());
+        data.put("moonKm", Math.round(snapshot.moonDistanceKm()));
+        data.put("speed", snapshot.earthSpeedKmPerSec());
+        data.put("tidal", snapshot.tidalIndex());
+        return data;
+    }
+
     public record Sources(
             AstronomicalSnapshot snapshot,
             SpaceWeatherReport.Report weather,
             LaunchesReport.Page launches,
-            SolarActivityReport.Report solar) {}
+            SolarActivityReport.Report solar,
+            AsteroidsReport.Page asteroids,
+            CometsReport.Page comets) {}
 }

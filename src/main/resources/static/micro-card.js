@@ -29,11 +29,36 @@
   }
 
   function waitingText() {
-    if (window.I18n && I18n.t) {
-      var value = I18n.t('w_waiting');
-      if (value && value !== 'w_waiting') return value;
-    }
-    return 'Waiting for data…';
+    return tr('w_waiting') || 'Waiting for data…';
+  }
+
+  function tr(key) {
+    if (!window.I18n || !I18n.t) return '';
+    var value = I18n.t.apply(I18n, arguments);
+    return value && value !== key ? value : '';
+  }
+
+  function showerName(data) {
+    return tr('shower_' + (data && data.id)) || (data && data.name) || '';
+  }
+
+  function eclipseName(data) {
+    return tr('eclipse_' + (data && data.eclipseKey)) || (data && data.eclipseName) || '';
+  }
+
+  function nextPass() {
+    var api = window.OrbitlyPasses;
+    if (!api || typeof api.upcoming !== 'function') return null;
+    var list = api.upcoming();
+    if (!list || !list.length) return null;
+    var now = Date.now();
+    var best = null;
+    list.forEach(function (pass) {
+      var start = pass && pass.start && pass.start.getTime ? pass.start.getTime() : NaN;
+      if (!isFinite(start) || start < now - 60000) return;
+      if (!best || start < best.start.getTime()) best = pass;
+    });
+    return best;
   }
 
   var LEVEL = { quiet: 'Quiet', unsettled: 'Unsettled', active: 'Active', storm: 'Storm', strong: 'Strong storm' };
@@ -197,11 +222,17 @@
     var card = payload && payload.card;
     frame.textContent = '';
     applyPalette(frame, pal);
-    addLine(frame, 12, (payload && payload.kicker) || '', 13, pal.accent, 600);
+    addLine(frame, 12, tr('mc_kicker_' + card) || (payload && payload.kicker) || '', 13, pal.accent, 600);
     if (frame._pinned) {
       var pin = document.createElement('div');
       pin.className = 'pin';
       frame.appendChild(pin);
+    }
+    var pass = card === 'passes' ? nextPass() : null;
+    if (pass) {
+      paintClientPass(frame, pass, pal);
+      addLine(frame, 298, (payload && payload.footer) || 'Orbitly', 12, pal.muted, 600);
+      return;
     }
     if (!payload || payload.ready === false) {
       addLine(frame, 140, waitingText(), 14, pal.muted, 500);
@@ -216,7 +247,18 @@
     else if (card === 'launches') paintLaunch(frame, data, pal);
     else if (card === 'events') paintEvents(frame, data, pal);
     else if (card === 'solar') paintSolar(frame, data, pal);
-    addLine(frame, 298, payload.footer || 'Orbitly', 12, pal.muted, 600);
+    else if (card === 'radiant') paintRadiant(frame, data, pal);
+    else if (card === 'system') paintSystem(frame, data, pal);
+    else if (card === 'earth') paintEarth(frame, data, pal);
+    else if (card === 'near') paintNear(frame, data, pal);
+    else if (card === 'passes') paintPasses(frame, data, pal);
+    else if (card === 'deep') paintDeep(frame, data, pal);
+    else if (card === 'seasons') paintSeasons(frame, data, pal);
+    else if (card === 'sky') paintSky(frame, data, pal);
+    else if (card === 'asteroids') paintAsteroids(frame, data, pal);
+    else if (card === 'comets') paintComets(frame, data, pal);
+    else if (card === 'history') paintHistory(frame, data, pal);
+    addLine(frame, 298, (payload && payload.footer) || 'Orbitly', 12, pal.muted, 600);
   }
 
   function paintMoon(frame, data, pal) {
@@ -401,6 +443,153 @@
     addLine(frame, 264, data.cme ? 'CME en route' : 'No CME en route', 13, pal.muted, 500);
   }
 
+  function paintRadiant(frame, data, pal) {
+    addLine(frame, 44, showerName(data), 24, pal.white, 600);
+    addLine(frame, 84, tr('meteor_radiant', data.constellation || '—') || ('Radiant in ' + (data.constellation || '—')), 14, pal.accent, 500);
+    addLine(frame, 114, dayYear(data.peakDate), 15, pal.white, 500);
+    addLine(frame, 140, data.daysToPeak == null ? '—' : (tr('mc_in_days', data.daysToPeak) || ('In ' + data.daysToPeak + ' days')), 14, pal.muted, 500);
+    addLine(frame, 176, tr('mc_per_hour', data.zhr == null ? '—' : data.zhr) || ('Up to ' + (data.zhr == null ? '—' : data.zhr) + ' an hour'), 16, pal.white, 600);
+    addLine(frame, 210, tr('mc_km_s', data.speed == null ? '—' : data.speed) || ((data.speed == null ? '—' : data.speed) + ' km/s'), 15, pal.muted, 500);
+  }
+
+  function auLine(value) {
+    if (value == null || value === '') return '—';
+    return tr('mc_au', Number(value)) || (Number(value).toFixed(2) + ' AU');
+  }
+
+  function paintSystem(frame, data, pal) {
+    var rows = [
+      [tr('mc_sun_earth') || 'Sun → Earth', data.sunAu],
+      [tr('mc_mars') || 'Mars', data.marsAu],
+      [tr('mc_jupiter') || 'Jupiter', data.jupiterAu],
+      [tr('mc_saturn') || 'Saturn', data.saturnAu]
+    ];
+    var y = 48;
+    rows.forEach(function (row) {
+      addLine(frame, y, row[0], 13, pal.muted, 500);
+      addLine(frame, y + 16, auLine(row[1]), 22, pal.white, 600);
+      y += 54;
+    });
+  }
+
+  function paintEarth(frame, data, pal) {
+    addLine(frame, 44, tr('earth_orbital_speed') || 'Orbital speed', 13, pal.muted, 500);
+    addLine(frame, 62, tr('mc_speed_kms', data.speed == null ? 0 : data.speed) || (Number(data.speed).toFixed(1) + ' km/s'), 28, pal.accent, 600);
+    addLine(frame, 112, tr('earth_axial_tilt') || 'Axial tilt', 13, pal.muted, 500);
+    addLine(frame, 130, (data.tilt == null ? '—' : Number(data.tilt).toFixed(1)) + '°', 26, pal.white, 600);
+    var which = data.solstice === 'winter' ? (tr('ev_winter_solstice') || 'Winter solstice') : (tr('ev_summer_solstice') || 'Summer solstice');
+    addLine(frame, 184, which, 14, pal.muted, 500);
+    addLine(frame, 206, data.solsticeDays == null ? '—' : (tr('mc_in_days', data.solsticeDays) || ('In ' + data.solsticeDays + ' days')), 18, pal.white, 600);
+  }
+
+  function paintNear(frame, data, pal) {
+    addLine(frame, 44, tr('mc_people') || 'People in space', 13, pal.muted, 500);
+    addLine(frame, 62, data.people == null ? '—' : String(data.people), 48, pal.accent, 600);
+    addLine(frame, 130, tr('mc_iss_crew') || 'ISS crew', 13, pal.muted, 500);
+    addLine(frame, 148, data.issCrew == null ? '—' : String(data.issCrew), 28, pal.white, 600);
+    addLine(frame, 196, tr('mc_iss_alt') || 'ISS altitude', 13, pal.muted, 500);
+    addLine(frame, 214, data.issKm == null ? '—' : (tr('mc_km', data.issKm) || (data.issKm + ' km')), 20, pal.white, 600);
+  }
+
+  function paintPasses(frame, data, pal) {
+    var rows = [
+      [tr('sat_iss') || 'ISS', data.issKm],
+      [tr('sat_tiangong') || 'Tiangong', data.tiangongKm],
+      [tr('sat_hubble') || 'Hubble', data.hubbleKm]
+    ];
+    var y = 44;
+    rows.forEach(function (row) {
+      if (row[1] == null) return;
+      addLine(frame, y, row[0], 13, pal.muted, 500);
+      addLine(frame, y + 16, tr('mc_km', row[1]) || (row[1] + ' km'), 22, pal.white, 600);
+      y += 52;
+    });
+    addLine(frame, 230, tr('mc_add_location') || 'Add a location for pass times', 13, pal.muted, 500);
+  }
+
+  function paintClientPass(frame, pass, pal) {
+    var name = tr('sat_' + pass.key) || pass.key || '';
+    addLine(frame, 44, tr('mc_next_pass') || 'Next pass', 13, pal.muted, 500);
+    addLine(frame, 64, name, 26, pal.white, 600);
+    var start = pass.start && pass.start.toISOString ? pass.start.toISOString() : '';
+    addLine(frame, 110, countdown(start), 36, pal.amber, 600, { 'data-countdown': '1', 'data-pass': '1' });
+    addLine(frame, 164, clockLabel(start), 16, pal.white, 500);
+    addLine(frame, 196, tr('passes_max', pass.maxEl) || (Math.round(pass.maxEl) + '°'), 22, pal.accent, 600);
+    if (pass.visible) addLine(frame, 232, tr('passes_visible') || 'Visible', 13, pal.green, 500);
+  }
+
+  function paintDeep(frame, data, pal) {
+    var rows = [
+      [tr('mc_jwst') || 'JWST', data.jwstKm == null ? '' : (tr('mc_km', data.jwstKm) || (data.jwstKm + ' km'))],
+      [tr('mc_voyager1') || 'Voyager 1', data.voyager1Au == null ? '' : auLine(data.voyager1Au)],
+      [tr('mc_voyager2') || 'Voyager 2', data.voyager2Au == null ? '' : auLine(data.voyager2Au)],
+      [tr('mc_new_horizons') || 'New Horizons', data.newHorizonsAu == null ? '' : auLine(data.newHorizonsAu)]
+    ];
+    var y = 44;
+    rows.forEach(function (row) {
+      if (!row[1]) return;
+      addLine(frame, y, row[0], 13, pal.muted, 500);
+      addLine(frame, y + 16, row[1], 18, pal.white, 600);
+      y += 52;
+    });
+  }
+
+  function paintSeasons(frame, data, pal) {
+    var rows = [
+      { name: tr('ev_summer_solstice') || 'Summer solstice', days: data.summer },
+      { name: tr('ev_winter_solstice') || 'Winter solstice', days: data.winter },
+      { name: tr('ev_perihelion') || 'Perihelion', days: data.perihelion },
+      { name: tr('ev_aphelion') || 'Aphelion', days: data.aphelion }
+    ].filter(function (row) { return row.days != null; });
+    rows.sort(function (a, b) { return Number(a.days) - Number(b.days); });
+    var y = 44;
+    rows.forEach(function (row) {
+      addLine(frame, y, row.name, 13, pal.muted, 500);
+      addLine(frame, y + 16, tr('mc_in_days', row.days) || ('In ' + row.days + ' days'), 16, pal.white, 600);
+      y += 52;
+    });
+  }
+
+  function paintSky(frame, data, pal) {
+    meteorIcon(canvas(frame, 80, 28, (W - 80) / 2, 34), pal.accent);
+    addLine(frame, 68, showerName(data), 20, pal.white, 600);
+    addLine(frame, 96, dayLabel(data.peakDate), 14, pal.accent, 500);
+    addLine(frame, 116, data.daysToPeak == null ? '—' : (tr('mc_in_days', data.daysToPeak) || ('In ' + data.daysToPeak + ' days')), 13, pal.muted, 500);
+    if (data.eclipseName || data.eclipseKey) {
+      addLine(frame, 156, tr('mc_next_eclipse') || 'Next eclipse', 13, pal.muted, 500);
+      addLine(frame, 174, eclipseName(data), 16, pal.white, 600);
+      addLine(frame, 202, dayYear(data.eclipseDate), 14, pal.accent, 500);
+    }
+  }
+
+  function paintAsteroids(frame, data, pal) {
+    addLine(frame, 44, data.name || '', 20, pal.white, 600);
+    addLine(frame, 84, tr('mc_miss') || 'Miss distance', 13, pal.muted, 500);
+    addLine(frame, 102, tr('mc_ld', data.distanceLd == null ? 0 : data.distanceLd) || (Number(data.distanceLd).toFixed(1) + ' LD'), 28, pal.amber, 600);
+    addLine(frame, 150, countdown(data.time), 26, pal.accent, 600, { 'data-countdown': '1' });
+    addLine(frame, 190, dayLabel(data.time), 14, pal.white, 500);
+    if (data.speed != null) addLine(frame, 220, tr('mc_speed_kms', data.speed) || (Number(data.speed).toFixed(1) + ' km/s'), 14, pal.muted, 500);
+  }
+
+  function paintComets(frame, data, pal) {
+    addLine(frame, 48, data.name || '', 20, pal.white, 600);
+    addLine(frame, 96, dayYear(data.date), 16, pal.accent, 500);
+    if (data.magnitude != null) {
+      addLine(frame, 136, tr('mc_magnitude', data.magnitude) || ('Magnitude ' + Number(data.magnitude).toFixed(1)), 18, pal.white, 600);
+    }
+  }
+
+  function paintHistory(frame, data, pal) {
+    addLine(frame, 44, tr('mc_latest') || 'Latest reading', 13, pal.muted, 500);
+    addLine(frame, 66, tr('mc_moon_lit', data.moonLit == null ? '—' : data.moonLit) || ('Moon ' + data.moonLit + '%'), 22, pal.moon, 600);
+    addLine(frame, 110, tr('mc_moon_km') || 'Moon distance', 13, pal.muted, 500);
+    addLine(frame, 128, data.moonKm == null ? '—' : (tr('mc_km', data.moonKm) || (data.moonKm + ' km')), 18, pal.white, 600);
+    addLine(frame, 168, tr('earth_orbital_speed') || 'Orbital speed', 13, pal.muted, 500);
+    addLine(frame, 186, tr('mc_speed_kms', data.speed == null ? 0 : data.speed) || (Number(data.speed).toFixed(1) + ' km/s'), 18, pal.white, 600);
+    addLine(frame, 224, tr('mc_tidal') || 'Tidal index', 13, pal.muted, 500);
+    addLine(frame, 242, tr('mc_tidal_value', data.tidal == null ? 0 : data.tidal) || Number(data.tidal).toFixed(2), 18, pal.accent, 600);
+  }
+
   function fit(host) {
     var frame = host.shadowRoot && host.shadowRoot.querySelector('.frame');
     if (!frame) return;
@@ -440,6 +629,10 @@
       document.addEventListener('orbitly:translated', this._onLang);
       this._onSnap = function () { if (this.getAttribute('live') != null) this.refresh(); }.bind(this);
       document.addEventListener('orbitly:snapshot', this._onSnap);
+      this._onPasses = function () {
+        if (this.getAttribute('card') === 'passes') this.render();
+      }.bind(this);
+      document.addEventListener('orbitly:passes', this._onPasses);
       if (typeof ResizeObserver === 'function') {
         this._observer = new ResizeObserver(function () { fit(this); }.bind(this));
         this._observer.observe(this);
@@ -461,6 +654,7 @@
       document.removeEventListener('orbitly:night', this._onNight);
       document.removeEventListener('orbitly:translated', this._onLang);
       document.removeEventListener('orbitly:snapshot', this._onSnap);
+      document.removeEventListener('orbitly:passes', this._onPasses);
       if (this._observer) this._observer.disconnect();
       clearInterval(this._timer);
       clearInterval(this._poll);
@@ -498,8 +692,14 @@
 
     tick() {
       var node = this.shadowRoot && this.shadowRoot.querySelector('[data-countdown]');
-      var net = this._payload && this._payload.data && this._payload.data.net;
-      if (node && net) node.textContent = countdown(net);
+      if (!node) return;
+      if (node.getAttribute('data-pass') != null) {
+        var pass = nextPass();
+        if (pass && pass.start && pass.start.toISOString) node.textContent = countdown(pass.start.toISOString());
+        return;
+      }
+      var net = this._payload && this._payload.data && (this._payload.data.net || this._payload.data.time);
+      if (net) node.textContent = countdown(net);
     }
   }
 
