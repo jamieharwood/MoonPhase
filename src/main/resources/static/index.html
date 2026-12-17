@@ -3,6 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function () {
+      var key = 'orbitly.tv';
+      var on = false;
+      try {
+        on = sessionStorage.getItem(key) === '1';
+        if (!on && /(?:^|[?&])tv=1(?:&|$)/.test(location.search || '')) on = true;
+        if (!on && navigator.userAgent && navigator.userAgent.indexOf('OrbitlyTV') !== -1) on = true;
+        if (!on) return;
+        sessionStorage.setItem(key, '1');
+        location.replace('/tv.html');
+      } catch (e) {}
+    })();
+  </script>
   <title>Orbitly — almost live</title>
   <meta name="description" content="Orbitly is a free, ad-free night sky dashboard: moon phase, ISS position, aurora Kp, sky events and people in space, updated almost live.">
   <link rel="canonical" href="https://getorbitly.app/">
@@ -873,7 +887,7 @@
        green light gets through, animations, emoji, chart and images included. -->
   <div class="night-filter night-filter-grey" aria-hidden="true"></div>
   <div class="night-filter night-filter-red" aria-hidden="true"></div>
-  <script src="i18n.js?v=35"></script>
+  <script src="i18n.js?v=36"></script>
   <script src="micro-card.js?v=3"></script>
   <script src="location.js?v=2"></script>
   <script src="vendor/astronomy.browser.min.js?v=2.1.19"></script>
