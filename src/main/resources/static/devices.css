@@ -224,17 +224,23 @@ html[data-night="on"] body.board .note,
 html[data-night="on"] body.board button { color: #d0d0d0; border-color: #3c3c3c; background: #161616; }
 
 #compact-btn, #devices-link { max-width: 12rem; }
+/* .tour-btn { display: inline-flex } beats the hidden attribute. SHOW_DEVICES_LINK in index.html sets it. */
+#devices-link[hidden] { display: none !important; }
 
 .compact-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 220px));
-  gap: 1.5rem 1.25rem;
+  /* One column on a Z Fold cover (~344px); several once the inner screen or a desktop is wide enough. */
+  grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 220px));
+  gap: 1rem 0.9rem;
   justify-content: center;
-  padding: 1.25rem 1rem 3rem;
+  padding: 1rem max(0.75rem, env(safe-area-inset-right)) 3rem max(0.75rem, env(safe-area-inset-left));
+}
+@media (max-width: 420px) {
+  .compact-grid { grid-template-columns: minmax(0, 240px); }
 }
 /* display:grid above overrides the hidden attribute. */
 .compact-grid[hidden] { display: none; }
-.compact-grid orbitly-micro-card { width: 100%; height: auto; aspect-ratio: 172 / 320; }
+.compact-grid orbitly-micro-card { width: 100%; min-width: 0; height: auto; aspect-ratio: 172 / 320; }
 html[data-compact="on"] main.card-grid { display: none; }
 
 @media (max-width: 640px) {

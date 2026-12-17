@@ -190,6 +190,19 @@ test('the devices header uses the same pill as the dashboard, and a display page
   }
 });
 
+test('the dashboard hides the Devices link until SHOW_DEVICES_LINK is turned on', () => {
+  const dashboard = read('index.html');
+  const css = read('devices.css');
+  const devices = read('devices.html');
+  assert.match(dashboard, /var SHOW_DEVICES_LINK = false;/);
+  assert.match(dashboard, /<a class="tour-btn" id="devices-link" href="\/devices"[^>]*\shidden>/);
+  assert.match(dashboard, /if \(SHOW_DEVICES_LINK\) document\.getElementById\('devices-link'\)\.hidden = false;/);
+  // .tour-btn sets display:inline-flex, which would otherwise beat the hidden attribute.
+  assert.match(css, /#devices-link\[hidden\]\s*\{[^}]*display:\s*none\s*!important/);
+  assert.match(devices, /data-i18n="dev_home">Dashboard<\/a>/);
+  assert.doesNotMatch(devices, /SHOW_DEVICES_LINK|id="devices-link"/);
+});
+
 test('the devices page adds a slot instead of linking three fixed ones', () => {
   const html = read('devices.html');
   assert.match(html, /id="virtual-add"/);
