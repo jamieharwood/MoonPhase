@@ -1529,18 +1529,30 @@ footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.5rem;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.5rem;
   max-width: 1400px;
   margin: 0 auto;
   padding: 1.5rem;
 }
 
-/* The Ko-fi badge stays with the Snap badge so the footer remains three columns. */
+/* Ko-fi, GitHub Sponsors, and the store badges stay one group so the footer remains three columns. */
 .footer-aside {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 1.25rem;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* Snap and Home Assistant sit side by side, at the same height. */
+.footer-stores {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: none;
 }
 
 .footer-kofi {
@@ -1566,8 +1578,75 @@ footer {
   transition: box-shadow 0.3s;
 }
 
-.footer-snap:hover { box-shadow: 0 0 12px var(--text-glow); }
-.footer-snap:focus-visible { outline: 2px solid var(--text-glow); outline-offset: 3px; }
+.footer-snap:hover,
+.footer-hacs:hover { box-shadow: 0 0 12px var(--text-glow); }
+.footer-snap:focus-visible,
+.footer-hacs:focus-visible { outline: 2px solid var(--text-glow); outline-offset: 3px; }
+
+/* Home Assistant / HACS badge, the same 44px band as the Snap Store badge.
+   Dark fill beside the dark Snap badge; light themes swap to the light Snap treatment. */
+.footer-hacs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 44px;
+  padding: 0 0.7rem 0 0.4rem;
+  border: 1px solid #cdcdcd;
+  border-radius: 8px;
+  background: #252525;
+  color: #ffffff;
+  text-decoration: none;
+  text-shadow: none;
+  line-height: 1;
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: normal;
+  text-transform: none;
+  transition: box-shadow 0.3s;
+}
+
+.hacs-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: block;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #18bcf2;
+  color: #ffffff;
+  border-radius: 6px;
+}
+
+.hacs-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+}
+
+.hacs-kicker {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.hacs-name {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+html[data-theme="light"] .footer-hacs,
+html[data-theme="mission"] .footer-hacs,
+html[data-theme="daylight"] .footer-hacs {
+  background: #ffffff;
+  color: #111111;
+  border-color: #cdcdcd;
+}
 
 .snap-badge {
   display: block;
@@ -1592,11 +1671,21 @@ html[data-theme="daylight"] .snap-badge-light { display: block; }
   .near-card { grid-row: span 1; }
 }
 
-/* The supporter link plus the badge is wider than the old third column.
-   Stack once the row would crowd the refresh note, including the longer translations. */
-@media (max-width: 1000px) {
+/* The supporter links plus both store badges are wider than the old third column.
+   Stack once the row would crowd the refresh note, including the longer translations.
+   The two store badges stay side by side; a cover screen still has room for the pair. */
+@media (max-width: 1240px) {
   .footer-inner { flex-direction: column; text-align: center; gap: 0.85rem; }
-  .footer-aside { flex-direction: column; gap: 0.75rem; }
+  .footer-aside {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .footer-inner { padding-left: 1rem; padding-right: 1rem; }
 }
 
 html[data-theme="monochrome"] .card,
@@ -1606,9 +1695,22 @@ html[data-theme="monochrome"] .menu-dropdown,
 html[data-theme="monochrome"] .metric-select,
 html[data-theme="monochrome"] .toast,
 html[data-theme="monochrome"] .footer-snap,
+html[data-theme="monochrome"] .footer-hacs,
+html[data-theme="monochrome"] .hacs-mark,
 html[data-theme="monochrome"] .moon-cycle-track,
 html[data-theme="monochrome"] .moon-cycle-fill {
   border-radius: 0;
+}
+
+html[data-theme="monochrome"] .footer-hacs {
+  background: #000000;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+html[data-theme="monochrome"] .hacs-mark {
+  background: #ffffff;
+  color: #000000;
 }
 
 html[data-theme="monochrome"] .header-title,
@@ -1712,6 +1814,8 @@ html[data-theme="neon"] .menu-dropdown,
 html[data-theme="neon"] .metric-select,
 html[data-theme="neon"] .toast,
 html[data-theme="neon"] .footer-snap,
+html[data-theme="neon"] .footer-hacs,
+html[data-theme="neon"] .hacs-mark,
 html[data-theme="neon"] .moon-cycle-track,
 html[data-theme="neon"] .moon-cycle-fill {
   border-radius: 0;
@@ -1722,7 +1826,7 @@ html[data-theme="neon"] .moon-cycle-fill {
    eyes keep their sensitivity. It replaces the chosen theme, which comes back when it is off.
    The palette is in greys; the two filter layers then turn every pixel into red of the same
    brightness, which also covers what the palette cannot reach (the animated moon and flybys,
-   emoji, the chart and the Snap Store badge). */
+   emoji, the chart, the Snap Store badge and the Home Assistant badge). */
 html[data-night="on"],
 html[data-night="on"] body {
   --bg-deep:        #000000;
@@ -1751,6 +1855,17 @@ html[data-night="on"] body {
 }
 
 html[data-night="on"] body { background: #000000; }
+
+html[data-night="on"] .footer-hacs {
+  background: #161616;
+  color: #d8d8d8;
+  border-color: #3c3c3c;
+}
+
+html[data-night="on"] .hacs-mark {
+  background: #d8d8d8;
+  color: #161616;
+}
 
 .night-filter { display: none; }
 

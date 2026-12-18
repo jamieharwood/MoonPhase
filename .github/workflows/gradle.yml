@@ -81,6 +81,9 @@ jobs:
     - name: Service worker precache
       run: node --test src/test/js/service-worker.test.mjs
 
+    - name: Footer store badges
+      run: node --test src/test/js/footer.test.mjs
+
     - name: Virtual display slots
       run: node --test src/test/js/device-slots.test.mjs
 

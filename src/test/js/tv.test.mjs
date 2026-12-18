@@ -221,7 +221,7 @@ test('the dashboard redirects into TV mode only after the session, query or wrap
 });
 
 test('TV mode stays out of the service worker precache', () => {
-  assert.match(worker, /var CACHE = 'orbitly-v68';/);
+  assert.match(worker, /var CACHE = 'orbitly-v69';/);
   const list = worker.match(/var PRECACHE = \[([\s\S]*?)\];/);
   const cached = [...list[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
   assert.equal(cached.includes('/tv.html'), false);
