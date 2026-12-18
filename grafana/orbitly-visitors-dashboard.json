@@ -23,7 +23,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "time": {
     "from": "now-7d",
     "to": "now"
@@ -52,7 +52,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"orbitly\"} [$__range]))",
+          "expr": "sum(count_over_time({service_name=\"orbitly\", source=\"web\"} [$__range]))",
           "queryType": "instant"
         }
       ],
@@ -95,7 +95,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"orbitly\", event=\"load\"} [$__range]))",
+          "expr": "sum(count_over_time({service_name=\"orbitly\", source=\"web\", event=\"load\"} [$__range]))",
           "queryType": "instant"
         }
       ],
@@ -137,7 +137,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum(count_over_time({service_name=\"orbitly\", event=\"reload\"} [$__range]))",
+          "expr": "sum(count_over_time({service_name=\"orbitly\", source=\"web\", event=\"reload\"} [$__range]))",
           "queryType": "instant"
         }
       ],
@@ -179,7 +179,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "count(sum by (visitor) (count_over_time({service_name=\"orbitly\"} | json visitor [$__range])))",
+          "expr": "count(sum by (visitor) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json visitor [$__range])))",
           "queryType": "instant"
         }
       ],
@@ -222,7 +222,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (event) (count_over_time({service_name=\"orbitly\"} [$__interval]))",
+          "expr": "sum by (event) (count_over_time({service_name=\"orbitly\", source=\"web\"} [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{event}}"
         }
@@ -262,7 +262,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "count(sum by (visitor) (count_over_time({service_name=\"orbitly\"} | json visitor [1d])))",
+          "expr": "count(sum by (visitor) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json visitor [1d])))",
           "queryType": "range",
           "legendFormat": "visitors"
         }
@@ -302,7 +302,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (country) (count_over_time({service_name=\"orbitly\"} | json country [$__interval]))",
+          "expr": "sum by (country) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json country [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{country}}"
         }
@@ -344,7 +344,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (city, country) (count_over_time({service_name=\"orbitly\"} | json city, country | city != \"\" [$__interval]))",
+          "expr": "sum by (city, country) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json city, country | city != \"\" [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{city}}, {{country}}"
         }
@@ -386,7 +386,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (referrer) (count_over_time({service_name=\"orbitly\"} | json referrer | referrer != \"\" [$__interval]))",
+          "expr": "sum by (referrer) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json referrer | referrer != \"\" [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{referrer}}"
         }
@@ -428,7 +428,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (browser) (count_over_time({service_name=\"orbitly\"} | json browser [$__interval]))",
+          "expr": "sum by (browser) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json browser [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{browser}}"
         }
@@ -476,7 +476,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (os) (count_over_time({service_name=\"orbitly\"} | json os [$__interval]))",
+          "expr": "sum by (os) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json os [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{os}}"
         }
@@ -524,7 +524,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (device) (count_over_time({service_name=\"orbitly\"} | json device [$__interval]))",
+          "expr": "sum by (device) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json device [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{device}}"
         }
@@ -572,7 +572,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (theme) (count_over_time({service_name=\"orbitly\"} | json theme [$__interval]))",
+          "expr": "sum by (theme) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json theme [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{theme}}"
         }
@@ -620,7 +620,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (language) (count_over_time({service_name=\"orbitly\"} | json language [$__interval]))",
+          "expr": "sum by (language) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json language [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{language}}"
         }
@@ -668,7 +668,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (graphic) (count_over_time({service_name=\"orbitly\"} | json graphic [$__interval]))",
+          "expr": "sum by (graphic) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json graphic [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{graphic}}"
         }
@@ -716,7 +716,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (installed_app) (count_over_time({service_name=\"orbitly\"} | json installed_app [$__interval]))",
+          "expr": "sum by (installed_app) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json installed_app [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{installed_app}}"
         }
@@ -764,7 +764,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (night) (count_over_time({service_name=\"orbitly\"} | json night [$__interval]))",
+          "expr": "sum by (night) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json night [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{night}}"
         }
@@ -812,7 +812,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (host) (count_over_time({service_name=\"orbitly\"} | json host | host != \"\" [$__interval]))",
+          "expr": "sum by (host) (count_over_time({service_name=\"orbitly\", source=\"web\"} | json host | host != \"\" [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{host}}"
         }
@@ -855,7 +855,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "{service_name=\"orbitly\"} | json | line_format \"{{.host}}  {{.event}}  {{.country}} {{.city}}  ·  {{.browser}} on {{.os}} ({{.device}})  ·  {{.screen}}  ·  {{.referrer}}\"",
+          "expr": "{service_name=\"orbitly\", source=\"web\"} | json | line_format \"{{.host}}  {{.event}}  {{.country}} {{.city}}  ·  {{.browser}} on {{.os}} ({{.device}})  ·  {{.screen}}  ·  {{.referrer}}\"",
           "queryType": "range"
         }
       ],
@@ -869,6 +869,258 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Home Assistant installs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "count(sum by (visitor) (count_over_time({service_name=\"orbitly\", source=\"ha\"} | json visitor [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Home Assistant installs that polled Orbitly in the selected range. The integration polls every 15 minutes; each install and version is counted once per UTC day. IDs change every day, so over several days this adds each day's installs."
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "HA Analytics active",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 55,
+        "w": 12,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "last_over_time({service_name=\"orbitly\", source=\"hacs\"} | json | unwrap ha_analytics_active [$__range])",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Active Orbitly installs reported by analytics.home-assistant.io. One sample a day. Zero when the orbitly integration is absent from that file."
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Daily active Home Assistant installs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 14,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "count(sum by (visitor) (count_over_time({service_name=\"orbitly\", source=\"ha\"} | json visitor [1d])))",
+          "queryType": "range",
+          "legendFormat": "installs"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "timeFrom": "30d",
+      "description": "Distinct Home Assistant installs per UTC day, from User-Agent OrbitlyHomeAssistant on /api/data and /api/sky-events."
+    },
+    {
+      "id": 23,
+      "type": "piechart",
+      "title": "Home Assistant versions",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 59,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (version) (count_over_time({service_name=\"orbitly\", source=\"ha\"} | json version [$__range]))",
+          "queryType": "range",
+          "legendFormat": "{{version}}"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "values": false
+        },
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ]
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Version split of daily Home Assistant sightings in the selected range. One install on one version counts once per UTC day."
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Home Assistant Analytics active installs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "max_over_time({service_name=\"orbitly\", source=\"hacs\"} | json | unwrap ha_analytics_active [1d])",
+          "queryType": "range",
+          "legendFormat": "active"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "timeFrom": "30d",
+      "description": "Daily total from Home Assistant Analytics for the orbitly custom integration."
+    },
+    {
+      "id": 25,
+      "type": "logs",
+      "title": "Home Assistant Analytics versions",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 67,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{service_name=\"orbitly\", source=\"hacs\"}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "The day's version breakdown shipped with the Analytics total."
     }
   ],
   "templating": {

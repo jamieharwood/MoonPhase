@@ -63,6 +63,7 @@ class LokiShipperTest {
         assertEquals(2, streams.size());
         JsonNode load = streams.get(0);
         assertEquals("orbitly", load.get("stream").get("service_name").asString());
+        assertEquals("web", load.get("stream").get("source").asString());
         assertEquals("load", load.get("stream").get("event").asString());
         assertEquals("1796378400000000000", load.get("values").get(0).get(0).asString());
         assertEquals("{\"event\":\"load\",\"country\":\"GB\"}", load.get("values").get(0).get(1).asString());
