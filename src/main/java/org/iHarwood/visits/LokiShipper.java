@@ -25,9 +25,11 @@ import java.time.Instant;
 
 /**
  * Pushes visit records to Grafana Cloud Loki with its HTTP push API, in batches every
- * {@code app.visits.flush-ms}. Each record is one JSON log line in the stream
- * {@code {service_name="orbitly", source="web", event="load|reload|back_forward"}}; everything
- * else (country, city, browser, visitor…) is in the line, for LogQL's {@code | json}.
+ * {@code app.visits.flush-ms}. Each record is one JSON log line in a stream
+ * {@code {service_name="orbitly", source="…", event="…"}}. Web visits use {@code source="web"}
+ * and {@code event="load|reload|back_forward"}. Home Assistant install sightings use
+ * {@code source="ha"} and the daily Analytics total uses {@code source="hacs"}. Everything else
+ * (country, visitor, version…) is in the line, for LogQL's {@code | json}.
  *
  * <p>While Loki is unreachable the records wait in memory (up to {@code app.visits.max-queue},
  * oldest dropped first) and go with the next successful push. Without Loki settings nothing is
@@ -39,7 +41,9 @@ public class LokiShipper {
     private static final Logger logger = LoggerFactory.getLogger(LokiShipper.class);
     private static final int BATCH = 500;
 
-    record Entry(long epochNanos, String event, String line) {}
+    record Entry(long epochNanos, String source, String event, String line) {}
+
+    private record StreamKey(String source, String event) {}
 
     private final VisitProperties properties;
     private final JsonMapper json;
@@ -65,11 +69,15 @@ public class LokiShipper {
     }
 
     public void enqueue(VisitRecord record, String line) {
-        if (!properties.getLoki().isConfigured()) return;
-        Instant time = record.time();
+        enqueue("web", record.event(), record.time(), line);
+    }
+
+    /** One JSON line on the {@code source} stream ({@code web}, {@code ha} or {@code hacs}). */
+    public void enqueue(String source, String event, Instant time, String line) {
+        if (!properties.getLoki().isConfigured() || time == null || line == null) return;
         long nanos = time.getEpochSecond() * 1_000_000_000L + time.getNano();
         synchronized (queue) {
-            queue.addLast(new Entry(nanos, record.event(), line));
+            queue.addLast(new Entry(nanos, source, event, line));
             while (queue.size() > properties.getMaxQueue()) queue.pollFirst();
         }
     }
@@ -102,15 +110,16 @@ public class LokiShipper {
         flush();
     }
 
-    /** Loki's push body: one stream per event type, values as [nanosecond timestamp, line]. */
+    /** Loki's push body: one stream per source and event, values as [nanosecond timestamp, line]. */
     String payload(List<Entry> batch) {
-        Map<String, List<List<String>>> byEvent = new LinkedHashMap<>();
+        Map<StreamKey, List<List<String>>> byStream = new LinkedHashMap<>();
         for (Entry e : batch) {
-            byEvent.computeIfAbsent(e.event(), k -> new ArrayList<>()).add(List.of(Long.toString(e.epochNanos()), e.line()));
+            byStream.computeIfAbsent(new StreamKey(e.source(), e.event()), k -> new ArrayList<>())
+                    .add(List.of(Long.toString(e.epochNanos()), e.line()));
         }
         List<Map<String, Object>> streams = new ArrayList<>();
-        byEvent.forEach((event, values) -> streams.add(Map.of(
-                "stream", Map.of("service_name", "orbitly", "source", "web", "event", event),
+        byStream.forEach((key, values) -> streams.add(Map.of(
+                "stream", Map.of("service_name", "orbitly", "source", key.source(), "event", key.event()),
                 "values", values)));
         return json.writeValueAsString(Map.of("streams", streams));
     }
