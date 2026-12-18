@@ -62,7 +62,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=28">
   <link rel="stylesheet" href="devices.css?v=5">
   <link rel="stylesheet" href="tides.css?v=7">
   <link rel="stylesheet" href="orrery.css?v=4">
@@ -871,10 +871,21 @@
       <div class="footer-aside">
         <a href='https://ko-fi.com/F1F24JHIW' target='_blank' rel='noopener' class='footer-kofi'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi3.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
         <iframe src="https://github.com/sponsors/jamieharwood/button" title="Sponsor jamieharwood" height="32" width="114" style="border: 0; border-radius: 6px;"></iframe>
-        <a href="https://snapcraft.io/orbitly" target="_blank" rel="noopener" class="footer-snap">
-          <img class="snap-badge snap-badge-dark" alt="Get it from the Snap Store" src="https://snapcraft.io/en/dark/install.svg" height="44">
-          <img class="snap-badge snap-badge-light" alt="Get it from the Snap Store" src="https://snapcraft.io/en/light/install.svg" height="44">
-        </a>
+        <div class="footer-stores">
+          <a href="https://snapcraft.io/orbitly" target="_blank" rel="noopener" class="footer-snap">
+            <img class="snap-badge snap-badge-dark" alt="Get it from the Snap Store" src="https://snapcraft.io/en/dark/install.svg" height="44">
+            <img class="snap-badge snap-badge-light" alt="Get it from the Snap Store" src="https://snapcraft.io/en/light/install.svg" height="44">
+          </a>
+          <a href="https://github.com/jamieharwood/orbitly-ha-integration" target="_blank" rel="noopener" class="footer-hacs"> <!-- // pragma: allowlist secret -->
+            <svg class="hacs-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d="M12 3.4 3.6 10.8h2.2V20h4.5v-5.2h3.4V20h4.5v-9.2h2.2L12 3.4z"/>
+            </svg>
+            <span class="hacs-copy">
+              <span class="hacs-kicker">Home Assistant</span>
+              <span class="hacs-name">HACS</span>
+            </span>
+          </a>
+        </div>
       </div>
     </div>
   </footer>
