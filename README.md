@@ -267,7 +267,7 @@ IP addresses are not sent to Grafana. Bots are dropped. A browser that sends Glo
 
 ### Home Assistant
 
-The Orbitly Home Assistant integration polls `GET /api/data` and `GET /api/sky-events` with `User-Agent: OrbitlyHomeAssistant/<version> (+https://getorbitly.app)`. The first poll each UTC day for an install and version is recorded (`source="ha"`): `time`, the same anonymous daily `visitor` id, and `version`. Later polls that day are not shipped, so a 15-minute poll does not fill Loki. The address and the full user agent are not kept.
+The Orbitly Home Assistant integration polls `GET /api/data` and `GET /api/sky-events` with `User-Agent: OrbitlyHomeAssistant/<version> (+https://getorbitly.app)`. The first poll each UTC day for an install and version is recorded (`source="ha"`): `time`, the same anonymous daily `visitor` id, `version`, and `country` from Cloudflare's `CF-IPCountry` (`local` on the home network, `unknown` when Cloudflare did not send a country). Later polls that day are not shipped, so a 15-minute poll does not fill Loki. The address and the full user agent are not kept.
 
 When the three Loki settings are set, a daily job (04:20 UTC, or `APP_VISITS_HA_ANALYTICS_CRON`) fetches [Home Assistant Analytics](https://analytics.home-assistant.io/custom_integrations.json) and ships one line (`source="hacs"`) with `ha_analytics_active` and the `versions` object for the `orbitly` integration. A missing entry is recorded as `0`. A failed fetch is logged and skipped; the dashboard and the clock keep running. `APP_VISITS_ENABLED=false` turns web visits and both Home Assistant records off.
 
@@ -281,7 +281,7 @@ When the three Loki settings are set, a daily job (04:20 UTC, or `APP_VISITS_HA_
    ```
    Visits are pushed every 10 seconds. If Grafana is unreachable they wait in memory (up to 10,000). Without all three settings, visits are only logged.
 2. **Cloudflare location headers.** Visitors reach the site through Cloudflare (the tunnel in `docker-compose.nas.yml`, or a proxied DNS record). For city, region, and time zone, turn on **Rules → Transform Rules → Managed Transforms → Add visitor location headers**.
-3. **The dashboard.** Grafana → Dashboards → New → Import, upload [`grafana/orbitly-visitors-dashboard.json`](grafana/orbitly-visitors-dashboard.json), and pick the Grafana Cloud Logs data source. It charts visits, refreshes, unique visitors, countries, cities, referrers, which site (`host`) was used, browsers, systems, devices, languages, themes, installed-app use, the latest visits, daily active Home Assistant installs and their versions, and the Home Assistant Analytics total. Re-import to pick up the Home Assistant panels. Web charts stay on `source="web"`.
+3. **The dashboard.** Grafana → Dashboards → New → Import, upload [`grafana/orbitly-visitors-dashboard.json`](grafana/orbitly-visitors-dashboard.json), and pick the Grafana Cloud Logs data source. It charts visits, refreshes, unique visitors, countries, cities, referrers, which site (`host`) was used, browsers, systems, devices, languages, themes, installed-app use, the latest visits, daily active Home Assistant installs, their versions and countries, and the Home Assistant Analytics total. Re-import to pick up the Home Assistant panels. Web charts stay on `source="web"`.
 
 ### LogQL
 
@@ -294,6 +294,8 @@ count(sum by (visitor) (count_over_time({service_name="orbitly", source="web"} |
 sum by (country, city) (count_over_time({service_name="orbitly", source="web"} | json [$__range]))
 # Daily active Home Assistant installs
 count(sum by (visitor) (count_over_time({service_name="orbitly", source="ha"} | json visitor [1d])))
+# Home Assistant installs by country
+sum by (country) (count_over_time({service_name="orbitly", source="ha"} | json country | country != "" [$__range]))
 # Home Assistant Analytics total
 last_over_time({service_name="orbitly", source="hacs"} | json | unwrap ha_analytics_active [1d])
 ```

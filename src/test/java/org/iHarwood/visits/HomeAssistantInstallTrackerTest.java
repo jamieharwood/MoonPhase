@@ -94,6 +94,7 @@ class HomeAssistantInstallTrackerTest {
         assertTrue(lines.stream().anyMatch(line -> "2026-12-19T00:05:00Z".equals(line.get("time").asString())));
         for (JsonNode line : lines) {
             assertEquals(16, line.get("visitor").asString().length());
+            assertEquals("unknown", line.get("country").asString());
             assertFalse(line.toString().contains("81.2.69.160"));
             assertFalse(line.toString().contains("203.0.113.8"));
             assertFalse(line.toString().contains("OrbitlyHomeAssistant"));
@@ -160,6 +161,36 @@ class HomeAssistantInstallTrackerTest {
         assertEquals(0, quiet.queued());
         assertEquals(1, logs.list.size());
         assertTrue(logs.list.get(0).getFormattedMessage().contains("\"version\":\"1.4.2\""));
+    }
+
+    @Test
+    void countryComesFromCloudflareTheSameWayAsAWebVisit() throws Exception {
+        MockHttpServletRequest cloudflare = request("/api/data", V14, "172.18.0.5");
+        cloudflare.addHeader("CF-Connecting-IP", "81.2.69.160");
+        cloudflare.addHeader("CF-IPCountry", "gb");
+        assertTrue(tracker.observe(cloudflare, NOON));
+
+        MockHttpServletRequest home = request("/api/data", V14, "192.168.86.20");
+        assertTrue(tracker.observe(home, NOON));
+
+        MockHttpServletRequest unknownCountry = request("/api/sky-events", V15, "203.0.113.8");
+        unknownCountry.addHeader("CF-IPCountry", "XX");
+        assertTrue(tracker.observe(unknownCountry, NOON));
+
+        assertEquals(3, logs.list.size());
+        JsonNode gb = json.readTree(logs.list.get(0).getFormattedMessage());
+        JsonNode local = json.readTree(logs.list.get(1).getFormattedMessage());
+        JsonNode unknown = json.readTree(logs.list.get(2).getFormattedMessage());
+        assertEquals("GB", gb.get("country").asString());
+        assertEquals("local", local.get("country").asString());
+        assertEquals("unknown", unknown.get("country").asString());
+        for (ILoggingEvent event : logs.list) {
+            String message = event.getFormattedMessage();
+            assertFalse(message.contains("81.2.69.160"));
+            assertFalse(message.contains("192.168.86.20"));
+            assertFalse(message.contains("203.0.113.8"));
+            assertFalse(message.contains("OrbitlyHomeAssistant"));
+        }
     }
 
     private static MockHttpServletRequest request(String path, String userAgent, String ip) {
