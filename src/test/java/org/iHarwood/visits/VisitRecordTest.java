@@ -98,6 +98,18 @@ class VisitRecordTest {
     }
 
     @Test
+    void countryOfMatchesTheVisitRecord() {
+        assertEquals("GB", VisitRecord.countryOf(cloudflareRequest(CHROME_WINDOWS)));
+        MockHttpServletRequest local = new MockHttpServletRequest("GET", "/api/data");
+        local.setRemoteAddr("192.168.86.20");
+        assertEquals("local", VisitRecord.countryOf(local));
+        MockHttpServletRequest unknown = new MockHttpServletRequest("GET", "/api/data");
+        unknown.setRemoteAddr("203.0.113.8");
+        unknown.addHeader("CF-IPCountry", "XX");
+        assertEquals("unknown", VisitRecord.countryOf(unknown));
+    }
+
+    @Test
     void theHostIsNormalisedAndJunkIsDropped() {
         assertEquals("getorbitly.app", VisitRecord.siteHost("getorbitly.app"));
         assertEquals("getorbitly.app", VisitRecord.siteHost("WWW.GetOrbitly.app:443"));

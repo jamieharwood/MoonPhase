@@ -47,9 +47,7 @@ public record VisitRecord(Instant time, String event, Map<String, Object> fields
         f.put("visitor", ids.idFor(ip, userAgent));
         // Location: Cloudflare adds these (CF-IPCountry always; the rest with the "Add visitor
         // location headers" managed transform). Without Cloudflare: "local" on the home network.
-        String country = header(request, "CF-IPCountry").toUpperCase(Locale.ROOT);
-        boolean local = isPrivate(ip);
-        f.put("country", !country.isEmpty() && !"XX".equals(country) ? country : local ? "local" : "unknown");
+        f.put("country", countryOf(request));
         f.put("region", clip(header(request, "cf-region"), 80));
         f.put("city", clip(header(request, "cf-ipcity"), 80));
         f.put("continent", clip(header(request, "cf-ipcontinent"), 4));
@@ -73,6 +71,16 @@ public record VisitRecord(Instant time, String event, Map<String, Object> fields
         f.put("night", Boolean.TRUE.equals(body.get("night")));
         f.put("installed_app", Boolean.TRUE.equals(body.get("standalone")));
         return new VisitRecord(now, event, f);
+    }
+
+    /**
+     * Cloudflare's {@code CF-IPCountry} (upper case), or {@code local} on a private address, or
+     * {@code unknown}. The address itself is not returned.
+     */
+    static String countryOf(HttpServletRequest request) {
+        String country = header(request, "CF-IPCountry").toUpperCase(Locale.ROOT);
+        boolean local = isPrivate(clientIp(request));
+        return !country.isEmpty() && !"XX".equals(country) ? country : local ? "local" : "unknown";
     }
 
     /** The visitor's address: Cloudflare's, then a proxy's, then the connection's. */

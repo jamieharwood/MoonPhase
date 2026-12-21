@@ -23,7 +23,7 @@
   ],
   "timezone": "utc",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "time": {
     "from": "now-7d",
     "to": "now"
@@ -1046,6 +1046,123 @@
       "description": "Version split of daily Home Assistant sightings in the selected range. One install on one version counts once per UTC day."
     },
     {
+      "id": 26,
+      "type": "bargauge",
+      "title": "Home Assistant install countries",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (country) (count_over_time({service_name=\"orbitly\", source=\"ha\"} | json country | country != \"\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{country}}"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": [
+            "sum"
+          ],
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Countries of daily Home Assistant sightings in the selected range. Country is Cloudflare's CF-IPCountry, or local / unknown. One install and version counts once per UTC day."
+    },
+    {
+      "id": 27,
+      "type": "table",
+      "title": "Home Assistant installs by country",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (country) (count_over_time({service_name=\"orbitly\", source=\"ha\"} | json country | country != \"\" [$__range]))",
+          "queryType": "instant",
+          "legendFormat": "{{country}}"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "country": "Country",
+              "Value": "Installs",
+              "Value #A": "Installs"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Installs",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      },
+      "description": "Install count per country for the selected range. Each Home Assistant install and version is counted once per UTC day."
+    },
+    {
       "id": 24,
       "type": "timeseries",
       "title": "Home Assistant Analytics active installs",
@@ -1055,7 +1172,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 67,
+        "y": 77,
         "w": 16,
         "h": 8
       },
@@ -1095,7 +1212,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 67,
+        "y": 77,
         "w": 8,
         "h": 8
       },

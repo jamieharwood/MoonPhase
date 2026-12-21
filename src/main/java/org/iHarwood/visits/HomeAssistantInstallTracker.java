@@ -20,7 +20,8 @@ import java.util.Set;
  * installs and the version split, and it keeps Loki (and the application log) small.
  *
  * <p>The visitor id is {@link VisitorIds}: a daily-salted hash of the client address and the user
- * agent. The address itself is not stored.
+ * agent. The address itself is not stored. Country comes from Cloudflare's {@code CF-IPCountry}
+ * the same way as a web visit ({@link VisitRecord#countryOf}).
  */
 final class HomeAssistantInstallTracker {
 
@@ -55,6 +56,7 @@ final class HomeAssistantInstallTracker {
         fields.put("time", now.toString());
         fields.put("visitor", visitor);
         fields.put("version", parsed.version());
+        fields.put("country", VisitRecord.countryOf(request));
         String line = json.writeValueAsString(fields);
         visits.info("{}", line);
         shipper.enqueue("ha", "active", now, line);
